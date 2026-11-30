@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const trTR = {
   common: {
+    settingsMenu: "Theme, language and sign out",
     menu: "Menu",
     search: "Ara...",
     create: "Yeni",
@@ -214,7 +215,6 @@ export const trTR = {
     settings: "Ayarlar",
     advanced: "Gelişmiş",
     nav: "Gezinme",
-    language: "Dili değiştir",
     theme: "Tema",
     ask: "Sor",
   },

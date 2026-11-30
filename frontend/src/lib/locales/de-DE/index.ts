@@ -5,6 +5,7 @@ import type { TranslationShape } from '../en-US';
 
 export const deDE = {
   common: {
+    settingsMenu: "Theme, language and sign out",
     menu: "Menu",
     search: "Suchen...",
     create: "Neu",
@@ -217,7 +218,6 @@ export const deDE = {
     settings: "Einstellungen",
     advanced: "Erweitert",
     nav: "Navigation",
-    language: "Sprache wechseln",
     theme: "Design",
     ask: "Fragen",
   },

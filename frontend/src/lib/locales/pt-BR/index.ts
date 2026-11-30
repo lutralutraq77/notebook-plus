@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const ptBR = {
   common: {
+    settingsMenu: "Theme, language and sign out",
     menu: "Menu",
     search: "Buscar...",
     create: "Novo",
@@ -214,7 +215,6 @@ export const ptBR = {
     settings: "Configurações",
     advanced: "Avançado",
     nav: "Navegação",
-    language: "Alternar idioma",
     theme: "Tema",
     ask: "Perguntar",
   },

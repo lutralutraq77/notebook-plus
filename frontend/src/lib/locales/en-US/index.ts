@@ -1,5 +1,6 @@
 export const enUS = {
   common: {
+    settingsMenu: "Theme, language and sign out",
     menu: "Menu",
     search: "Search...",
     create: "New",
@@ -212,7 +213,6 @@ export const enUS = {
     settings: "Settings",
     advanced: "Advanced",
     nav: "Navigation",
-    language: "Toggle language",
     theme: "Theme",
     ask: "Ask",
   },

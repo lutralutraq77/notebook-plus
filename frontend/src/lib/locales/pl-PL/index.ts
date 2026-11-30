@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const plPL = {
   common: {
+    settingsMenu: "Theme, language and sign out",
     menu: "Menu",
     search: "Szukaj...",
     create: "Nowy",
@@ -214,7 +215,6 @@ export const plPL = {
     settings: "Ustawienia",
     advanced: "Zaawansowane",
     nav: "Nawigacja",
-    language: "Przełącz język",
     theme: "Motyw",
     ask: "Pytaj",
   },

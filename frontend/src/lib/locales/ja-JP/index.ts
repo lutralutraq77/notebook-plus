@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const jaJP = {
   common: {
+    settingsMenu: "Theme, language and sign out",
     menu: "Menu",
     search: "検索...",
     create: "新規",
@@ -214,7 +215,6 @@ export const jaJP = {
     settings: "設定",
     advanced: "詳細設定",
     nav: "ナビゲーション",
-    language: "言語を切り替え",
     theme: "テーマ",
     ask: "質問",
   },

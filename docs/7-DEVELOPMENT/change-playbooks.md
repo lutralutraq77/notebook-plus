@@ -163,7 +163,7 @@ You can't forget a locale silently: each non-en-US locale ends with `satisfies T
 | Step | File(s) | What to do |
 |------|---------|------------|
 | 1 | `frontend/src/lib/locales/<code>/index.ts` | Copy `en-US/index.ts`, translate it, export it, and end the object with `} satisfies TranslationShape;`. |
-| 2 | `frontend/src/lib/locales/index.ts` | Import it, add it to `resources` and to the `languages` array. The language toggle (`components/common/LanguageToggle.tsx`) renders `languages`, so the new language appears there with no further edit. |
+| 2 | `frontend/src/lib/locales/index.ts` | Import it, add it to `resources` and to the `languages` array. The sidebar gear menu (`components/layout/SettingsMenu.tsx`) renders `languages`, so the new language appears there with no further edit. |
 | 3 | `frontend/src/lib/utils/date-locale.ts` | Import the matching `date-fns/locale` and add it to `LOCALE_MAP`. |
 | 4 | Test | Switch to the language in the toggle; dates and labels should change. |
 

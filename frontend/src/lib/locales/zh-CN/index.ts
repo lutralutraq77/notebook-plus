@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const zhCN = {
   common: {
+    settingsMenu: "Theme, language and sign out",
     menu: "Menu",
     search: "搜索...",
     create: "新建",
@@ -214,7 +215,6 @@ export const zhCN = {
     settings: "设置",
     advanced: "高级",
     nav: "导航",
-    language: "切换语言",
     theme: "主题",
     ask: "提问",
   },

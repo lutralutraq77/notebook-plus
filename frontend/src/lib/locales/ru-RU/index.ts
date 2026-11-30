@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const ruRU = {
   common: {
+    settingsMenu: "Theme, language and sign out",
     menu: "Menu",
     search: "Поиск...",
     create: "Создать",
@@ -214,7 +215,6 @@ export const ruRU = {
     settings: "Настройки",
     advanced: "Дополнительно",
     nav: "Навигация",
-    language: "Переключить язык",
     theme: "Тема",
     ask: "Запрос",
   },

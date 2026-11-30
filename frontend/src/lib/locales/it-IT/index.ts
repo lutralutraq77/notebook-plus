@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const itIT = {
   common: {
+    settingsMenu: "Theme, language and sign out",
     menu: "Menu",
     search: "Cerca...",
     create: "Nuovo",
@@ -214,7 +215,6 @@ export const itIT = {
     settings: "Impostazioni",
     advanced: "Avanzate",
     nav: "Navigazione",
-    language: "Cambia lingua",
     theme: "Tema",
     ask: "Chiedi",
   },

@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const bnIN = {
   common: {
+    settingsMenu: "Theme, language and sign out",
     menu: "Menu",
     search: "অনুসন্ধান...",
     create: "নতুন",
@@ -214,7 +215,6 @@ export const bnIN = {
     settings: "সেটিংস",
     advanced: "উন্নত",
     nav: "নেভিগেশন",
-    language: "ভাষা টগল",
     theme: "থিম",
     ask: "জিজ্ঞাসা",
   },
