@@ -14,6 +14,21 @@ from open_notebook.exceptions import (
 router = APIRouter()
 
 
+def note_response(note: Note, command_id: Optional[str] = None) -> NoteResponse:
+    return NoteResponse(
+        id=note.id or "",
+        title=note.title,
+        content=note.content,
+        note_type=note.note_type,
+        created=str(note.created),
+        updated=str(note.updated),
+        command_id=str(command_id) if command_id else None,
+        kind=note.kind,
+        study_data=note.study_data,
+        source_ids=note.source_ids,
+    )
+
+
 @router.get("/notes", response_model=List[NoteResponse])
 async def get_notes(
     notebook_id: Optional[str] = Query(None, description="Filter by notebook ID"),
@@ -30,17 +45,7 @@ async def get_notes(
             # Get all notes
             notes = await Note.get_all(order_by="updated desc")
 
-        return [
-            NoteResponse(
-                id=note.id or "",
-                title=note.title,
-                content=note.content,
-                note_type=note.note_type,
-                created=str(note.created),
-                updated=str(note.updated),
-            )
-            for note in notes
-        ]
+        return [note_response(note) for note in notes]
     except HTTPException:
         raise
     except NotFoundError:
@@ -96,15 +101,7 @@ async def create_note(note_data: NoteCreate):
             await Notebook.get(note_data.notebook_id)
             await new_note.add_to_notebook(note_data.notebook_id)
 
-        return NoteResponse(
-            id=new_note.id or "",
-            title=new_note.title,
-            content=new_note.content,
-            note_type=new_note.note_type,
-            created=str(new_note.created),
-            updated=str(new_note.updated),
-            command_id=str(command_id) if command_id else None,
-        )
+        return note_response(new_note, command_id)
     except HTTPException:
         raise
     except NotFoundError:
@@ -124,14 +121,7 @@ async def get_note(note_id: str):
     try:
         note = await Note.get(note_id)
 
-        return NoteResponse(
-            id=note.id or "",
-            title=note.title,
-            content=note.content,
-            note_type=note.note_type,
-            created=str(note.created),
-            updated=str(note.updated),
-        )
+        return note_response(note)
     except HTTPException:
         raise
     except NotFoundError:
@@ -161,18 +151,14 @@ async def update_note(note_id: str, note_update: NoteUpdate):
                 raise HTTPException(
                     status_code=400, detail="note_type must be 'human' or 'ai'"
                 )
+        if note_update.study_data is not None:
+            if not note.kind:
+                raise InvalidInputError("Only study outputs have study data")
+            note.study_data = note_update.study_data
 
         command_id = await note.save()
 
-        return NoteResponse(
-            id=note.id or "",
-            title=note.title,
-            content=note.content,
-            note_type=note.note_type,
-            created=str(note.created),
-            updated=str(note.updated),
-            command_id=str(command_id) if command_id else None,
-        )
+        return note_response(note, command_id)
     except HTTPException:
         raise
     except NotFoundError:

@@ -1,0 +1,8 @@
+-- Migration 29 rollback: remove study outputs
+
+DELETE transformation WHERE output_kind IN ["study_guide", "faq", "briefing", "flashcards", "quiz"];
+REMOVE FIELD IF EXISTS output_kind ON TABLE transformation;
+UPDATE note UNSET kind, study_data, source_ids;
+REMOVE FIELD IF EXISTS source_ids ON TABLE note;
+REMOVE FIELD IF EXISTS study_data ON TABLE note;
+REMOVE FIELD IF EXISTS kind ON TABLE note;

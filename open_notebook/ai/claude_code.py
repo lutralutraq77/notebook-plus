@@ -121,6 +121,11 @@ PREAMBLE = (
     "answer only from them and the user's messages."
 )
 
+# Linux caps one command-line argument at 128 KiB, and the SDK passes the
+# system prompt as one. Larger prompts (chat puts whole sources in it) go
+# through a private temporary file instead.
+_INLINE_SYSTEM_PROMPT_LIMIT = 64 * 1024
+
 T = TypeVar("T")
 
 
@@ -161,11 +166,23 @@ def _timeout_seconds() -> float:
         return float(DEFAULT_LLM_TIMEOUT_SECONDS)
 
 
+def full_system_prompt(system_prompt: Optional[str]) -> str:
+    return f"{PREAMBLE}\n\n{system_prompt}" if system_prompt else PREAMBLE
+
+
 def build_options(
-    model: Optional[str], system_prompt: Optional[str], stream: bool = False
+    model: Optional[str],
+    system_prompt: Optional[str],
+    stream: bool = False,
+    system_prompt_file: Optional[str] = None,
 ):
     """Agent SDK options for isolated, tool-free text generation."""
     sdk = _sdk()
+    prompt_option: Any = (
+        {"type": "file", "path": system_prompt_file}
+        if system_prompt_file
+        else full_system_prompt(system_prompt)
+    )
     return sdk.ClaudeAgentOptions(
         tools=[],
         setting_sources=[],
@@ -174,7 +191,7 @@ def build_options(
         strict_mcp_config=True,
         max_turns=1,
         model=model or None,
-        system_prompt=f"{PREAMBLE}\n\n{system_prompt}" if system_prompt else PREAMBLE,
+        system_prompt=prompt_option,
         cwd=_working_dir(),
         include_partial_messages=stream,
         thinking={"type": "disabled"},
@@ -360,7 +377,17 @@ async def _events(
     if not prompt.strip():
         raise ExternalServiceError("Nothing to send to Claude: the prompt is empty.")
 
-    options = build_options(model, system_prompt, stream=stream)
+    system_text = full_system_prompt(system_prompt)
+    prompt_file: Optional[str] = None
+    if len(system_text.encode("utf-8")) > _INLINE_SYSTEM_PROMPT_LIMIT:
+        fd, prompt_file = tempfile.mkstemp(
+            prefix="system-", suffix=".md", dir=_working_dir()
+        )
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(system_text)
+    options = build_options(
+        model, system_prompt, stream=stream, system_prompt_file=prompt_file
+    )
     texts: List[str] = []
     used_model = model or DEFAULT_MODEL
     limit: Dict[str, Any] = {}
@@ -411,6 +438,12 @@ async def _events(
         raise _error_for(None, f"{e} {stderr}".strip(), limit=limit) from e
     except sdk.ClaudeSDKError as e:
         raise _error_for(None, str(e), limit=limit) from e
+    finally:
+        if prompt_file:
+            try:
+                os.unlink(prompt_file)
+            except OSError:
+                pass
 
     text = "".join(texts).strip()
     if result_message is not None and result_message.is_error:

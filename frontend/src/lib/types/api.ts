@@ -1,3 +1,5 @@
+import type { StudyData, StudyKind } from './study'
+
 export interface NotebookResponse {
   id: string
   name: string
@@ -16,6 +18,10 @@ export interface NoteResponse {
   note_type: string | null
   created: string
   updated: string
+  /** Set on study outputs (study guide, flashcards, quiz...). */
+  kind?: StudyKind | null
+  study_data?: StudyData | null
+  source_ids?: string[] | null
 }
 
 export interface SourceListResponse {
@@ -145,6 +151,7 @@ export interface UpdateNoteRequest {
   title?: string
   content?: string
   note_type?: string
+  study_data?: StudyData
 }
 
 export interface UpdateSourceRequest {

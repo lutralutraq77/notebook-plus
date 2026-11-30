@@ -153,3 +153,32 @@ def test_sync_invoke_works_inside_a_running_loop(monkeypatch):
         return ChatClaudeCode().invoke("hi").content
 
     assert asyncio.run(inside_loop()) == "ok"
+
+
+@pytest.mark.asyncio
+async def test_large_system_prompt_goes_through_a_temporary_file(monkeypatch):
+    """Linux caps one command-line argument at 128 KiB; chat puts sources there."""
+    import os
+
+    from claude_agent_sdk.types import AssistantMessage, TextBlock
+
+    seen = {}
+
+    async def query(prompt, options):
+        seen["option"] = options.system_prompt
+        path = options.system_prompt["path"]
+        with open(path, encoding="utf-8") as handle:
+            seen["text"] = handle.read()
+        yield AssistantMessage(content=[TextBlock(text="ok")], model="m")
+        yield _result()
+
+    monkeypatch.setattr(sdk, "query", query)
+    monkeypatch.setattr(claude_code, "_INLINE_SYSTEM_PROMPT_LIMIT", 100)
+    big = "context " * 50
+    reply = await claude_code.complete(
+        [{"role": "system", "content": big}, {"role": "user", "content": "hi"}]
+    )
+    assert reply.text == "ok"
+    assert seen["option"]["type"] == "file"
+    assert seen["text"].startswith(PREAMBLE) and big in seen["text"]
+    assert not os.path.exists(seen["option"]["path"])

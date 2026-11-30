@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useMemo } from 'react'
-import { NoteResponse } from '@/lib/types/api'
+import { NoteResponse, SourceListResponse } from '@/lib/types/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -10,7 +10,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, StickyNote, Bot, User, MoreVertical, Trash2, ListChecks, ChevronDown } from 'lucide-react'
+import { Plus, StickyNote, Bot, User, MoreVertical, Trash2, ListChecks, ChevronDown, Brain } from 'lucide-react'
+import { GenerateStudyDialog, STUDY_KIND_ICONS } from '@/components/study/GenerateStudyDialog'
+import { StudyNoteDialog } from '@/components/study/StudyNoteDialog'
+import { studyKindLabelKey } from '@/lib/study/labels'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Badge } from '@/components/ui/badge'
@@ -31,6 +34,7 @@ interface NotesColumnProps {
   notes?: NoteResponse[]
   isLoading: boolean
   notebookId: string
+  sources?: SourceListResponse[]
   contextSelections?: Record<string, NoteContextMode>
   onContextModeChange?: (noteId: string, mode: NoteContextMode) => void
   onBulkContextModeChange?: (action: NoteContextDefault) => void
@@ -40,6 +44,7 @@ export function NotesColumn({
   notes,
   isLoading,
   notebookId,
+  sources = [],
   contextSelections,
   onContextModeChange,
   onBulkContextModeChange
@@ -49,6 +54,8 @@ export function NotesColumn({
   const [editingNote, setEditingNote] = useState<NoteResponse | undefined>()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [noteToDelete, setNoteToDelete] = useState<string | null>(null)
+  const [generateOpen, setGenerateOpen] = useState(false)
+  const [studyNoteId, setStudyNoteId] = useState<string | null>(null)
 
   const deleteNote = useDeleteNote()
 
@@ -68,6 +75,11 @@ export function NotesColumn({
   const handleOpenEditor = (note?: NoteResponse) => {
     setEditingNote(note)
     setEditorOpen(true)
+  }
+
+  const handleOpenNote = (note: NoteResponse) => {
+    if (note.kind) setStudyNoteId(note.id)
+    else handleOpenEditor(note)
   }
 
   const handleDeleteConfirm = async () => {
@@ -92,12 +104,12 @@ export function NotesColumn({
       >
         <Card className="h-full flex flex-col flex-1 overflow-hidden">
           <CardHeader className="pb-3 flex-shrink-0">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
                 <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-gold" />
                 {notesLabel}
               </CardTitle>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 {onBulkContextModeChange && notes && notes.length > 0 && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -116,6 +128,10 @@ export function NotesColumn({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
+                <Button size="sm" variant="outline" onClick={() => setGenerateOpen(true)}>
+                  <Brain className="h-4 w-4 mr-2" />
+                  {t('study.generate')}
+                </Button>
                 <Button size="sm" onClick={() => handleOpenEditor()}>
                   <Plus className="h-4 w-4 mr-2" />
                   {t('common.writeNote')}
@@ -142,17 +158,23 @@ export function NotesColumn({
                   <div
                     key={note.id}
                     className="p-3 border rounded-md bg-card shadow-none card-hover group relative cursor-pointer"
-                    onClick={() => handleOpenEditor(note)}
+                    onClick={() => handleOpenNote(note)}
                   >
                     <div className="flex items-start justify-between mb-2">
                       <div className="flex items-center gap-2">
-                        {note.note_type === 'ai' ? (
-                          <Bot className="h-4 w-4 text-teal" />
-                        ) : (
-                          <User className="h-4 w-4 text-muted-foreground" />
-                        )}
+                        {(() => {
+                          const KindIcon = note.kind ? STUDY_KIND_ICONS[note.kind] : undefined
+                          if (KindIcon) return <KindIcon className="h-4 w-4 text-teal" />
+                          return note.note_type === 'ai' ? (
+                            <Bot className="h-4 w-4 text-teal" />
+                          ) : (
+                            <User className="h-4 w-4 text-muted-foreground" />
+                          )
+                        })()}
                         <Badge variant="secondary" className="text-xs">
-                          {note.note_type === 'ai' ? t('common.aiGenerated') : t('common.human')}
+                          {studyKindLabelKey(note.kind)
+                            ? t(studyKindLabelKey(note.kind) as string)
+                            : note.note_type === 'ai' ? t('common.aiGenerated') : t('common.human')}
                         </Badge>
                       </div>
 
@@ -232,6 +254,29 @@ export function NotesColumn({
         notebookId={notebookId}
         note={editingNote}
       />
+
+      {generateOpen && (
+        <GenerateStudyDialog
+          open={generateOpen}
+          onOpenChange={setGenerateOpen}
+          notebookId={notebookId}
+          sources={sources}
+          onCreated={(note) => setStudyNoteId(note.id)}
+        />
+      )}
+
+      {studyNoteId && (
+        <StudyNoteDialog
+          noteId={studyNoteId}
+          onOpenChange={(open) => {
+            if (!open) setStudyNoteId(null)
+          }}
+          onEdit={(note) => {
+            setStudyNoteId(null)
+            handleOpenEditor(note)
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={deleteDialogOpen}

@@ -1,0 +1,56 @@
+-- Migration 29: study outputs
+-- Notes can hold a generated study output: its kind, structured data
+-- (flashcards, quiz questions) and the sources it was generated from.
+-- Transformations get an output_kind; the five built-in study
+-- transformations are seeded with apply_default = false, so they never run
+-- on new sources automatically. Their prompts match
+-- open_notebook/study/defaults.py (checked by tests/test_study_outputs.py).
+
+DEFINE FIELD IF NOT EXISTS kind ON TABLE note TYPE option<string>;
+DEFINE FIELD IF NOT EXISTS study_data ON TABLE note FLEXIBLE TYPE option<object>;
+DEFINE FIELD IF NOT EXISTS source_ids ON TABLE note TYPE option<array<string>>;
+
+DEFINE FIELD IF NOT EXISTS output_kind ON TABLE transformation TYPE option<string>;
+
+INSERT INTO transformation [
+    {
+        name: "Study Guide",
+        title: "Study Guide",
+        description: "Key terms, short-answer and essay questions",
+        prompt: "Write a study guide for a university student revising this material.\nUse these three sections, in this order:\n## Key terms\n8 to 15 terms, each as `- **Term**: definition` in one or two sentences.\n## Short-answer questions\nExactly 5 numbered questions, each followed by a model answer of 2 to 4 sentences.\n## Essay questions\nExactly 2 numbered questions that need argument or synthesis, each followed by 3 to 5 bullet points a strong answer would cover.",
+        apply_default: false,
+        output_kind: "study_guide"
+    },
+    {
+        name: "FAQ",
+        title: "FAQ",
+        description: "Ten likely student questions with cited answers",
+        prompt: "Write the 10 questions a student is most likely to ask about this material, with answers.\nWrite each question as a `### ` heading, followed by an answer of 2 to 5 sentences. Every answer cites the source it comes from.",
+        apply_default: false,
+        output_kind: "faq"
+    },
+    {
+        name: "Briefing Doc",
+        title: "Briefing Doc",
+        description: "One page: main argument, evidence, open questions",
+        prompt: "Write a one-page briefing document (400 to 600 words) with these three sections, in this order:\n## Main argument\nThe central thesis or purpose, in 2 to 4 sentences.\n## Key evidence\n4 to 8 bullet points with the most important facts, results or examples.\n## Open questions\n3 to 5 bullet points on limitations, unresolved issues or what to check next.",
+        apply_default: false,
+        output_kind: "briefing"
+    },
+    {
+        name: "Flashcards",
+        title: "Flashcards",
+        description: "10 to 30 question and answer cards, Anki export",
+        prompt: "Write 10 to 30 flashcards on the most important, examinable ideas.\n- One clear learning target per card.\n- The front stands alone in a shuffled deck: state the setting and define symbols. It must not give the answer away.\n- Keep the back short. Put any explanation or example in extra.\n- Mix recall, explanation, comparison and application. No duplicates.",
+        apply_default: false,
+        output_kind: "flashcards"
+    },
+    {
+        name: "Quiz",
+        title: "Quiz",
+        description: "Ten multiple-choice questions with explanations",
+        prompt: "Write 10 multiple-choice questions that test understanding, not only recall.\n- Each question has 4 options and exactly one correct answer.\n- Wrong options are plausible mistakes a student might make.\n- Keep all four options similar in length and style, so the answer doesn't stand out.\n- Give a one-line explanation of why the correct answer is right.",
+        apply_default: false,
+        output_kind: "quiz"
+    }
+];

@@ -29,6 +29,7 @@ def _transformation_response(transformation: Transformation) -> TransformationRe
         prompt=transformation.prompt,
         apply_default=transformation.apply_default,
         model_id=transformation.model_id,
+        output_kind=transformation.output_kind,
         created=str(transformation.created),
         updated=str(transformation.updated),
     )

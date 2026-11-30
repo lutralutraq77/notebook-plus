@@ -757,6 +757,11 @@ class Note(ObjectModel):
     title: Optional[str] = None
     note_type: Optional[Literal["human", "ai"]] = None
     content: Optional[str] = None
+    # Study outputs (open_notebook/study): which kind, its structured data
+    # (flashcards, quiz) and the sources it was generated from.
+    kind: Optional[str] = None
+    study_data: Optional[Dict[str, Any]] = None
+    source_ids: Optional[List[str]] = None
 
     @field_validator("content")
     @classmethod

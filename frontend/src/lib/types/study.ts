@@ -1,0 +1,50 @@
+/** Study outputs generated from sources and saved as notes. */
+
+export const STUDY_KINDS = ['study_guide', 'faq', 'briefing', 'flashcards', 'quiz'] as const
+
+export type StudyKind = (typeof STUDY_KINDS)[number]
+
+export interface Flashcard {
+  front: string
+  back: string
+  extra?: string
+  source?: string | null
+}
+
+export interface QuizQuestion {
+  question: string
+  options: string[]
+  /** 0-based index of the correct option. */
+  answer: number
+  explanation?: string
+  source?: string | null
+}
+
+export interface QuizAttempt {
+  score: number
+  total: number
+  at: string
+}
+
+export interface StudyData {
+  cards?: Flashcard[]
+  questions?: QuizQuestion[]
+  attempts?: QuizAttempt[]
+}
+
+export interface StudyKindInfo {
+  kind: StudyKind
+  label: string
+  structured: boolean
+  transformation_id?: string | null
+}
+
+export interface GenerateStudyOutputRequest {
+  kind: StudyKind
+  source_ids: string[]
+  model_id?: string
+}
+
+export function isStudyKind(value: unknown): value is StudyKind {
+  return typeof value === 'string' && (STUDY_KINDS as readonly string[]).includes(value)
+}

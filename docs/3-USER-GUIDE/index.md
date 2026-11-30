@@ -34,6 +34,7 @@ What each feature needs:
 | [Chat Effectively](chat-effectively.md) | Notebook chat, context levels, sessions, model choice, source chat |
 | [Citations](citations.md) | Reading and checking the references in AI answers |
 | [Working with Notes](working-with-notes.md) | Writing notes and saving AI answers |
+| [Study Outputs](study-outputs.md) | Study guides, FAQs, briefings, flashcards (with Anki export) and quizzes from your sources |
 | [Search and Ask](search.md) | Text and vector search, and Ask across your knowledge base |
 | [Creating Podcasts](creating-podcasts.md) | Generating episodes, episode and speaker profiles |
 

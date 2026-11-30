@@ -53,6 +53,7 @@ from api.routers import (
     source_chat,
     sources,
     speaker_profiles,
+    study,
     transformations,
 )
 from api.routers import commands as commands_router
@@ -483,6 +484,7 @@ app.include_router(credentials.router, prefix="/api", tags=["credentials"])
 app.include_router(providers.router, prefix="/api", tags=["providers"])
 app.include_router(capabilities.router, prefix="/api", tags=["capabilities"])
 app.include_router(languages.router, prefix="/api", tags=["languages"])
+app.include_router(study.router, prefix="/api", tags=["study"])
 
 
 @app.get("/")

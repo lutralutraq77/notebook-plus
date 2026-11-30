@@ -52,6 +52,34 @@ async def run_transformation(state: dict, config: RunnableConfig) -> dict:
                 f"{default_prompts.transformation_instructions}\n\n{instructions}"
             )
 
+        from open_notebook.study.outputs import KINDS as STUDY_KINDS
+
+        output_kind = getattr(transformation, "output_kind", None)
+        if isinstance(output_kind, str) and output_kind in STUDY_KINDS:
+            # Built-in study transformation: same validated pipeline as the
+            # notebook Generate action; the insight gets the rendered Markdown.
+            from open_notebook.study.generate import (
+                SourceText,
+                generate_study_output,
+            )
+
+            result = await generate_study_output(
+                output_kind,
+                [
+                    SourceText(
+                        id=str(source.id) if source else "source:input",
+                        title=(source.title if source else None) or "Input",
+                        text=str(content),
+                    )
+                ],
+                model_id=config.get("configurable", {}).get("model_id")
+                or transformation.model_id,
+                instructions=transformation.prompt,
+            )
+            if source:
+                await source.add_insight(transformation.title, result.content)
+            return {"output": result.content}
+
         system_prompt = Prompter(prompt_template="transformation/execute").render(
             data={**state, "instructions": instructions}
         )

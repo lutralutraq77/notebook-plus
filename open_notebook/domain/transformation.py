@@ -15,6 +15,9 @@ class Transformation(ObjectModel):
     prompt: str
     apply_default: bool
     model_id: Optional[str] = None
+    # Set on the built-in study transformations (open_notebook/study): the
+    # output is validated and rendered, not returned as raw model text.
+    output_kind: Optional[str] = None
 
     def _prepare_save_data(self) -> Dict[str, Any]:
         data = super()._prepare_save_data()

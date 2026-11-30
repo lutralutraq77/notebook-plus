@@ -178,6 +178,7 @@ class TransformationResponse(BaseModel):
     prompt: str
     apply_default: bool
     model_id: Optional[str] = None
+    output_kind: Optional[str] = None
     created: str
     updated: str
 
@@ -229,6 +230,10 @@ class NoteUpdate(BaseModel):
     title: Optional[str] = Field(None, description="Note title")
     content: Optional[str] = Field(None, description="Note content")
     note_type: Optional[str] = Field(None, description="Type of note (human, ai)")
+    study_data: Optional[Dict[str, Any]] = Field(
+        None,
+        description="Structured study data (flashcards, quiz); replaces the stored value",
+    )
 
 
 class NoteResponse(BaseModel):
@@ -239,6 +244,28 @@ class NoteResponse(BaseModel):
     created: str
     updated: str
     command_id: Optional[str] = None
+    kind: Optional[str] = None
+    study_data: Optional[Dict[str, Any]] = None
+    source_ids: Optional[List[str]] = None
+
+
+class StudyOutputRequest(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    kind: str = Field(..., description="study_guide, faq, briefing, flashcards or quiz")
+    source_ids: List[str] = Field(
+        ..., min_length=1, max_length=50, description="Sources to generate from"
+    )
+    model_id: Optional[str] = Field(
+        None, description="Model to use instead of the default"
+    )
+
+
+class StudyKindResponse(BaseModel):
+    kind: str
+    label: str
+    structured: bool
+    transformation_id: Optional[str] = None
 
 
 # Embedding API models
