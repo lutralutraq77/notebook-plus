@@ -2,7 +2,7 @@
 
 Clone the repository and run each part yourself. **For developers and contributors.** To just use Open Notebook, [Docker Compose](docker-compose.md) is simpler.
 
-A source install runs four processes, each in its own terminal:
+A manual source install runs four processes, each in its own terminal (`scripts/run-local.sh`, below, does it for you with three):
 
 | Process | Command | Port |
 |---|---|---|
