@@ -11,7 +11,7 @@ import { I18nProvider } from "@/components/providers/I18nProvider";
 import { ServiceWorkerRegister } from "@/components/common/ServiceWorkerRegister";
 
 export const metadata: Metadata = {
-  title: "Open Notebook",
+  title: "Notebook+",
   description: "Privacy-focused research and knowledge management",
   appleWebApp: {
     capable: true,

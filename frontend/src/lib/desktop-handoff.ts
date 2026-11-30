@@ -67,7 +67,7 @@ export function handoffPage(link: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Open Notebook</title>
+<title>Notebook+</title>
 <style>
   :root { color-scheme: light dark; --bg: #f4f4f0; --fg: #23252a; --muted: #6b6d72; --fern: #2f6b4f; }
   @media (prefers-color-scheme: dark) { :root { --bg: #17181b; --fg: #ececea; --muted: #a0a2a6; --fern: #5fa883; } }
@@ -85,8 +85,8 @@ export function handoffPage(link: string): string {
 <body>
 <main>
   <div class="mark" aria-hidden="true"><span style="background:#2f6b4f"></span><span style="background:#b8892c"></span><span style="background:#2b7a78"></span></div>
-  <h1>Open Notebook opens in its own window</h1>
-  <p>This page is now open in the Open Notebook app. You can close this tab.</p>
+  <h1>Notebook+ opens in its own window</h1>
+  <p>This page is now open in the Notebook+ app. You can close this tab.</p>
   <a href="${href}">Open in the app</a>
 </main>
 <script>location.href = ${JSON.stringify(link).replace(/</g, '\\u003c')};</script>

@@ -3,8 +3,8 @@ import type { MetadataRoute } from 'next'
 /** Web app manifest: lets phones install Open Notebook to the home screen. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Open Notebook',
-    short_name: 'Notebook',
+    name: 'Notebook+',
+    short_name: 'Notebook+',
     description: 'Privacy-focused research and study assistant',
     start_url: '/notebooks',
     scope: '/',

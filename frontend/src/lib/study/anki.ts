@@ -34,7 +34,7 @@ export function ankiField(text: string): string {
 }
 
 export function buildAnkiFile(cards: Flashcard[], deck: string): string {
-  const deckName = deck.replace(/[\t\r\n]+/g, ' ').trim() || 'Open Notebook'
+  const deckName = deck.replace(/[\t\r\n]+/g, ' ').trim() || 'Notebook+'
   const header = ['#separator:tab', '#html:true', '#notetype:Basic', `#deck:${deckName}`]
   const lines = cards
     .filter(card => card.front.trim() && card.back.trim())

@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
+- **Renamed to Notebook+ in the interface.** The app name, page and window titles, the installable-app name, the offline and hand-off pages and the default Anki deck name now say Notebook+, in all 14 languages. Internal names (repository, `OPEN_NOTEBOOK_*` settings, API) are unchanged.
 - **Notes are grouped into categories that open and close.**
   - The Notes column groups notes by type: Study guides, Briefing docs, FAQs, Flashcards, Quizzes, Mind maps, Slide decks, My notes and AI notes.
   - Each group has a header with a count. Click it, or use ←/→, to close or open the group, and closed groups are remembered.
