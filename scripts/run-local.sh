@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# Run Open Notebook from source on this machine, without Docker.
+#
+#   scripts/run-local.sh init     create .env with a generated password and key
+#   scripts/run-local.sh start    database, API, worker and the built web UI
+#   scripts/run-local.sh dev      the same, with the Next.js dev server instead
+#   scripts/run-local.sh stop     stop everything this script started
+#   scripts/run-local.sh status   show what is running
+#
+# Everything listens on 127.0.0.1 only. A password (OPEN_NOTEBOOK_PASSWORD in
+# .env) is required. SurrealDB runs from the `surreal` binary on PATH, with
+# its data in data/surreal. Logs go to data/logs.
+#
+# Ports: web UI 8502 (dev: 3000), API 5055, SurrealDB 8000. See
+# docs/1-INSTALLATION/from-source.md#run-without-docker.
+
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+RUN_DIR="$ROOT/data/run"
+LOG_DIR="$ROOT/data/logs"
+DB_DIR="$ROOT/data/surreal"
+BIND=127.0.0.1
+UI_PORT=8502
+DEV_UI_PORT=3000
+
+die() { echo "error: $*" >&2; exit 1; }
+
+env_value() {
+  # Value of a KEY=value line in .env (last one wins), without quotes.
+  [ -f .env ] || return 0
+  grep -E "^$1=" .env | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' -e "s/^'//" -e "s/'$//"
+}
+
+running() {
+  local pidfile="$RUN_DIR/$1.pid"
+  [ -f "$pidfile" ] && kill -0 "$(cat "$pidfile")" 2>/dev/null
+}
+
+launch() {
+  # launch NAME COMMAND... — start in the background, record the pid.
+  local name=$1; shift
+  if running "$name"; then
+    echo "  $name already running (pid $(cat "$RUN_DIR/$name.pid"))"
+    return
+  fi
+  nohup "$@" >>"$LOG_DIR/$name.log" 2>&1 &
+  echo $! >"$RUN_DIR/$name.pid"
+  echo "  $name started (pid $!, log data/logs/$name.log)"
+}
+
+wait_for() {
+  # wait_for URL SECONDS NAME
+  local i
+  for ((i = 0; i < $2; i++)); do
+    curl -fsS -o /dev/null "$1" 2>/dev/null && return 0
+    sleep 1
+  done
+  die "$3 did not answer at $1 within $2 s; see data/logs/"
+}
+
+cmd_init() {
+  if [ -f .env ]; then
+    echo ".env already exists; leaving it unchanged."
+    return
+  fi
+  command -v openssl >/dev/null || die "openssl is needed to generate secrets"
+  local key password
+  key=$(openssl rand -hex 32)
+  password=$(openssl rand -hex 16)
+  umask 077
+  cat >.env <<EOF
+# Created by scripts/run-local.sh init. Keep this file private.
+OPEN_NOTEBOOK_ENCRYPTION_KEY=$key
+OPEN_NOTEBOOK_PASSWORD=$password
+
+SURREAL_URL=ws://127.0.0.1:8000/rpc
+SURREAL_USER=root
+SURREAL_PASSWORD=root
+SURREAL_NAMESPACE=open_notebook
+SURREAL_DATABASE=open_notebook
+
+# One background job at a time: each Claude Code call is its own process.
+OPEN_NOTEBOOK_WORKER_MAX_TASKS=1
+EOF
+  echo "Created .env. Your sign-in password is OPEN_NOTEBOOK_PASSWORD in it."
+}
+
+check_env() {
+  [ -f .env ] || die "no .env; run: scripts/run-local.sh init"
+  [ -n "$(env_value OPEN_NOTEBOOK_PASSWORD)" ] ||
+    die "OPEN_NOTEBOOK_PASSWORD is empty in .env; set a password first"
+  [ -n "$(env_value OPEN_NOTEBOOK_ENCRYPTION_KEY)" ] ||
+    die "OPEN_NOTEBOOK_ENCRYPTION_KEY is empty in .env"
+  if [ -n "$(env_value ANTHROPIC_API_KEY)" ] || [ -n "${ANTHROPIC_API_KEY:-}" ]; then
+    echo "warning: ANTHROPIC_API_KEY is set. Claude Code (subscription) ignores it," >&2
+    echo "         but remove it unless another provider needs it." >&2
+  fi
+  command -v surreal >/dev/null || die "the surreal binary is not on PATH"
+  command -v uv >/dev/null || die "uv is not installed"
+  command -v npm >/dev/null || die "npm is not installed"
+}
+
+start_backend() {
+  mkdir -p "$RUN_DIR" "$LOG_DIR" "$DB_DIR"
+  local user pass
+  user=$(env_value SURREAL_USER); pass=$(env_value SURREAL_PASSWORD)
+  launch surrealdb surreal start --log warn --bind "$BIND:8000" \
+    --user "${user:-root}" --pass "${pass:-root}" "rocksdb:$DB_DIR/open-notebook.db"
+  wait_for "http://$BIND:8000/health" 30 SurrealDB
+
+  API_HOST=$BIND API_RELOAD=false launch api uv run --env-file .env run_api.py
+  wait_for "http://$BIND:5055/health" 90 "The API"
+
+  local tasks
+  tasks=$(env_value OPEN_NOTEBOOK_WORKER_MAX_TASKS)
+  launch worker uv run --env-file .env surreal-commands-worker \
+    --import-modules commands --max-tasks "${tasks:-1}"
+}
+
+build_frontend() {
+  local standalone=frontend/.next/standalone/server.js
+  if [ -f "$standalone" ] && [ -z "$(find frontend/src frontend/public frontend/package.json \
+      -newer "$standalone" -print -quit 2>/dev/null)" ]; then
+    return
+  fi
+  echo "  building the web UI (first run or sources changed)..."
+  (cd frontend && npm run build >>"$LOG_DIR/frontend-build.log" 2>&1) ||
+    die "web UI build failed; see data/logs/frontend-build.log"
+  # Same layout as the Docker image: standalone server plus static assets.
+  rm -rf frontend/.next/standalone/.next/static frontend/.next/standalone/public
+  cp -r frontend/.next/static frontend/.next/standalone/.next/static
+  cp -r frontend/public frontend/.next/standalone/public
+}
+
+cmd_start() {
+  check_env
+  start_backend
+  build_frontend
+  (cd frontend/.next/standalone &&
+    HOSTNAME=$BIND PORT=$UI_PORT NODE_ENV=production \
+      API_URL="$(cd "$ROOT" && env_value API_URL)" \
+      launch frontend node server.js)
+  wait_for "http://$BIND:$UI_PORT" 60 "The web UI"
+  echo "Open http://localhost:$UI_PORT"
+}
+
+cmd_dev() {
+  check_env
+  start_backend
+  (cd frontend && launch frontend npx next dev --hostname "$BIND" --port "$DEV_UI_PORT")
+  echo "Open http://localhost:$DEV_UI_PORT (first page load compiles; give it a moment)"
+}
+
+cmd_stop() {
+  local name pid
+  for name in frontend worker api surrealdb; do
+    if running "$name"; then
+      pid=$(cat "$RUN_DIR/$name.pid")
+      # Stop the whole process group the command started (uv/npm spawn children).
+      pkill -TERM -P "$pid" 2>/dev/null || true
+      kill -TERM "$pid" 2>/dev/null || true
+      echo "  stopped $name"
+    fi
+    rm -f "$RUN_DIR/$name.pid"
+  done
+}
+
+cmd_status() {
+  local name
+  for name in surrealdb api worker frontend; do
+    if running "$name"; then
+      echo "  $name: running (pid $(cat "$RUN_DIR/$name.pid"))"
+    else
+      echo "  $name: stopped"
+    fi
+  done
+}
+
+case "${1:-}" in
+  init) cmd_init ;;
+  start) cmd_start ;;
+  dev) cmd_dev ;;
+  stop) cmd_stop ;;
+  status) cmd_status ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
