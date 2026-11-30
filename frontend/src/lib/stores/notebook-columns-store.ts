@@ -8,6 +8,9 @@ interface NotebookColumnsState {
   toggleNotes: () => void
   setSources: (collapsed: boolean) => void
   setNotes: (collapsed: boolean) => void
+  /** Note categories closed in the Notes column (remembered). */
+  collapsedNoteGroups: string[]
+  setNoteGroupOpen: (key: string, open: boolean) => void
 }
 
 export const useNotebookColumnsStore = create<NotebookColumnsState>()(
@@ -19,6 +22,13 @@ export const useNotebookColumnsStore = create<NotebookColumnsState>()(
       toggleNotes: () => set((state) => ({ notesCollapsed: !state.notesCollapsed })),
       setSources: (collapsed) => set({ sourcesCollapsed: collapsed }),
       setNotes: (collapsed) => set({ notesCollapsed: collapsed }),
+      collapsedNoteGroups: [],
+      setNoteGroupOpen: (key, open) =>
+        set((state) => ({
+          collapsedNoteGroups: open
+            ? state.collapsedNoteGroups.filter((k) => k !== key)
+            : [...state.collapsedNoteGroups.filter((k) => k !== key), key],
+        })),
     }),
     {
       name: 'notebook-columns-storage',

@@ -21,6 +21,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
+- **Notes are grouped into categories that open and close.**
+  - The Notes column groups notes by type: Study guides, Briefing docs, FAQs, Flashcards, Quizzes, Mind maps, Slide decks, My notes and AI notes.
+  - Each group has a header with a count. Click it, or use ←/→, to close or open the group, and closed groups are remembered.
+  - A notebook with only one type of note keeps a flat list.
+  - ↑/↓ move across the headers and notes, and ‹ › in an open note follow the order shown.
 - **Lighter menus, a compact Notes list and fewer drop-downs.**
   - **Menus.** They open instantly with a short fade, have rounded GNOME-style popovers and text-only items, and no longer freeze the page (the first click elsewhere works).
   - **☰ menu.** It has GNOME's three-swatch style switcher. **Language ›** slides to its list inside the same menu instead of opening a second one.
