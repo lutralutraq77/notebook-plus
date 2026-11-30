@@ -23,11 +23,23 @@ interface HandoffRequest {
   path: string
 }
 
+/**
+ * A page load, not a script, data request or Next.js navigation data. A page
+ * load re-sent by the installed service worker (public/sw.js) loses
+ * `Sec-Fetch-Dest: document`, so an HTML Accept header counts too.
+ */
+function isPageLoad(header: (name: string) => string | null): boolean {
+  const dest = header('sec-fetch-dest')
+  if (dest === 'document' || header('sec-fetch-mode') === 'navigate') return true
+  if (dest && dest !== 'empty') return false // script, style, image, serviceworker…
+  if (header('rsc') || header('next-router-prefetch') || header('next-router-state-tree')) return false
+  return (header('accept') ?? '').includes('text/html')
+}
+
 /** The open-notebook: link to hand the request to, or null to serve the app. */
 export function handoffLink({ enabled, header, path }: HandoffRequest): string | null {
   if (!enabled) return null
-  // Only page loads, not scripts, data or the service worker.
-  if (header('sec-fetch-dest') !== 'document') return null
+  if (!isPageLoad(header)) return null
   if ((header('user-agent') ?? '').includes(APP_MARKER)) return null
   const host = header('host') ?? ''
   if (!LOOPBACK_HOST.test(host)) return null

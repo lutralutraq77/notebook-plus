@@ -29,6 +29,15 @@ describe('desktop hand-off', () => {
     expect(req({}, '/notebooks', false)).toBeNull()
   })
 
+  it('also catches a page load re-sent by the service worker', () => {
+    const viaWorker = { 'sec-fetch-dest': 'empty', 'sec-fetch-mode': 'same-origin', accept: 'text/html,application/xhtml+xml' }
+    expect(req(viaWorker)).toBe('open-notebook:///notebooks/notebook%3Aabc')
+    // Next.js navigation data and API-style fetches are not page loads.
+    expect(req({ ...viaWorker, rsc: '1' })).toBeNull()
+    expect(req({ 'sec-fetch-dest': 'empty', accept: 'application/json' })).toBeNull()
+    expect(req({ 'sec-fetch-dest': 'serviceworker', accept: '*/*' })).toBeNull()
+  })
+
   it('never builds a link to another site', () => {
     expect(req({}, '//evil.example/x')).toBe('open-notebook:///notebooks')
   })
