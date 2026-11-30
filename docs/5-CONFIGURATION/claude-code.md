@@ -54,7 +54,7 @@ Each call is one turn of plain text generation:
 - it runs in an empty folder outside Open Notebook, saves no session files, and sends no telemetry or error reports;
 - Open Notebook's prompt is the system prompt, preceded by a short instruction to ignore the context Claude Code itself adds (working directory, machine and account details).
 
-Each call starts a short-lived Claude Code process, which adds about a second of start-up. Keep `OPEN_NOTEBOOK_WORKER_MAX_TASKS` low (1 or 2) so background jobs don't start many at once.
+Notebook chat streams Claude's reply as it is written. Each call starts a short-lived Claude Code process, which adds about a second of start-up. Keep `OPEN_NOTEBOOK_WORKER_MAX_TASKS` low (1 or 2) so background jobs don't start many at once.
 
 ## Troubleshooting
 

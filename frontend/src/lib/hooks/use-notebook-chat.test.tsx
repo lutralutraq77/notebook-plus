@@ -13,6 +13,7 @@ vi.mock('@/lib/api/chat', () => ({
     createSession: vi.fn(),
     buildContext: vi.fn(),
     sendMessage: vi.fn(),
+    sendMessageStream: vi.fn(),
   },
 }))
 
@@ -50,6 +51,8 @@ const session = {
 describe('useNotebookChat', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // Streaming unavailable by default: the hook falls back to sendMessage.
+    vi.mocked(chatApi.sendMessageStream).mockRejectedValue(Object.assign(new Error('HTTP error! status: 404'), { status: 404 }))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(chatApi.buildContext).mockResolvedValue({
       context: { sources: [], notes: [] },
@@ -204,5 +207,64 @@ describe('useNotebookChat', () => {
 
     expect(sent).toBe(true)
     expect(result.current.messages.map(m => m.content)).toEqual(['hello', 'hi there'])
+  })
+
+  it('streams the reply, then shows the saved conversation', async () => {
+    vi.mocked(chatApi.listSessions).mockResolvedValue([session])
+    vi.mocked(chatApi.getSession).mockResolvedValue({ ...session, messages: [] })
+    let finish!: () => void
+    const partials: string[] = []
+    vi.mocked(chatApi.sendMessageStream).mockImplementation(async (_request, onToken) => {
+      onToken('Hel')
+      onToken('lo')
+      await new Promise<void>(resolve => { finish = resolve })
+      return {
+        session_id: session.id,
+        messages: [
+          { id: 'h1', type: 'human', content: 'hello' },
+          { id: 'a1', type: 'ai', content: 'Hello [source:x unverified]' },
+        ],
+      }
+    })
+
+    const { result } = renderHook(() => useNotebookChat(params), { wrapper })
+    await waitFor(() => expect(result.current.currentSessionId).toBe(session.id))
+
+    let sending!: Promise<boolean>
+    act(() => {
+      sending = result.current.sendMessage('hello')
+    })
+    await waitFor(() => {
+      const last = result.current.messages[result.current.messages.length - 1]
+      partials.push(last?.content ?? '')
+      expect(last?.content).toBe('Hello')
+    })
+    await act(async () => {
+      finish()
+      await sending
+    })
+
+    expect(chatApi.sendMessage).not.toHaveBeenCalled()
+    expect(result.current.messages.map(m => m.content)).toEqual(['hello', 'Hello [source:x unverified]'])
+  })
+
+  it('reports a streamed error instead of retrying', async () => {
+    vi.mocked(chatApi.listSessions).mockResolvedValue([session])
+    vi.mocked(chatApi.getSession).mockResolvedValue({ ...session, messages: [] })
+    vi.mocked(chatApi.sendMessageStream).mockRejectedValue(
+      Object.assign(new Error("Claude's 5-hour limit on your plan has been reached."), { status: 429, streamed: true })
+    )
+
+    const { result } = renderHook(() => useNotebookChat(params), { wrapper })
+    await waitFor(() => expect(result.current.currentSessionId).toBe(session.id))
+    let sent: boolean | undefined
+    await act(async () => {
+      sent = await result.current.sendMessage('hello')
+    })
+
+    expect(sent).toBe(false)
+    expect(chatApi.sendMessage).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalled()
+    expect(result.current.messages).toEqual([])
   })
 })

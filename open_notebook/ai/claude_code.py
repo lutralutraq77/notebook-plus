@@ -28,7 +28,9 @@ from __future__ import annotations
 
 import asyncio
 import os
+import queue
 import tempfile
+import threading
 import time
 import uuid
 from dataclasses import dataclass
@@ -637,11 +639,44 @@ class ChatClaudeCode(BaseChatModel):
         run_manager: Optional[CallbackManagerForLLMRun] = None,
         **kwargs: Any,
     ) -> Iterator[ChatGenerationChunk]:
-        # Sync callers get the whole reply as one chunk.
-        result = self._generate(messages, stop=stop, **kwargs)
-        yield ChatGenerationChunk(
-            message=AIMessageChunk(content=result.generations[0].message.content)
-        )
+        """Token streaming for sync callers (the checkpointed chat graphs).
+
+        The SDK is async, so it runs in its own thread and event loop and
+        hands text deltas over through a queue.
+        """
+        system_prompt, prompt = build_prompt(messages)
+        events: "queue.Queue[Any]" = queue.Queue()
+        done = object()
+
+        def worker() -> None:
+            async def pump() -> None:
+                async for event in _events(prompt, system_prompt, self.model, True):
+                    events.put(event)
+
+            try:
+                asyncio.run(pump())
+            except BaseException as e:  # noqa: BLE001 - re-raised in the caller
+                events.put(e)
+            finally:
+                events.put(done)
+
+        threading.Thread(target=worker, daemon=True).start()
+        streamed = False
+        while True:
+            item = events.get()
+            if item is done:
+                break
+            if isinstance(item, BaseException):
+                raise item
+            if isinstance(item, ClaudeCodeReply):
+                if not streamed and item.text:
+                    yield ChatGenerationChunk(message=AIMessageChunk(content=item.text))
+                continue
+            streamed = True
+            chunk = ChatGenerationChunk(message=AIMessageChunk(content=item))
+            if run_manager:
+                run_manager.on_llm_new_token(item, chunk=chunk)
+            yield chunk
 
 
 # ---------------------------------------------------------------------------

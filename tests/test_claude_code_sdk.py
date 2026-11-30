@@ -182,3 +182,37 @@ async def test_large_system_prompt_goes_through_a_temporary_file(monkeypatch):
     assert seen["option"]["type"] == "file"
     assert seen["text"].startswith(PREAMBLE) and big in seen["text"]
     assert not os.path.exists(seen["option"]["path"])
+
+
+def test_sync_stream_yields_deltas_and_reports_tokens(monkeypatch):
+    """Chat graphs are sync: streaming there runs the SDK in its own thread."""
+    from claude_agent_sdk.types import AssistantMessage, StreamEvent, TextBlock
+
+    from open_notebook.utils.token_stream import TokenStreamHandler
+
+    def delta(text):
+        return StreamEvent(
+            uuid="u",
+            session_id="s",
+            event={
+                "type": "content_block_delta",
+                "delta": {"type": "text_delta", "text": text},
+            },
+        )
+
+    monkeypatch.setattr(
+        sdk,
+        "query",
+        _fake_query(
+            delta("a "),
+            delta("b"),
+            AssistantMessage(content=[TextBlock(text="a b")], model="m"),
+            _result(),
+        ),
+    )
+    tokens: list[str] = []
+    reply = ChatClaudeCode().invoke(
+        "hi", config={"callbacks": [TokenStreamHandler(tokens.append)]}
+    )
+    assert tokens == ["a ", "b"]
+    assert reply.content == "a b"

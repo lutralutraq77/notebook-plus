@@ -228,14 +228,39 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
       }
       setMessages(prev => [...prev, userMessage])
 
-      // Build context and send message
+      // Build context and send message, streaming the reply as it's written
       const context = await buildContext()
-      const response = await chatApi.sendMessage({
+      const request = {
         session_id: sessionId,
         message,
         context,
         model_override: modelOverride ?? (currentSession?.model_override ?? undefined)
-      })
+      }
+      const streamingId = `temp-stream-${Date.now()}`
+      let streamed = ''
+      let response: { session_id: string; messages: NotebookChatMessage[] }
+      try {
+        response = await chatApi.sendMessageStream(request, (text) => {
+          streamed += text
+          // Hide a citation that is still arriving ("[source:abc "half a quo").
+          const partial = streamed.replace(/\[(?:source_insight|insight|note|source):[^\]]*$/, '')
+          setMessages(prev =>
+            prev.some(msg => msg.id === streamingId)
+              ? prev.map(msg => (msg.id === streamingId ? { ...msg, content: partial } : msg))
+              : [...prev, { id: streamingId, type: 'ai', content: partial, timestamp: new Date().toISOString() }]
+          )
+        })
+      } catch (streamError: unknown) {
+        // The server answered with an error, or the reply had started: the
+        // turn really failed, so report it. Otherwise (streaming unavailable,
+        // e.g. a proxy in between) fall back to the plain request once.
+        const failure = streamError as { streamed?: boolean; status?: number; message?: string }
+        if (failure.streamed || streamed || (failure.status && failure.status !== 404 && failure.status < 500)) {
+          throw { message: failure.message }
+        }
+        setMessages(prev => prev.filter(msg => msg.id !== streamingId))
+        response = await chatApi.sendMessage(request)
+      }
 
       // Update messages with API response
       setMessages(response.messages)
