@@ -50,6 +50,8 @@ KINDS: Dict[str, StudyKind] = {
         ),
         StudyKind("flashcards", "Flashcards", True),
         StudyKind("quiz", "Quiz", True),
+        StudyKind("mindmap", "Mind map", False),
+        StudyKind("slides", "Slides", False),
     )
 }
 
@@ -267,9 +269,100 @@ def check_markdown(kind: StudyKind, text: str) -> str:
     return text
 
 
+# ---------------------------------------------------------------------------
+# Mind maps and slide decks (Markdown the app renders)
+# ---------------------------------------------------------------------------
+
+_CITATION = re.compile(r"\s*\[(?:source|note|insight|source_insight):[^\]]+\]")
+_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+
+
+def _strip_fences(text: str) -> str:
+    text = text.strip()
+    fenced = re.fullmatch(r"```[a-zA-Z]*\s*(.*?)```", text, re.DOTALL)
+    return fenced.group(1).strip() if fenced else text
+
+
+def check_mindmap(text: str) -> str:
+    """A nested outline: one `#` topic, `##` main ideas, bullet details."""
+    text = _CITATION.sub("", _strip_fences(text))
+    top = re.search(r"^# +\S", text, re.MULTILINE)
+    if not top:
+        raise StudyOutputFormatError("the outline must start with one '# ' topic line")
+    text = text[top.start() :].strip()
+    if len(re.findall(r"^# +\S", text, re.MULTILINE)) != 1:
+        raise StudyOutputFormatError("use exactly one '# ' line (the topic)")
+    ideas = re.findall(r"^## +\S", text, re.MULTILINE)
+    if len(ideas) < 3:
+        raise StudyOutputFormatError(
+            f"only {len(ideas)} '## ' main ideas; write 4 to 8"
+        )
+    if not re.search(r"^\s*[-*+] +\S", text, re.MULTILINE):
+        raise StudyOutputFormatError("add details as '- ' bullets under each main idea")
+    return text
+
+
+SLIDE_RANGE = (5, 25)
+MAX_BULLETS = 5
+DECK_FRONTMATTER = (
+    "---\nmarp: true\ntheme: open-notebook\npaginate: true\nmath: mathjax\n---"
+)
+
+
+def split_slides(text: str) -> List[str]:
+    """Slides of a Marp deck (frontmatter removed)."""
+    text = _strip_fences(text)
+    text = re.sub(r"\A---\s*\n(?:[A-Za-z_][\w-]*:.*\n)+---\s*\n", "", text + "\n")
+    slides = re.split(r"^---\s*$", text, flags=re.MULTILINE)
+    return [s.strip() for s in slides if s.strip()]
+
+
+def check_slides(text: str) -> str:
+    """Validate a Marp deck and give it Open Notebook's frontmatter and theme."""
+    slides = split_slides(text)
+    low, high = SLIDE_RANGE
+    if not low <= len(slides) <= high:
+        raise StudyOutputFormatError(
+            f"{len(slides)} slides; write about 10, separated by lines with only ---"
+        )
+    cleaned: List[str] = []
+    with_notes = 0
+    for number, slide in enumerate(slides, 1):
+        visible = _COMMENT.sub("", slide)
+        if not re.search(r"^#{1,3} +\S", visible, re.MULTILINE):
+            raise StudyOutputFormatError(f"slide {number} has no '# ' title")
+        bullets = re.findall(r"^ ?(?:[-*+]|\d+\.) +\S", visible, re.MULTILINE)
+        if len(bullets) > MAX_BULLETS:
+            raise StudyOutputFormatError(
+                f"slide {number} has {len(bullets)} bullet points; at most {MAX_BULLETS}"
+            )
+        if "<!--" in slide:
+            with_notes += 1
+        # Citations belong in the speaker notes, not on the slide.
+        parts = re.split(r"(<!--.*?-->)", slide, flags=re.DOTALL)
+        cleaned.append(
+            "".join(
+                part if part.startswith("<!--") else _CITATION.sub("", part)
+                for part in parts
+            ).strip()
+        )
+    if with_notes < max(1, round(len(slides) * 0.6)):
+        raise StudyOutputFormatError(
+            "speaker notes are missing: put them in an HTML comment "
+            "<!-- like this --> at the end of each slide"
+        )
+    if "_class:" not in cleaned[0]:
+        cleaned[0] = "<!-- _class: lead -->\n\n" + cleaned[0]
+    return DECK_FRONTMATTER + "\n\n" + "\n\n---\n\n".join(cleaned) + "\n"
+
+
 def parse_output(kind_key: str, text: str) -> Tuple[str, Optional[Dict[str, Any]]]:
     """Validate a model reply. Returns (Markdown content, structured data)."""
     kind = KINDS[kind_key]
+    if kind_key == "mindmap":
+        return check_mindmap(text), None
+    if kind_key == "slides":
+        return check_slides(text), None
     if kind_key == "flashcards":
         data = parse_flashcards(text)
         return render_flashcards(data), data

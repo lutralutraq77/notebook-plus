@@ -1,0 +1,23 @@
+-- Migration 30: mind map and slides study outputs
+-- Seeds the two built-in transformations, like migration 29 (never applied
+-- to new sources automatically). Prompts match open_notebook/study/defaults.py
+-- (checked by tests/test_study_outputs.py). No schema change.
+
+INSERT INTO transformation [
+    {
+        name: "Mind Map",
+        title: "Mind Map",
+        description: "The topic, main ideas and details as an outline",
+        prompt: "Write a mind map of this material as a nested Markdown outline.\n- One `# ` line with the topic.\n- 4 to 8 `## ` lines with the main ideas.\n- Under each main idea, 2 to 5 `- ` bullets with the key details, a few words each. Indent a bullet by two spaces to nest it.\nKeep every line short: these are labels, not sentences.",
+        apply_default: false,
+        output_kind: "mindmap"
+    },
+    {
+        name: "Slides",
+        title: "Slides",
+        description: "A 10-slide deck with speaker notes, PDF and PowerPoint",
+        prompt: "Write a slide deck of about 10 slides that teaches this material.\n- Slide 1 is a title slide; the last slide summarises the key points.\n- Every slide has a `# ` or `## ` title and at most 5 short bullet points.\n- Every slide ends with speaker notes: what to say, in 2 to 4 sentences.",
+        apply_default: false,
+        output_kind: "slides"
+    }
+];

@@ -5,11 +5,16 @@ Endpoints:
 - GET /study-outputs/kinds - the study outputs that can be generated
 - POST /notebooks/{notebook_id}/study-outputs - generate one over selected
   sources of the notebook and save it as a note
+- GET /study-outputs/slides/theme.css - the slide deck theme (for the preview)
+- GET /notes/{note_id}/slides/export?format=pdf|pptx - export a slide deck
 """
 
-from typing import List
+import re
+from typing import List, Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
+from fastapi.responses import Response
 
 from api.models import NoteResponse, StudyKindResponse, StudyOutputRequest
 from api.routers.notes import note_response
@@ -18,6 +23,7 @@ from open_notebook.domain.notebook import Note, Notebook, Source
 from open_notebook.exceptions import InvalidInputError
 from open_notebook.study.generate import SourceText, generate_study_output
 from open_notebook.study.outputs import KINDS
+from open_notebook.study.slides import export_deck, theme_css
 
 router = APIRouter()
 
@@ -82,3 +88,39 @@ async def create_study_output(notebook_id: str, request: StudyOutputRequest):
     command_id = await note.save()
     await note.add_to_notebook(notebook_id)
     return note_response(note, command_id)
+
+
+@router.get("/study-outputs/slides/theme.css")
+async def slides_theme():
+    """The Marp theme slide decks use, so the preview matches the export."""
+    return Response(content=theme_css(), media_type="text/css")
+
+
+_MEDIA_TYPES = {
+    "pdf": "application/pdf",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+
+
+@router.get("/notes/{note_id}/slides/export")
+async def export_slides(
+    note_id: str, format: Literal["pdf", "pptx"] = Query("pdf")
+) -> Response:
+    """Export a slide deck note to PDF or PowerPoint with Marp CLI."""
+    note = await Note.get(note_id)
+    if note.kind != "slides" or not note.content:
+        raise InvalidInputError("Only slide decks can be exported")
+    data = await export_deck(note.content, format)
+    title = re.sub(r'[\\/:*?"<>|\s]+', " ", note.title or "slides").strip()
+    filename = f"{title[:80] or 'slides'}.{format}"
+    ascii_name = filename.encode("ascii", "ignore").decode() or f"slides.{format}"
+    return Response(
+        content=data,
+        media_type=_MEDIA_TYPES[format],
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{ascii_name}"; '
+                f"filename*=UTF-8''{quote(filename)}"
+            )
+        },
+    )

@@ -9,6 +9,8 @@ Turn the sources in a notebook into revision material. Each output is saved as a
 | **Briefing doc** | One page: main argument, key evidence, open questions | A document with clickable citations |
 | **Flashcards** | 10 to 30 question and answer cards | A card viewer, with **Download for Anki** |
 | **Quiz** | 10 multiple-choice questions with an explanation for each answer | An interactive quiz with a score at the end |
+| **Mind map** | The topic, its main ideas and their details as a nested outline | An interactive mind map, with SVG and PNG downloads |
+| **Slides** | About 10 slides, at most 5 bullets each, with speaker notes | A slide preview, with PDF and PowerPoint downloads |
 
 ---
 
@@ -38,11 +40,28 @@ The optional explanation goes on the back under the answer, in smaller text. Mat
 
 Pick an answer to see whether it's right, why, and which source it comes from. After the last question you get your score and the questions you missed, with the correct answers. **Retake quiz** starts again; your last scores are kept on the note.
 
+## Mind maps
+
+The model writes a Markdown outline (topic, main ideas, details) and the app draws it with [Markmap](https://markmap.js.org/). Click a circle to open or close a branch, drag to move, and scroll to zoom. **Expand all**, **Collapse** (main ideas only) and **Fit** reset the view. **SVG** and **PNG** download the map as it is laid out on screen.
+
+The outline is the note's content, so **Edit** changes the map: edit the text and the map is redrawn.
+
+## Slides
+
+The model writes a [Marp](https://marp.app/) slide deck: about 10 slides, a title and at most 5 bullet points each, with speaker notes. Use **Next** and **Previous** (or the arrow keys) to step through the preview; the notes for each slide show underneath, with their citations.
+
+**PDF** and **PowerPoint** export the deck on the server with Marp CLI, using one clean built-in theme. PowerPoint files contain one picture per slide plus the speaker notes. Export needs:
+
+- **Marp CLI**: `scripts/run-local.sh` installs it into `scripts/marp` on first start (or run `npm ci --prefix scripts/marp`). In Docker, build the image with `--build-arg INSTALL_MARP=true`, which adds Marp and Chromium (about 450 MB).
+- **A Chrome-family browser** (Chrome, Chromium, Brave or Edge) to render the slides. One on your `PATH` is found automatically; otherwise set `MARP_BROWSER_PATH` to its executable.
+
+`uv run python scripts/setup_check.py` reports whether both were found. The deck is the note's content, so **Edit** changes the slides: slides are separated by a line with only `---`, and speaker notes are HTML comments (`<!-- ... -->`).
+
 ## Change what gets generated
 
-Each output is also a transformation on the **Transformations** page (Study Guide, FAQ, Briefing Doc, Flashcards, Quiz). Edit its prompt to change the instructions, for example "Write 20 flashcards and include one worked example per theorem", or pick a different model for it. They never run on new sources automatically.
+Each output is also a transformation on the **Transformations** page (Study Guide, FAQ, Briefing Doc, Flashcards, Quiz, Mind Map, Slides). Edit its prompt to change the instructions, for example "Write 20 flashcards and include one worked example per theorem", or pick a different model for it. They never run on new sources automatically.
 
-The output format itself can't be changed there: flashcards and quizzes must come back as JSON the app can read. If a model's reply isn't in the right format, Open Notebook sends it back once with the reason; if the second reply is still wrong, you get an error instead of a broken note. Try again, or pick a stronger model.
+The output format itself can't be changed there: flashcards and quizzes must come back as JSON the app can read, mind maps as an outline and slides as a Marp deck with at most 5 bullets per slide and speaker notes. If a model's reply isn't in the right format, Open Notebook sends it back once with the reason; if the second reply is still wrong, you get an error instead of a broken note. Try again, or pick a stronger model.
 
 You can also run these transformations on a single source from the source's page, like any other transformation. The result is saved as an insight in readable form.
 

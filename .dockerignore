@@ -17,6 +17,7 @@ env
 
 # Frontend
 frontend/node_modules
+scripts/marp/node_modules
 frontend/.next
 frontend/dist
 frontend/out

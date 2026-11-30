@@ -1,6 +1,6 @@
 /** Study outputs generated from sources and saved as notes. */
 
-export const STUDY_KINDS = ['study_guide', 'faq', 'briefing', 'flashcards', 'quiz'] as const
+export const STUDY_KINDS = ['study_guide', 'faq', 'briefing', 'flashcards', 'quiz', 'mindmap', 'slides'] as const
 
 export type StudyKind = (typeof STUDY_KINDS)[number]
 

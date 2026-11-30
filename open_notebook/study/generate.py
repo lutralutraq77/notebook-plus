@@ -9,6 +9,7 @@ reason; a second failure is a clear error, not a broken note.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -71,9 +72,15 @@ def sources_message(sources: Sequence[SourceText]) -> str:
     return "\n".join(parts)
 
 
+_FILE_EXTENSION = re.compile(
+    r"\.(pdf|docx?|pptx?|xlsx?|txt|md|epub|html?|rtf|odt|mp3|mp4|m4a|wav)$",
+    re.IGNORECASE,
+)
+
+
 def make_title(kind: str, sources: Sequence[SourceText]) -> str:
     label = KINDS[kind].label
-    first = sources[0].title.strip() or "Untitled source"
+    first = _FILE_EXTENSION.sub("", sources[0].title.strip()) or "Untitled source"
     if len(first) > 80:
         first = first[:77] + "..."
     if len(sources) == 1:

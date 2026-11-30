@@ -1,0 +1,8 @@
+{
+  "name": "open-notebook-marp",
+  "private": true,
+  "description": "Marp CLI for exporting study slide decks to PDF and PowerPoint (used by the API).",
+  "dependencies": {
+    "@marp-team/marp-cli": "4.5.1"
+  }
+}

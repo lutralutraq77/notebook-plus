@@ -7,6 +7,8 @@ export const STUDY_KIND_LABEL_KEYS: Record<StudyKind, string> = {
   briefing: 'study.kinds.briefing',
   flashcards: 'study.kinds.flashcards',
   quiz: 'study.kinds.quiz',
+  mindmap: 'study.kinds.mindmap',
+  slides: 'study.kinds.slides',
 }
 
 export const STUDY_KIND_DESCRIPTION_KEYS: Record<StudyKind, string> = {
@@ -15,6 +17,8 @@ export const STUDY_KIND_DESCRIPTION_KEYS: Record<StudyKind, string> = {
   briefing: 'study.kindDescriptions.briefing',
   flashcards: 'study.kindDescriptions.flashcards',
   quiz: 'study.kindDescriptions.quiz',
+  mindmap: 'study.kindDescriptions.mindmap',
+  slides: 'study.kindDescriptions.slides',
 }
 
 export function studyKindLabelKey(kind: string | null | undefined): string | null {

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { BookOpen, Brain, FileText, HelpCircle, Layers, ListChecks, Loader2, type LucideIcon } from 'lucide-react'
+import { BookOpen, Brain, FileText, HelpCircle, Layers, ListChecks, Loader2, Network, Presentation, type LucideIcon } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -25,9 +25,10 @@ const ICONS: Record<StudyKind, LucideIcon> = {
   briefing: FileText,
   flashcards: Layers,
   quiz: ListChecks,
+  mindmap: Network,
+  slides: Presentation,
 }
 
-// Kinds added by later phases register their icon here too.
 export const STUDY_KIND_ICONS: Partial<Record<string, LucideIcon>> = ICONS
 
 interface GenerateStudyDialogProps {

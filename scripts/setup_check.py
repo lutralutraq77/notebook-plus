@@ -363,6 +363,24 @@ async def run_checks(api: Api, report: Report) -> None:
             else f"Chat model test failed: {result.get('message', '')}",
         )
 
+    print("\nSlide export (PDF and PowerPoint)")
+    from open_notebook.exceptions import ConfigurationError
+    from open_notebook.study.slides import find_browser, find_marp
+
+    try:
+        report.line(OK, f"Marp CLI: {find_marp()}")
+    except ConfigurationError as e:
+        report.line(WARN, "Marp CLI not found; slide decks can't be exported", str(e))
+    browser = find_browser()
+    if browser:
+        report.line(OK, f"Browser for rendering: {browser}")
+    else:
+        report.line(
+            WARN,
+            "No Chrome, Chromium, Brave or Edge found for slide export",
+            "Install one, or set MARP_BROWSER_PATH to its executable",
+        )
+
     local = [c for c in creds if c["provider"] in ("ollama", "openai_compatible")]
     if local:
         print("\nLocal model servers")

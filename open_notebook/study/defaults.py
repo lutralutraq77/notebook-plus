@@ -57,6 +57,22 @@ DEFAULT_INSTRUCTIONS = {
         "doesn't stand out.\n"
         "- Give a one-line explanation of why the correct answer is right."
     ),
+    "mindmap": (
+        "Write a mind map of this material as a nested Markdown outline.\n"
+        "- One `# ` line with the topic.\n"
+        "- 4 to 8 `## ` lines with the main ideas.\n"
+        "- Under each main idea, 2 to 5 `- ` bullets with the key details, "
+        "a few words each. Indent a bullet by two spaces to nest it.\n"
+        "Keep every line short: these are labels, not sentences."
+    ),
+    "slides": (
+        "Write a slide deck of about 10 slides that teaches this material.\n"
+        "- Slide 1 is a title slide; the last slide summarises the key points.\n"
+        "- Every slide has a `# ` or `## ` title and at most 5 short bullet "
+        "points.\n"
+        "- Every slide ends with speaker notes: what to say, in 2 to 4 "
+        "sentences."
+    ),
 }
 
 TITLES = {
@@ -65,4 +81,6 @@ TITLES = {
     "briefing": ("Briefing Doc", "One page: main argument, evidence, open questions"),
     "flashcards": ("Flashcards", "10 to 30 question and answer cards, Anki export"),
     "quiz": ("Quiz", "Ten multiple-choice questions with explanations"),
+    "mindmap": ("Mind Map", "The topic, main ideas and details as an outline"),
+    "slides": ("Slides", "A 10-slide deck with speaker notes, PDF and PowerPoint"),
 }

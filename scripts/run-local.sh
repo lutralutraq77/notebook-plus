@@ -135,8 +135,18 @@ build_frontend() {
   cp -r frontend/public frontend/.next/standalone/public
 }
 
+install_marp() {
+  # Marp CLI exports study slide decks to PDF and PowerPoint (optional).
+  [ -x scripts/marp/node_modules/.bin/marp ] && return
+  echo "  installing Marp CLI for slide export (once)..."
+  npm ci --prefix scripts/marp --no-audit --no-fund >>"$LOG_DIR/marp-install.log" 2>&1 ||
+    echo "  warning: Marp CLI install failed (slide export off); see data/logs/marp-install.log" >&2
+}
+
 cmd_start() {
   check_env
+  mkdir -p "$LOG_DIR"
+  install_marp
   start_backend
   build_frontend
   (cd frontend/.next/standalone &&
@@ -149,6 +159,8 @@ cmd_start() {
 
 cmd_dev() {
   check_env
+  mkdir -p "$LOG_DIR"
+  install_marp
   start_backend
   (cd frontend && launch frontend npx next dev --hostname "$BIND" --port "$DEV_UI_PORT")
   echo "Open http://localhost:$DEV_UI_PORT (first page load compiles; give it a moment)"

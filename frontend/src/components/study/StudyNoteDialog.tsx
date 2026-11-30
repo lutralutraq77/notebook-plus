@@ -4,6 +4,7 @@ import { Pencil } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { ContentUnavailable } from '@/components/common/ContentUnavailable'
 import { useNote } from '@/lib/hooks/use-notes'
@@ -16,6 +17,8 @@ import { STUDY_KIND_LABEL_KEYS, studyKindLabelKey } from '@/lib/study/labels'
 import { FlashcardViewer } from './FlashcardViewer'
 import { QuizPlayer } from './QuizPlayer'
 import { StudyMarkdown } from './StudyMarkdown'
+import { MindMapView } from './MindMapView'
+import { SlidesView } from './SlidesView'
 
 interface StudyNoteDialogProps {
   noteId: string | null
@@ -53,6 +56,12 @@ export function StudyNoteDialog({ noteId, onOpenChange, onEdit }: StudyNoteDialo
         />
       )
     }
+    if (kind === 'mindmap' && note.content) {
+      return <MindMapView markdown={note.content} title={note.title ?? t(STUDY_KIND_LABEL_KEYS.mindmap)} />
+    }
+    if (kind === 'slides' && note.content) {
+      return <SlidesView markdown={note.content} noteId={note.id} title={note.title ?? t(STUDY_KIND_LABEL_KEYS.slides)} />
+    }
     return <StudyMarkdown content={note.content ?? ''} />
   }
 
@@ -60,7 +69,12 @@ export function StudyNoteDialog({ noteId, onOpenChange, onEdit }: StudyNoteDialo
 
   return (
     <Dialog open={!!noteId} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl w-full max-h-[92vh] overflow-hidden p-0 flex flex-col">
+      <DialogContent
+        className={cn(
+          'w-full max-h-[92vh] overflow-hidden p-0 flex flex-col',
+          kind === 'mindmap' || kind === 'slides' ? 'sm:max-w-5xl' : 'sm:max-w-3xl'
+        )}
+      >
         {isError ? (
           <ContentUnavailable
             variant={isNotFoundError(error) ? 'not-found' : 'error'}

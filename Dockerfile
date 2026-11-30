@@ -115,6 +115,17 @@ ENV UV_CACHE_DIR=/app/data/.cache/uv
 ENV PLAYWRIGHT_BROWSERS_PATH=/app/data/.cache/playwright
 ENV HF_HOME=/app/data/.cache/huggingface
 
+# OPTIONAL: slide deck export (study outputs) to PDF and PowerPoint needs
+# Marp CLI and a headless Chromium. Off by default; adds roughly 450 MB.
+#   docker build --build-arg INSTALL_MARP=true .
+ARG INSTALL_MARP=false
+RUN if [ "$INSTALL_MARP" = "true" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends chromium fonts-dejavu-core \
+      && npm ci --prefix /app/scripts/marp --omit=dev --no-audit --no-fund \
+      && rm -rf /var/lib/apt/lists/* /root/.npm; \
+    fi
+ENV MARP_BROWSER_PATH=/usr/bin/chromium
+
 # Data directory (volume-mounted by users) and supervisor log directory
 RUN mkdir -p /app/data /var/log/supervisor \
     && chmod +x /app/scripts/wait-for-api.sh /app/scripts/docker-entrypoint.sh

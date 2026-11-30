@@ -1,0 +1,95 @@
+/* @theme open-notebook */
+
+/*
+ * The default theme for study slide decks: plain, readable, high contrast.
+ * Used by the slide preview in the browser and by the PDF/PowerPoint export.
+ */
+
+@import 'default';
+
+section {
+  font-family: 'Inter', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  background: #fbfaf6;
+  color: #1d2621;
+  padding: 64px 84px 72px;
+  font-size: 30px;
+  line-height: 1.4;
+}
+
+h1,
+h2,
+h3 {
+  color: #234a37;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.6em;
+}
+
+h1 {
+  font-size: 54px;
+}
+
+h2 {
+  font-size: 44px;
+  padding-bottom: 10px;
+  border-bottom: 3px solid #5b8f6f;
+}
+
+h3 {
+  font-size: 36px;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding-left: 1.1em;
+}
+
+li {
+  margin: 0.35em 0;
+}
+
+li::marker {
+  color: #5b8f6f;
+}
+
+strong {
+  color: #234a37;
+}
+
+code {
+  background: #eceae2;
+  color: #1d2621;
+  border-radius: 4px;
+  padding: 0 0.2em;
+}
+
+blockquote {
+  border-left: 5px solid #5b8f6f;
+  color: #46524b;
+  margin: 0.5em 0;
+  padding: 0 0 0 0.8em;
+}
+
+/* Page numbers (paginate: true) */
+section::after {
+  color: #7c877f;
+  font-size: 18px;
+}
+
+/* Title slide: <!-- _class: lead --> */
+section.lead {
+  justify-content: center;
+  text-align: left;
+}
+
+section.lead h1 {
+  font-size: 64px;
+  padding-bottom: 16px;
+  border-bottom: 5px solid #5b8f6f;
+}
+
+section.lead p {
+  color: #46524b;
+  font-size: 32px;
+}

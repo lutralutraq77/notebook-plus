@@ -6,7 +6,13 @@ Base everything on the SOURCES in the user's message. Do not add facts that are 
 
 # CITATIONS
 
+{% if kind == "mindmap" -%}
+Do not add citations or source IDs to the mind map.
+{%- elif kind == "slides" -%}
+The sources are marked with IDs like [source:abc123]. Do not put citations on the slides. In the speaker notes, cite the source of each fact by writing its ID in square brackets, exactly as written, for example [source:abc123]. Never invent an ID.
+{%- else -%}
 The sources are marked with IDs like [source:abc123]. {% if kind in ("flashcards", "quiz") %}Put the ID of the source each item comes from in its "source" field, exactly as written (for example "source:abc123").{% else %}After each factual statement, cite the source it comes from by writing its ID in square brackets, exactly as written, for example [source:abc123].{% endif %} Never invent an ID.
+{%- endif %}
 
 # MATH
 
@@ -29,6 +35,30 @@ Reply with only one JSON object. No text before or after it, no code fence:
 - Exactly 10 questions, each with exactly 4 options and no letters in front of them.
 - "answer" is the position of the correct option: 0, 1, 2 or 3. Vary the position.
 - Inside JSON strings, escape backslashes as \\ and double quotes as \".
+{%- elif kind == "mindmap" -%}
+Reply with the outline in Markdown only, starting with the `# ` topic line. No introduction, no closing remarks, no code fence.
+
+# Topic
+## Main idea
+- detail
+  - nested detail
+## Another main idea
+- detail
+{%- elif kind == "slides" -%}
+Reply with the slides in Markdown only. No introduction, no code fence, no front matter. Separate slides with a line containing only ---. Put the speaker notes of each slide in an HTML comment at its end:
+
+# Slide title
+- point
+- point
+
+<!-- Speaker notes for this slide. -->
+
+---
+
+## Next slide title
+- point
+
+<!-- Speaker notes. -->
 {%- else -%}
 Reply with the document in Markdown only. Start directly with the first section heading. No introduction, no closing remarks.
 {%- endif %}

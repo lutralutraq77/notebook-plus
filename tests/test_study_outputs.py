@@ -12,9 +12,12 @@ from open_notebook.exceptions import IncompleteGenerationError, InvalidInputErro
 from open_notebook.study import generate as gen
 from open_notebook.study.defaults import DEFAULT_INSTRUCTIONS, TITLES
 from open_notebook.study.outputs import (
+    DECK_FRONTMATTER,
     KINDS,
     StudyOutputFormatError,
     check_markdown,
+    check_mindmap,
+    check_slides,
     extract_json,
     parse_flashcards,
     parse_output,
@@ -151,8 +154,9 @@ def test_parse_output_returns_data_only_for_structured_kinds():
 
 
 def test_migration_seeds_the_default_instructions():
-    migration = (
-        Path(__file__).parent.parent / "open_notebook/database/migrations/29.surrealql"
+    migrations = Path(__file__).parent.parent / "open_notebook/database/migrations"
+    migration = (migrations / "29.surrealql").read_text() + (
+        migrations / "30.surrealql"
     ).read_text()
     for kind, prompt in DEFAULT_INSTRUCTIONS.items():
         assert f"output_kind: {json.dumps(kind)}" in migration
@@ -331,3 +335,120 @@ def test_generated_output_is_saved_as_a_note_in_the_notebook(client):
     assert body["source_ids"] == ["source:a"]
     assert saved["note"].note_type == "ai"
     add.assert_awaited_once_with("notebook:n")
+
+
+# ---------------------------------------------------------------------------
+# Mind maps and slides
+# ---------------------------------------------------------------------------
+
+MINDMAP = """Here is the outline:
+# Sequences
+## Definition
+- $a: \\mathbb{N} \\to \\mathbb{R}$ [source:abc]
+## Convergence
+- epsilon-N
+  - N depends on epsilon
+## Theorems
+- Monotone convergence
+"""
+
+
+def test_mindmap_drops_preamble_and_citations():
+    text = check_mindmap(MINDMAP)
+    assert text.startswith("# Sequences")
+    assert "[source:abc]" not in text
+
+
+@pytest.mark.parametrize(
+    "outline, message",
+    [
+        ("## A\n- x\n## B\n- y\n## C\n- z", "topic"),
+        ("# A\n# B\n## C\n- x\n## D\n## E", "exactly one"),
+        ("# A\n## B\n- x", "main ideas"),
+        ("# A\n## B\n## C\n## D", "bullets"),
+    ],
+)
+def test_mindmap_structure_is_checked(outline, message):
+    with pytest.raises(StudyOutputFormatError, match=message):
+        check_mindmap(outline)
+
+
+def _deck(slides, notes=True, bullets=3):
+    parts = []
+    for i in range(slides):
+        body = f"## Slide {i}\n" + "\n".join(f"- point {j}" for j in range(bullets))
+        if notes:
+            body += f"\n\n<!-- Notes {i} [source:abc] -->"
+        parts.append(body)
+    return "\n\n---\n\n".join(parts)
+
+
+def test_slides_get_our_frontmatter_and_a_title_slide():
+    deck = check_slides("---\nmarp: true\ntheme: gaia\n---\n\n" + _deck(8))
+    assert deck.startswith(DECK_FRONTMATTER)
+    assert "theme: gaia" not in deck
+    assert deck.count("\n---\n") == 1 + 7  # frontmatter close + separators
+    assert "<!-- _class: lead -->" in deck
+    # Citations stay in the speaker notes.
+    assert "<!-- Notes 0 [source:abc] -->" in deck
+
+
+def test_slide_citations_on_the_slide_are_removed():
+    deck = check_slides(_deck(6).replace("- point 0", "- point 0 [source:abc]"))
+    visible = re.sub(r"<!--.*?-->", "", deck, flags=re.DOTALL)
+    assert "[source:" not in visible
+
+
+@pytest.mark.parametrize(
+    "deck, message",
+    [
+        (_deck(3), "3 slides"),
+        (_deck(8, bullets=7), "at most 5"),
+        (_deck(8, notes=False), "speaker notes"),
+        (_deck(6).replace("## Slide 2", "Slide 2"), "slide 3 has no"),
+    ],
+)
+def test_slide_rules_are_enforced(deck, message):
+    with pytest.raises(StudyOutputFormatError, match=message):
+        check_slides(deck)
+
+
+def test_export_refuses_notes_that_are_not_slides(client):
+    note = MagicMock(kind="quiz", content="x", title="Quiz")
+    with patch("api.routers.study.Note.get", AsyncMock(return_value=note)):
+        response = client.get("/api/notes/note:x/slides/export?format=pdf")
+    assert response.status_code == 400
+
+
+def test_export_returns_the_file_with_a_safe_name(client):
+    note = MagicMock(kind="slides", content="deck", title='Slides: "Lecture" 4/5')
+    with (
+        patch("api.routers.study.Note.get", AsyncMock(return_value=note)),
+        patch(
+            "api.routers.study.export_deck", AsyncMock(return_value=b"%PDF-1.7")
+        ) as export,
+    ):
+        response = client.get("/api/notes/note:x/slides/export?format=pdf")
+    assert response.status_code == 200
+    assert response.content == b"%PDF-1.7"
+    assert response.headers["content-type"] == "application/pdf"
+    assert (
+        'filename="Slides Lecture 4 5.pdf"' in response.headers["content-disposition"]
+    )
+    export.assert_awaited_once_with("deck", "pdf")
+
+
+def test_theme_is_served_as_css(client):
+    response = client.get("/api/study-outputs/slides/theme.css")
+    assert response.status_code == 200
+    assert "@theme open-notebook" in response.text
+    assert response.headers["content-type"].startswith("text/css")
+
+
+def test_marp_and_browser_lookup_honour_environment(monkeypatch):
+    from open_notebook.study import slides
+
+    monkeypatch.setenv("MARP_CLI", "/opt/marp")
+    monkeypatch.setenv("MARP_BROWSER_PATH", "/opt/browser")
+    assert slides.find_marp() == "/opt/marp"
+    assert slides.find_browser() == "/opt/browser"
