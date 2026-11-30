@@ -4,7 +4,9 @@ import { memo, useCallback, useState, useRef, useEffect, useId } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
+import { PaneHeader } from '@/components/notebooks/CollapsibleColumn'
+import { HeaderButton } from '@/components/layout/HeaderBar'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Bot, User, Send, Loader2, FileText, Lightbulb, StickyNote, Clock } from 'lucide-react'
@@ -106,45 +108,38 @@ export function ChatPanel({
 
   return (
     <>
-    <Card className="flex flex-col h-full flex-1 overflow-hidden">
-      <CardHeader className="pb-3 flex-shrink-0">
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
-            <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-teal" />
-            {title || (contextType === 'source' ? t('chat.chatWith', { name: t('navigation.sources') }) : t('chat.chatWith', { name: t('common.notebook') }))}
-          </CardTitle>
-          {onSelectSession && onCreateSession && onDeleteSession && (
-            <Dialog open={sessionManagerOpen} onOpenChange={setSessionManagerOpen}>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-2 text-muted-foreground"
-                onClick={() => setSessionManagerOpen(true)}
-                // Switching mid-reply would show the old session's messages (#1391)
-                disabled={loadingSessions || isStreaming}
-              >
-                <Clock className="h-4 w-4" />
-                <span className="text-xs">{t('chat.sessions')}</span>
-              </Button>
-              <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden">
-                <DialogTitle className="sr-only">{t('chat.sessionsTitle')}</DialogTitle>
-                <SessionManager
-                  sessions={sessions}
-                  currentSessionId={currentSessionId ?? null}
-                  onCreateSession={(title) => onCreateSession?.(title)}
-                  onSelectSession={(sessionId) => {
-                    onSelectSession(sessionId)
-                    setSessionManagerOpen(false)
-                  }}
-                  onUpdateSession={(sessionId, title) => onUpdateSession?.(sessionId, title)}
-                  onDeleteSession={(sessionId) => onDeleteSession?.(sessionId)}
-                  loadingSessions={loadingSessions}
-                />
-              </DialogContent>
-            </Dialog>
-          )}
-        </div>
-      </CardHeader>
+    <Card className="flex flex-col h-full flex-1 gap-0 overflow-hidden py-0">
+      <PaneHeader
+        title={title || (contextType === 'source' ? t('chat.chatWith', { name: t('navigation.sources') }) : t('chat.chatWith', { name: t('common.notebook') }))}
+        markerClass="bg-teal"
+      >
+        {onSelectSession && onCreateSession && onDeleteSession && (
+          <Dialog open={sessionManagerOpen} onOpenChange={setSessionManagerOpen}>
+            <HeaderButton
+              label={t('chat.sessions')}
+              icon={Clock}
+              onClick={() => setSessionManagerOpen(true)}
+              // Switching mid-reply would show the old session's messages (#1391)
+              disabled={loadingSessions || isStreaming}
+            />
+            <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden">
+              <DialogTitle className="sr-only">{t('chat.sessionsTitle')}</DialogTitle>
+              <SessionManager
+                sessions={sessions}
+                currentSessionId={currentSessionId ?? null}
+                onCreateSession={(title) => onCreateSession?.(title)}
+                onSelectSession={(sessionId) => {
+                  onSelectSession(sessionId)
+                  setSessionManagerOpen(false)
+                }}
+                onUpdateSession={(sessionId, title) => onUpdateSession?.(sessionId, title)}
+                onDeleteSession={(sessionId) => onDeleteSession?.(sessionId)}
+                loadingSessions={loadingSessions}
+              />
+            </DialogContent>
+          </Dialog>
+        )}
+      </PaneHeader>
       <CardContent className="flex-1 flex flex-col min-h-0 p-0">
         {/* Radix wraps content in a display:table div that grows to the widest
             line; block keeps messages within the panel on narrow screens. */}

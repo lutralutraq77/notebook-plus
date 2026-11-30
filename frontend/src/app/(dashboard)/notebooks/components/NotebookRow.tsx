@@ -4,8 +4,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { NotebookResponse } from '@/lib/types/api'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { MoreHorizontal, Archive, ArchiveRestore, Trash2, FileText, StickyNote } from 'lucide-react'
+import { EllipsisVertical, Archive, ArchiveRestore, Trash2, FileText, StickyNote } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import {
   DropdownMenu,
@@ -47,7 +46,7 @@ export function NotebookRow({ notebook }: NotebookRowProps) {
           the accessible primary action (a real link) for keyboard/screen-reader
           users — avoiding nested interactive (button-in-button) semantics. */}
       <div
-        className="group flex items-center gap-4 rounded-lg border bg-card px-4 py-3 card-hover"
+        className="group flex cursor-pointer items-center gap-4 px-4 py-3 transition-colors hover:bg-foreground/[0.04]"
         onClick={handleRowClick}
         style={{ cursor: 'pointer' }}
       >
@@ -60,11 +59,6 @@ export function NotebookRow({ notebook }: NotebookRowProps) {
             >
               {notebook.name}
             </Link>
-            {notebook.archived && (
-              <Badge variant="secondary">
-                {t('notebooks.archived')}
-              </Badge>
-            )}
           </div>
           {notebook.description && (
             <p className="text-sm text-muted-foreground truncate">
@@ -97,10 +91,10 @@ export function NotebookRow({ notebook }: NotebookRowProps) {
               aria-label={t('common.actions')}
               variant="ghost"
               size="sm"
-              className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity shrink-0"
+              className="size-8 p-0 text-muted-foreground shrink-0"
               onClick={(e) => e.stopPropagation()}
             >
-              <MoreHorizontal className="h-4 w-4" />
+              <EllipsisVertical className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>

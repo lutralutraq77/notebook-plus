@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'next/navigation'
 import { AppShell } from '@/components/layout/AppShell'
-import { NotebookHeader } from '../components/NotebookHeader'
+import { NotebookMenu } from '../components/NotebookHeader'
+import { HeaderButton } from '@/components/layout/HeaderBar'
 import { SourcesColumn } from '../components/SourcesColumn'
 import { NotesColumn } from '../components/NotesColumn'
 import { ChatColumn } from '../components/ChatColumn'
@@ -16,9 +17,9 @@ import { useIsDesktop } from '@/lib/hooks/use-media-query'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { cn } from '@/lib/utils'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ArrowLeft, FileText, StickyNote, MessageSquare } from 'lucide-react'
-import Link from 'next/link'
-import { Button } from '@/components/ui/button'
+import { ArrowLeft, Book, FileText, StickyNote, MessageSquare } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { EmptyState } from '@/components/common/EmptyState'
 import {
   applyBulkSourceContext,
   applyBulkNoteContext,
@@ -37,6 +38,7 @@ export type { ContextMode, ContextSelections, NoteContextMode }
 export default function NotebookPage() {
   const { t } = useTranslation()
   const params = useParams()
+  const router = useRouter()
 
   // Ensure the notebook ID is properly decoded from URL
   const notebookId = params?.id ? decodeURIComponent(params.id as string) : ''
@@ -134,43 +136,40 @@ export default function NotebookPage() {
     }))
   }
 
+  const back = (
+    <HeaderButton label={t('navigation.notebooks')} icon={ArrowLeft} onClick={() => router.push('/notebooks')} />
+  )
+
   if (notebookLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner size="lg" />
-      </div>
-    )
-  }
-
-  if (!notebook) {
-    return (
-      <AppShell>
-        <div className="p-6">
-          <h1 className="text-2xl font-bold mb-4">{t('notebooks.notFound')}</h1>
-          <p className="text-muted-foreground">{t('notebooks.notFoundDesc')}</p>
-          <Button asChild variant="outline" className="mt-4">
-            <Link href="/notebooks">
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {t('navigation.notebooks')}
-            </Link>
-          </Button>
+      <AppShell title="" start={back}>
+        <div className="flex flex-1 items-center justify-center">
+          <LoadingSpinner size="lg" />
         </div>
       </AppShell>
     )
   }
 
-  return (
-    <AppShell>
-      <div className="flex flex-col flex-1 min-h-0">
-        <div className="flex-shrink-0 p-6 pb-0">
-          <NotebookHeader notebook={notebook} />
-        </div>
+  if (!notebook) {
+    return (
+      <AppShell title={t('notebooks.notFound')} start={back}>
+        <EmptyState icon={Book} title={t('notebooks.notFound')} description={t('notebooks.notFoundDesc')} />
+      </AppShell>
+    )
+  }
 
-        <div className="flex-1 p-6 pt-6 overflow-x-auto flex flex-col">
+  const subtitle = [notebook.archived ? t('notebooks.archived') : '', notebook.description ?? '']
+    .filter(Boolean)
+    .join(' · ')
+
+  return (
+    <AppShell title={notebook.name} subtitle={subtitle || undefined} start={back} end={<NotebookMenu notebook={notebook} />}>
+      <div className="flex flex-col flex-1 min-h-0">
+        <div className="flex-1 p-3 sm:p-4 overflow-x-auto flex flex-col">
           {/* Mobile: Tabbed interface - only render on mobile to avoid double-mounting */}
           {!isDesktop && (
             <>
-              <div className="lg:hidden mb-4">
+              <div className="lg:hidden mb-3">
                 <Tabs value={mobileActiveTab} onValueChange={(value) => setMobileActiveTab(value as 'sources' | 'notes' | 'chat')}>
                   <TabsList className="grid w-full grid-cols-3">
                     <TabsTrigger value="sources" className="gap-2">
@@ -231,7 +230,7 @@ export default function NotebookPage() {
 
           {/* Desktop: Collapsible columns layout */}
           <div className={cn(
-            'hidden lg:flex h-full min-h-0 gap-6 transition-all duration-150',
+            'hidden lg:flex h-full min-h-0 gap-4 transition-all duration-150',
             'flex-row'
           )}>
             {/* Sources Column */}
@@ -271,7 +270,7 @@ export default function NotebookPage() {
             </div>
 
             {/* Chat Column - always expanded, takes remaining space */}
-            <div className="transition-all duration-150 flex-1 min-w-0 lg:pr-6 lg:-mr-6">
+            <div className="transition-all duration-150 flex-1 min-w-0">
               <ChatColumn
                 notebookId={notebookId}
                 contextSelections={contextSelections}

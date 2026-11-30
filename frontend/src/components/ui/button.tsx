@@ -13,12 +13,14 @@ const buttonVariants = cva(
           "bg-primary text-primary-foreground hover:bg-primary-hover",
         destructive:
           "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40",
+        // GNOME HIG: regular buttons are filled and borderless, header-bar
+        // and icon buttons are flat; only the one main action uses `default`.
         outline:
-          "border bg-transparent hover:bg-accent hover:text-accent-foreground",
+          "bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11] active:bg-foreground/[0.16]",
         secondary:
-          "bg-secondary text-secondary-foreground border hover:bg-accent",
+          "bg-foreground/[0.07] text-foreground hover:bg-foreground/[0.11] active:bg-foreground/[0.16]",
         ghost:
-          "hover:bg-accent hover:text-accent-foreground",
+          "text-foreground hover:bg-foreground/[0.07] active:bg-foreground/[0.12]",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

@@ -1,25 +1,37 @@
 'use client'
 
-import { Menu } from 'lucide-react'
+import { ReactNode } from 'react'
 import { AppSidebar } from './AppSidebar'
+import { HeaderBar } from './HeaderBar'
 import { SetupBanner } from './SetupBanner'
-import { Button } from '@/components/ui/button'
 import { useIsMobile } from '@/lib/hooks/use-is-mobile'
 import { useSidebarStore } from '@/lib/stores/sidebar-store'
 import { useTranslation } from '@/lib/hooks/use-translation'
 
 interface AppShellProps {
-  children: React.ReactNode
+  children: ReactNode
+  /** Header bar title; defaults to the app name. */
+  title?: ReactNode
+  /** Header bar subtitle (second, dimmer line). */
+  subtitle?: ReactNode
+  /** Header bar start: back button and/or the page's one main action. */
+  start?: ReactNode
+  /** Header bar end: view switches, search, the page's ⋮ menu. */
+  end?: ReactNode
 }
 
-export function AppShell({ children }: AppShellProps) {
+/**
+ * GNOME split view: sidebar on the left (a drawer on phones), and the page
+ * with its header bar on the right.
+ */
+export function AppShell({ children, title, subtitle, start, end }: AppShellProps) {
   const { t } = useTranslation()
   const isMobile = useIsMobile()
-  const { mobileOpen, setMobileOpen } = useSidebarStore()
+  const { isCollapsed, mobileOpen, setMobileOpen } = useSidebarStore()
 
   return (
     <div className="flex h-dvh overflow-hidden">
-      {!isMobile && <AppSidebar />}
+      {!isMobile && !isCollapsed && <AppSidebar />}
       {isMobile && mobileOpen && (
         <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t('common.menu')}>
           <div className="absolute inset-0 bg-black/40" onClick={() => setMobileOpen(false)} />
@@ -30,24 +42,12 @@ export function AppShell({ children }: AppShellProps) {
               if ((e.target as HTMLElement).closest('a')) setMobileOpen(false)
             }}
           >
-            <AppSidebar mobile />
+            <AppSidebar />
           </div>
         </div>
       )}
-      <main className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
-        {isMobile && (
-          <div className="flex h-12 shrink-0 items-center gap-2 border-b bg-sidebar px-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setMobileOpen(true)}
-              aria-label={t('common.menu')}
-            >
-              <Menu className="h-5 w-5" />
-            </Button>
-            <span className="font-display text-[15px] font-bold tracking-tight">{t('common.appName')}</span>
-          </div>
-        )}
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <HeaderBar title={title ?? t('common.appName')} subtitle={subtitle} start={start} end={end} />
         <SetupBanner />
         {children}
       </main>

@@ -1,130 +1,140 @@
 'use client'
 
 import { useState } from 'react'
+import { formatDistanceToNow } from 'date-fns'
+import { Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react'
+
 import { NotebookResponse } from '@/lib/types/api'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
+import { PageMenu } from '@/components/layout/HeaderBar'
 import { useUpdateNotebook } from '@/lib/hooks/use-notebooks'
-import { NotebookDeleteDialog } from './NotebookDeleteDialog'
-import { formatDistanceToNow } from 'date-fns'
 import { getDateLocale } from '@/lib/utils/date-locale'
-import { InlineEdit } from '@/components/common/InlineEdit'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { NotebookDeleteDialog } from './NotebookDeleteDialog'
 
-interface NotebookHeaderProps {
+interface NotebookDetailsDialogProps {
   notebook: NotebookResponse
+  open: boolean
+  onOpenChange: (open: boolean) => void
 }
 
-export function NotebookHeader({ notebook }: NotebookHeaderProps) {
+/**
+ * Name and description of a notebook, plus when it was made and changed.
+ * Mount it only while open, so each opening starts from the saved values.
+ */
+export function NotebookDetailsDialog({ notebook, open, onOpenChange }: NotebookDetailsDialogProps) {
   const { t, language } = useTranslation()
-  const dfLocale = getDateLocale(language)
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  
+  const locale = getDateLocale(language)
   const updateNotebook = useUpdateNotebook()
+  const [name, setName] = useState(notebook.name)
+  const [description, setDescription] = useState(notebook.description ?? '')
 
-  const handleUpdateName = async (name: string) => {
-    if (!name || name === notebook.name) return
-    
-    await updateNotebook.mutateAsync({
-      id: notebook.id,
-      data: { name }
-    })
-  }
-
-  const handleUpdateDescription = async (description: string) => {
-    if (description === notebook.description) return
-    
-    await updateNotebook.mutateAsync({
-      id: notebook.id,
-      data: { description }
-    })
-  }
-
-  const handleArchiveToggle = () => {
-    updateNotebook.mutate({
-      id: notebook.id,
-      data: { archived: !notebook.archived }
-    })
+  const save = async () => {
+    const data: { name?: string; description?: string } = {}
+    if (name.trim() && name.trim() !== notebook.name) data.name = name.trim()
+    // An empty description is sent as '' so clearing it sticks (#1396).
+    if (description !== (notebook.description ?? '')) data.description = description
+    if (Object.keys(data).length > 0) await updateNotebook.mutateAsync({ id: notebook.id, data })
+    onOpenChange(false)
   }
 
   return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t('notebooks.editDetails')}</DialogTitle>
+          <DialogDescription>
+            {t('common.created', { time: formatDistanceToNow(new Date(notebook.created), { addSuffix: true, locale }) })}
+            {' · '}
+            {t('common.updated', { time: formatDistanceToNow(new Date(notebook.updated), { addSuffix: true, locale }) })}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          id="notebook-details"
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void save()
+          }}
+        >
+          <div className="space-y-2">
+            <Label htmlFor="notebook-name">{t('common.name')}</Label>
+            <Input
+              id="notebook-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t('notebooks.namePlaceholder')}
+              autoComplete="off"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="notebook-description">{t('common.description')}</Label>
+            <Textarea
+              id="notebook-description"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={t('notebooks.addDescription')}
+              rows={3}
+            />
+          </div>
+        </form>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" form="notebook-details" disabled={!name.trim() || updateNotebook.isPending}>
+            {t('common.save')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** The notebook page's ⋮ menu: edit details, archive, delete. */
+export function NotebookMenu({ notebook }: { notebook: NotebookResponse }) {
+  const { t } = useTranslation()
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const updateNotebook = useUpdateNotebook()
+
+  return (
     <>
-      <div className="border-b pb-6">
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <InlineEdit
-                id="notebook-name"
-                name="notebook-name"
-                value={notebook.name}
-                onSave={handleUpdateName}
-                className="font-display text-2xl font-bold tracking-tight line-clamp-2 break-words text-left"
-                inputClassName="font-display text-2xl font-bold tracking-tight"
-                placeholder={t('notebooks.namePlaceholder')}
-              />
-              {notebook.archived && (
-                <Badge variant="secondary">{t('notebooks.archived')}</Badge>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleArchiveToggle}
-                aria-label={notebook.archived ? t('notebooks.unarchive') : t('notebooks.archive')}
-              >
-                {/* Labels hide on phones; the aria-label keeps the name. */}
-                {notebook.archived ? (
-                  <>
-                    <ArchiveRestore className="h-4 w-4 sm:mr-2" />
-                    <span className="hidden sm:inline">{t('notebooks.unarchive')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Archive className="h-4 w-4 sm:mr-2" />
-                    <span className="hidden sm:inline">{t('notebooks.archive')}</span>
-                  </>
-                )}
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowDeleteDialog(true)}
-                className="text-destructive hover:text-destructive"
-                aria-label={t('common.delete')}
-              >
-                <Trash2 className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">{t('common.delete')}</span>
-              </Button>
-            </div>
-          </div>
+      <PageMenu>
+        <DropdownMenuItem onSelect={() => setDetailsOpen(true)} className="gap-2">
+          <Pencil className="h-4 w-4" />
+          {t('notebooks.editDetails')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={() => updateNotebook.mutate({ id: notebook.id, data: { archived: !notebook.archived } })}
+          className="gap-2"
+        >
+          {notebook.archived ? <ArchiveRestore className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+          {notebook.archived ? t('notebooks.unarchive') : t('notebooks.archive')}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => setDeleteOpen(true)} className="gap-2 text-destructive focus:text-destructive">
+          <Trash2 className="h-4 w-4" />
+          {t('notebooks.deleteNotebook')}
+        </DropdownMenuItem>
+      </PageMenu>
 
-          {/* Signature: one short flat fern underline — one hue, no show */}
-          <div aria-hidden className="h-[3px] w-14 rounded-[1px] bg-fern" />
-
-          <InlineEdit
-            id="notebook-description"
-            name="notebook-description"
-            value={notebook.description || ''}
-            onSave={handleUpdateDescription}
-            className="text-muted-foreground"
-            inputClassName="text-muted-foreground"
-            placeholder={t('notebooks.addDescription')}
-            multiline
-            emptyText={t('notebooks.addDescription')}
-          />
-          
-          <div className="text-xs text-muted-foreground">
-            {t('common.created', { time: formatDistanceToNow(new Date(notebook.created), { addSuffix: true, locale: dfLocale }) })} • 
-            {t('common.updated', { time: formatDistanceToNow(new Date(notebook.updated), { addSuffix: true, locale: dfLocale }) })}
-          </div>
-        </div>
-      </div>
-
+      {detailsOpen && <NotebookDetailsDialog notebook={notebook} open onOpenChange={setDetailsOpen} />}
       <NotebookDeleteDialog
-        open={showDeleteDialog}
-        onOpenChange={setShowDeleteDialog}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
         notebookId={notebook.id}
         notebookName={notebook.name}
         redirectAfterDelete

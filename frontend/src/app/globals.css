@@ -21,9 +21,10 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-instrument-sans), "Helvetica Neue", Arial, sans-serif;
-  --font-mono: var(--font-spline-mono), ui-monospace, "SF Mono", Menlo, monospace;
-  --font-display: var(--font-bricolage), "Avenir Next", "Trebuchet MS", sans-serif;
+  /* GNOME HIG: the desktop's own UI font (Adwaita Sans on GNOME), no web fonts. */
+  --font-sans: system-ui, "Adwaita Sans", Cantarell, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Adwaita Mono", "Source Code Pro", "DejaVu Sans Mono", Menlo, monospace;
+  --font-display: var(--font-sans);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -120,10 +121,11 @@
   --color-ctx-insights-tint: var(--ctx-insights-tint);
 
   /* shape — squared: instrument, not toy; floor is 4px */
+  /* GNOME HIG: 6px controls, 12px cards and boxed lists, 14px dialogs. */
   --radius-sm: 4px;
-  --radius-md: 5px;
-  --radius-lg: 5px;
-  --radius-xl: 6px;
+  --radius-md: 6px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
 
   /* depth — hairlines separate; popovers own the one real shadow */
   --shadow-soft: var(--shadow-soft);
@@ -262,7 +264,7 @@
   /* --------------------------------------------------------------
      shadcn semantic slots — the contract existing components use
      -------------------------------------------------------------- */
-  --radius: 5px;
+  --radius: 6px;
   --background: var(--bg);
   --foreground: var(--ink);
   --card: var(--surface);

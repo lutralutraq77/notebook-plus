@@ -1,12 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NotebookResponse } from '@/lib/types/api'
-import { NotebookHeader } from './NotebookHeader'
+import { NotebookDetailsDialog } from './NotebookHeader'
 
 const mutateAsync = vi.fn()
 
 vi.mock('@/lib/hooks/use-notebooks', () => ({
-  useUpdateNotebook: () => ({ mutateAsync, mutate: vi.fn() }),
+  useUpdateNotebook: () => ({ mutateAsync, mutate: vi.fn(), isPending: false }),
 }))
 
 vi.mock('./NotebookDeleteDialog', () => ({
@@ -24,7 +24,7 @@ const notebook: NotebookResponse = {
   note_count: 0,
 }
 
-describe('NotebookHeader', () => {
+describe('NotebookDetailsDialog', () => {
   beforeEach(() => {
     mutateAsync.mockReset()
     mutateAsync.mockResolvedValue(undefined)
@@ -33,12 +33,10 @@ describe('NotebookHeader', () => {
   // An empty description used to be sent as `undefined`, i.e. dropped from the
   // update, so the old text came back after a refresh (#1396).
   it('sends an empty description when the description is cleared', async () => {
-    render(<NotebookHeader notebook={notebook} />)
+    render(<NotebookDetailsDialog notebook={notebook} open onOpenChange={vi.fn()} />)
 
-    fireEvent.click(screen.getByText('old description'))
-    const textarea = screen.getByDisplayValue('old description')
-    fireEvent.change(textarea, { target: { value: '' } })
-    fireEvent.blur(textarea)
+    fireEvent.change(screen.getByDisplayValue('old description'), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
 
     await waitFor(() =>
       expect(mutateAsync).toHaveBeenCalledWith({
@@ -46,5 +44,18 @@ describe('NotebookHeader', () => {
         data: { description: '' },
       })
     )
+  })
+
+  it('renames without touching an unchanged description', async () => {
+    const onOpenChange = vi.fn()
+    render(<NotebookDetailsDialog notebook={notebook} open onOpenChange={onOpenChange} />)
+
+    fireEvent.change(screen.getByDisplayValue('My notebook'), { target: { value: 'Renamed' } })
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+
+    await waitFor(() =>
+      expect(mutateAsync).toHaveBeenCalledWith({ id: 'notebook:n1', data: { name: 'Renamed' } })
+    )
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })

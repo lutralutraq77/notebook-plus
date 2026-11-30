@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Search, ChevronDown, AlertCircle, Info, Settings, Save, MessageCircleQuestion } from 'lucide-react'
@@ -165,34 +165,28 @@ export default function SearchPage() {
   }, [searchParams])
 
   return (
-    <AppShell>
-      <div className="flex-1 overflow-y-auto p-4 md:p-6">
-        <h1 className="font-display text-xl md:text-2xl font-bold tracking-tight mb-4 md:mb-6">{t('searchPage.askAndSearch')}</h1>
-
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'ask' | 'search')} className="w-full space-y-6">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('searchPage.chooseAMode')}</p>
-            <TabsList aria-label={t('common.accessibility.searchKB')} className="w-full max-w-xl">
-              <TabsTrigger value="ask">
-                <MessageCircleQuestion className="h-4 w-4" />
-                {t('searchPage.askBeta')}
-              </TabsTrigger>
-              <TabsTrigger value="search">
-                <Search className="h-4 w-4" />
-                {t('searchPage.search')}
-              </TabsTrigger>
-            </TabsList>
-          </div>
-
-          <TabsContent value="ask" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">{t('searchPage.askYourKb')}</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  {t('searchPage.askYourKbDesc')}
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-4">
+    // GNOME view switcher: Ask and Search are two views of one page, switched
+    // from the header bar.
+    <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'ask' | 'search')} className="gap-0">
+    <AppShell
+      title={
+        <TabsList aria-label={t('common.accessibility.searchKB')} className="w-64 max-w-full">
+          <TabsTrigger value="ask">
+            <MessageCircleQuestion className="h-4 w-4" />
+            {t('searchPage.askBeta')}
+          </TabsTrigger>
+          <TabsTrigger value="search">
+            <Search className="h-4 w-4" />
+            {t('searchPage.search')}
+          </TabsTrigger>
+        </TabsList>
+      }
+    >
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-3xl p-4 md:p-6">
+          <TabsContent value="ask">
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">{t('searchPage.askYourKbDesc')}</p>
                 {/* Question Input */}
                 <div className="space-y-2">
                   <Label htmlFor="ask-question">{t('searchPage.question')}</Label>
@@ -323,19 +317,12 @@ export default function SearchPage() {
                     answer={ask.finalAnswer}
                   />
                 )}
-              </CardContent>
-            </Card>
+              </div>
           </TabsContent>
 
-          <TabsContent value="search" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">{t('searchPage.search')}</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  {t('searchPage.searchDesc')}
-                </p>
-              </CardHeader>
-              <CardContent className="space-y-4">
+          <TabsContent value="search">
+              <div className="space-y-4">
+                <p className="text-sm text-muted-foreground">{t('searchPage.searchDesc')}</p>
                 {/* Search Input */}
                 <div className="space-y-2">
                   <Label htmlFor="search-query" className="sr-only">
@@ -457,12 +444,9 @@ export default function SearchPage() {
                 {/* Search Results */}
                 {searchMutation.data && (
                   <div className="mt-6 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-sm font-medium">
-                        {t('searchPage.resultsFound', { count: searchMutation.data.total_count })}
-                      </h3>
-                      <Badge variant="outline">{searchMutation.data.search_type === 'text' ? t('searchPage.textSearch') : t('searchPage.vectorSearch')}</Badge>
-                    </div>
+                    <h3 className="text-sm font-medium">
+                      {t('searchPage.resultsFound', { count: searchMutation.data.total_count })}
+                    </h3>
 
                     {searchMutation.data.results.length === 0 ? (
                       <Card>
@@ -519,11 +503,11 @@ export default function SearchPage() {
                     )}
                   </div>
                 )}
-              </CardContent>
-            </Card>
+              </div>
           </TabsContent>
-        </Tabs>
+        </div>
       </div>
     </AppShell>
+    </Tabs>
   )
 }

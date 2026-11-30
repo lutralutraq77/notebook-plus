@@ -24,7 +24,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -46,13 +45,11 @@ import {
 } from '@/components/ui/select'
 import {
   Link as LinkIcon,
-  Upload,
-  AlignLeft,
   ExternalLink,
   Download,
   Copy,
   CheckCircle,
-  MoreVertical,
+  EllipsisVertical,
   Trash2,
   Sparkles,
   Plus,
@@ -354,20 +351,6 @@ function SourceDetailContentInner({
     }
   }
 
-  const getSourceIcon = () => {
-    if (!source) return null
-    if (source.asset?.url) return <LinkIcon className="h-5 w-5" />
-    if (source.asset?.file_path) return <Upload className="h-5 w-5" />
-    return <AlignLeft className="h-5 w-5" />
-  }
-
-  const getSourceType = () => {
-    if (!source) return 'unknown'
-    if (source.asset?.url) return 'link'
-    if (source.asset?.file_path) return 'file'
-    return 'text'
-  }
-
   const externalHref = useMemo(() => safeExternalHref(source?.asset?.url), [source?.asset?.url])
 
   const handleCopyUrl = useCallback(() => {
@@ -459,15 +442,8 @@ function SourceDetailContentInner({
               placeholder={t('sources.titlePlaceholder')}
               emptyText={t('sources.untitledSource')}
             />
-            <p className="mt-1 font-mono text-xs text-muted-foreground">
-              {t('sources.id')}: {source.id}
-            </p>
           </div>
           <div className="flex items-center gap-2">
-            {getSourceIcon()}
-            <Badge variant="secondary" className="text-sm">
-              {getSourceType()}
-            </Badge>
 
             {/* Chat with source button - only in modal */}
             {showChatButton && onChatClick && (
@@ -480,34 +456,10 @@ function SourceDetailContentInner({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" aria-label={t('common.actions')}>
-                  <MoreVertical className="h-4 w-4" />
+                  <EllipsisVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {source.asset?.file_path && (
-                  <>
-                    <DropdownMenuItem
-                      onClick={handleDownloadFile}
-                      disabled={isDownloadingFile || fileAvailable === false}
-                    >
-                      <Download className="mr-2 h-4 w-4" />
-                      {fileAvailable === false
-                        ? t('sources.fileUnavailable')
-                        : isDownloadingFile
-                          ? t('sources.preparing')
-                          : t('sources.downloadFile')}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
-                <DropdownMenuItem
-                  onClick={handleEmbedContent}
-                  disabled={isEmbedding || source.embedded}
-                >
-                  <Database className="mr-2 h-4 w-4" />
-                  {isEmbedding ? t('sources.embedding') : source.embedded ? t('sources.alreadyEmbedded') : t('sources.embedContent')}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-destructive"
                   onClick={handleDelete}
@@ -840,6 +792,9 @@ function SourceDetailContentInner({
                       </p>
                     </div>
                   </div>
+                  <p className="mt-4 font-mono text-xs text-muted-foreground break-all">
+                    {t('sources.id')}: {source.id}
+                  </p>
                 </div>
               </div>
             </section>

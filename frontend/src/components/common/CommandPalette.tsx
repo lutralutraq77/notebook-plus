@@ -2,6 +2,8 @@
 
 import { useEffect, useState, useCallback, useMemo, useId } from 'react'
 import { useRouter } from 'next/navigation'
+import { useQuery } from '@tanstack/react-query'
+import { notebooksApi } from '@/lib/api/notebooks'
 import { useCreateDialogs } from '@/lib/hooks/use-create-dialogs'
 import { useNotebooks } from '@/lib/hooks/use-notebooks'
 import { useTheme } from '@/lib/stores/theme-store'
@@ -28,6 +30,7 @@ import {
   Moon,
   Monitor,
   Loader2,
+  History,
 } from 'lucide-react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import type { TFunction } from 'i18next'
@@ -68,6 +71,12 @@ export function CommandPalette() {
   const { openSourceDialog, openNotebookDialog, openPodcastDialog } = useCreateDialogs()
   const { setTheme } = useTheme()
   const { data: notebooks, isLoading: notebooksLoading } = useNotebooks(false)
+  // Recently viewed notebooks and sources (fetched when the palette opens).
+  const { data: recent } = useQuery({
+    queryKey: ['recently-viewed', 8],
+    queryFn: () => notebooksApi.recentlyViewed(8),
+    enabled: open,
+  })
 
   // Global keyboard listener for ⌘K / Ctrl+K
   useEffect(() => {
@@ -197,6 +206,29 @@ export function CommandPalette() {
               <MessageCircleQuestion className="h-4 w-4" />
               <span>{t('searchPage.askAbout', { query: query })}</span>
             </CommandItem>
+          </CommandGroup>
+        )}
+
+        {/* Recently viewed */}
+        {recent && recent.length > 0 && (
+          <CommandGroup heading={t('notebooks.recentlyViewed')}>
+            {recent.map((item) => (
+              <CommandItem
+                key={`${item.type}-${item.id}`}
+                value={`recent ${item.type} ${item.title} ${item.id}`}
+                onSelect={() =>
+                  handleNavigate(
+                    item.type === 'notebook'
+                      ? `/notebooks/${encodeURIComponent(item.id)}`
+                      : `/sources/${encodeURIComponent(item.id)}`
+                  )
+                }
+              >
+                {item.type === 'notebook' ? <Book className="h-4 w-4 text-teal" /> : <FileText className="h-4 w-4 text-sage" />}
+                <span className="truncate">{item.title}</span>
+                <History className="ml-auto h-3.5 w-3.5 opacity-50" />
+              </CommandItem>
+            ))}
           </CommandGroup>
         )}
 

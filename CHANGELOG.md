@@ -21,7 +21,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
-- **Theme, language and sign out moved into a gear menu.** The three buttons at the bottom of the sidebar are now one small gear button next to Quick actions. Its menu shows the current theme and language, opens a submenu for each, and has **Sign Out** below them; it opens to the side when the sidebar is collapsed
+- **Redesigned the web UI along the GNOME HIG, with no duplicate controls.** Colours are unchanged; the UI now uses the desktop's own font, 6 px controls, 12 px cards, and flat or filled buttons, with one highlighted button per screen.
+  - **Header bar.** Every page has one: the page title (or an **Ask / Search**, **Episodes / Profiles** or **Transformations / Playground** switcher) in the middle, the main action (**+**) at the start, and one **⋮** menu for the rest.
+  - **Sidebar.** It is navigation only. **☰** at its top holds **Theme**, **Language**, **Keyboard Shortcuts** (a new list of every shortcut) and **Sign Out**.
+  - **Removed duplicates.**
+    - The sidebar **New** button: each page has its own **+**.
+    - The **Quick actions** hint: Ctrl+K still works and is listed under **Keyboard Shortcuts**.
+    - The **Refresh** buttons: the lists already update themselves.
+    - **Recently viewed**: it moved into Ctrl+K.
+    - Duplicate **Retry**, **Download** and **Embed** menu items.
+    - Repeated titles and badges.
+  - **Notebook page.**
+    - **Archive** and **Delete** moved into **⋮**, next to a new **Edit Details** dialog for the name and description.
+    - **Sources** has one **+** (**New Source** or **Add Existing Source**). **Notes** has one **+** (**Write Note** or **Generate study material**).
+    - Bulk context choices and **Collapse Column** are in each column's **⋮**.
+  - **Other pages.** The source page now keeps the sidebar and has a back button. On/off settings are switches. Ctrl+F opens search on the Notebooks page.
 - **`scripts/run-local.sh` starts in about 3 seconds instead of 6.** SurrealDB, the API and the web UI start together, readiness is checked five times a second, background jobs run in the API, and the update check is off. The built web UI's static files are copied next to its server whenever they're missing or stale, also after an `npm run build` made outside the script (which used to leave a blank page)
 - **Ask works without an embedding model.** Chat models such as Claude can't make embeddings, so with no embedding model assigned, Ask now searches by keyword instead of refusing to run. The strategy model is told to pick short terms that appear word for word in the sources and to cover synonyms with separate searches, and each search returns the passages of the matching sources, notes and insights that contain those words. With an embedding model assigned, Ask searches by meaning as before. See [ADR-015](docs/7-DEVELOPMENT/decisions/ADR-015-ask-keyword-search-without-embeddings.md)
 - **Voyage AI model list updated.** **Discover Models** lists the Voyage 4 models (`voyage-4-large`, `voyage-4`, `voyage-4-lite`, `voyage-code-4`) and the previous generation, and the connection test uses `voyage-4-lite`. Keys created in MongoDB Atlas need the Base URL `https://ai.mongodb.com/v1`

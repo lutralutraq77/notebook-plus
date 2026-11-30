@@ -15,7 +15,7 @@ import {
   FileText,
   ExternalLink,
   Upload,
-  MoreVertical,
+  EllipsisVertical,
   Trash2,
   RefreshCw,
   Clock,
@@ -242,14 +242,14 @@ function SourceCardImpl({
   return (
     <Card
       className={cn(
-        'transition-colors duration-150 shadow-none hover:border-sage/50 group relative cursor-pointer border',
+        'gap-0 rounded-md py-2.5 transition-colors duration-150 shadow-none hover:bg-foreground/[0.03] group relative cursor-pointer border',
         className
       )}
       onClick={handleCardClick}
     >
       <CardContent className="px-3 py-1">
         {/* Header with status indicator */}
-        <div className="flex items-start justify-between gap-3 mb-1">
+        <div className="flex items-start justify-between gap-3">
           <div className="flex-1 min-w-0">
             {/* Status badge - only show if not completed */}
             {!isCompleted && (
@@ -266,18 +266,13 @@ function SourceCardImpl({
                   {statusLoading && shouldFetchStatus ? t('sources.checking') : statusConfig.label}
                 </div>
 
-                {/* Source type indicator */}
-                <div className="flex items-center gap-1 text-muted-foreground">
-                  <SourceTypeIcon className="h-3 w-3" />
-                  <span className="text-xs capitalize">{t('common.source')}</span>
-                </div>
               </div>
             )}
 
             {/* Title */}
             <div className={cn('mb-1.5', !isCompleted && 'mb-1')}>
               <h4
-                className="text-sm font-medium leading-tight line-clamp-2 break-all pr-6"
+                className="text-sm font-medium leading-tight line-clamp-2 break-words"
                 title={title}
               >
                 {title}
@@ -341,11 +336,11 @@ function SourceCardImpl({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="absolute top-1.5 right-1.5 h-7 w-7 p-0 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+                  className="h-7 w-7 p-0 text-muted-foreground"
                   onClick={(e) => e.stopPropagation()}
                   aria-label={t('common.actions')}
                 >
-                  <MoreVertical className="h-4 w-4" />
+                  <EllipsisVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
@@ -360,22 +355,6 @@ function SourceCardImpl({
                   >
                     <Unlink className="h-4 w-4 mr-2" />
                     {t('sources.removeFromNotebook')}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                </>
-              )}
-
-              {isFailed && (
-                <>
-                  <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleRetry()
-                    }}
-                    disabled={!onRetry}
-                  >
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    {t('sources.retryProcessing')}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                 </>

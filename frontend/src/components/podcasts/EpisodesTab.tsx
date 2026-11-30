@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useState } from 'react'
-import { AlertCircle, Loader2, RefreshCcw } from 'lucide-react'
+import { AlertCircle, Loader2 } from 'lucide-react'
 
 import { useDeletePodcastEpisode, usePodcastEpisodes, useRetryPodcastEpisode } from '@/lib/hooks/use-podcasts'
 import { EpisodeCard } from '@/components/podcasts/EpisodeCard'
@@ -58,15 +58,9 @@ export function EpisodesTab() {
     statusCounts,
     isLoading,
     isError,
-    refetch,
-    isFetching,
   } = usePodcastEpisodes()
   const deleteEpisode = useDeletePodcastEpisode()
   const retryEpisode = useRetryPodcastEpisode()
-
-  const handleRefresh = useCallback(() => {
-    void refetch()
-  }, [refetch])
 
   const handleDelete = useCallback(
     (episodeId: string) => deleteEpisode.mutateAsync(episodeId),
@@ -82,31 +76,12 @@ export function EpisodesTab() {
 
   return (
     <div className="space-y-6">
+      {/* Episodes refresh on their own (every 15 s while one is being made). */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="space-y-1">
-          <h2 className="font-display text-xl font-semibold tracking-tight">{t('podcasts.overviewTitle')}</h2>
-          <p className="text-sm text-muted-foreground">
-            {t('podcasts.overviewDesc')}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={() => setShowGenerateDialog(true)}>
-            {t('podcasts.generateBtn')}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isFetching}
-          >
-            {isFetching ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <RefreshCcw className="mr-2 h-4 w-4" />
-            )}
-            {t('common.refresh')}
-          </Button>
-        </div>
+        <p className="text-sm text-muted-foreground">{t('podcasts.overviewDesc')}</p>
+        <Button onClick={() => setShowGenerateDialog(true)}>
+          {t('podcasts.generateBtn')}
+        </Button>
       </div>
 
       <div className="flex flex-wrap gap-2">

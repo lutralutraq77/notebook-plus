@@ -5,8 +5,7 @@ import { NotebookResponse } from '@/lib/types/api'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { MoreHorizontal, Archive, ArchiveRestore, Trash2, FileText, StickyNote } from 'lucide-react'
+import { EllipsisVertical, Archive, ArchiveRestore, Trash2, FileText, StickyNote } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import {
   DropdownMenu,
@@ -43,16 +42,15 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
 
   return (
     <>
-      <Card 
-        className="group card-hover"
+      <Card
+        className="group gap-3 py-4 card-hover"
         onClick={handleCardClick}
         style={{ cursor: 'pointer' }}
       >
-          <CardHeader className="pb-3">
+          <CardHeader className="px-4">
             <div className="flex items-start justify-between">
               <div className="flex-1 min-w-0">
-                <span aria-hidden className="mb-2 block h-2 w-2 rounded-[3px] bg-teal" />
-                <CardTitle className="text-base truncate">
+                                <CardTitle className="text-base truncate">
                   {/* The card is mouse-clickable; this link is what keyboard and
                       screen-reader users open (same pattern as NotebookRow). */}
                   <Link
@@ -63,11 +61,6 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
                     {notebook.name}
                   </Link>
                 </CardTitle>
-                {notebook.archived && (
-                  <Badge variant="secondary" className="mt-1">
-                    {t('notebooks.archived')}
-                  </Badge>
-                )}
               </div>
               
               <DropdownMenu>
@@ -76,10 +69,10 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
                     aria-label={t('common.actions')}
                     variant="ghost"
                     size="sm"
-                    className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity"
+                    className="size-8 p-0 text-muted-foreground"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <MoreHorizontal className="h-4 w-4" />
+                    <EllipsisVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
@@ -111,20 +104,13 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
             </div>
           </CardHeader>
           
-          <CardContent>
-            <CardDescription className="line-clamp-2 text-sm">
-              {notebook.description || t('chat.noDescription')}
-            </CardDescription>
+          <CardContent className="px-4">
+            {notebook.description && (
+              <CardDescription className="line-clamp-2 text-sm">{notebook.description}</CardDescription>
+            )}
 
-            <div className="mt-3 text-xs text-muted-foreground">
-              {t('common.updated', { time: formatDistanceToNow(new Date(notebook.updated), { 
-                addSuffix: true,
-                locale: getDateLocale(language)
-              }) })}
-            </div>
-
-            {/* Item counts footer */}
-            <div className="mt-3 flex items-center gap-3 border-t pt-3 text-xs text-muted-foreground">
+            {/* One meta line: counts, then when it last changed */}
+            <div className="mt-3 flex items-center gap-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-1">
                 <FileText className="h-3 w-3" />
                 <span>{notebook.source_count}</span>
@@ -132,6 +118,11 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
               <span className="flex items-center gap-1">
                 <StickyNote className="h-3 w-3" />
                 <span>{notebook.note_count}</span>
+              </span>
+              <span className="ml-auto truncate">
+                {t('common.updated', {
+                  time: formatDistanceToNow(new Date(notebook.updated), { addSuffix: true, locale: getDateLocale(language) }),
+                })}
               </span>
             </div>
           </CardContent>

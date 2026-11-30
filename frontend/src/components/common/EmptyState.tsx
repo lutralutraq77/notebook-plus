@@ -7,13 +7,14 @@ interface EmptyStateProps {
   action?: React.ReactNode
 }
 
+/** GNOME status page: large dim icon, title, one line of help, at most one button. */
 export function EmptyState({ icon: Icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="text-center py-12">
-      <Icon className="h-12 w-12 mx-auto text-muted-foreground/60 mb-4" />
-      <h3 className="text-lg font-medium text-foreground mb-2">{title}</h3>
-      <p className="text-muted-foreground mb-4">{description}</p>
-      {action}
+    <div className="flex flex-col items-center px-6 py-16 text-center">
+      <Icon className="mb-5 h-16 w-16 text-muted-foreground/45" strokeWidth={1.5} />
+      <h3 className="mb-2 text-xl font-bold text-foreground">{title}</h3>
+      <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
+      {action && <div className="mt-6">{action}</div>}
     </div>
   )
 }

@@ -1,38 +1,34 @@
 'use client'
 
+import { useState } from 'react'
+import { Book, ChevronRight } from 'lucide-react'
 import { NotebookResponse } from '@/lib/types/api'
 import { NotebookCard } from './NotebookCard'
 import { NotebookRow } from './NotebookRow'
 import { useNotebookViewStore } from '@/lib/stores/notebook-view-store'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
-import { Book, ChevronDown, ChevronRight, Plus } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { useState } from 'react'
-import { useTranslation } from '@/lib/hooks/use-translation'
+import { cn } from '@/lib/utils'
 
 interface NotebookListProps {
   notebooks?: NotebookResponse[]
   isLoading: boolean
-  title: string
+  /** Section heading; the main list has none. */
+  title?: string
+  /** Starts closed and opens from its heading (used for Archived). */
   collapsible?: boolean
-  emptyTitle?: string
-  emptyDescription?: string
-  onAction?: () => void
-  actionLabel?: string
+  emptyTitle: string
+  emptyDescription: string
 }
 
-export function NotebookList({ 
-  notebooks, 
-  isLoading, 
-  title, 
+export function NotebookList({
+  notebooks,
+  isLoading,
+  title,
   collapsible = false,
   emptyTitle,
   emptyDescription,
-  onAction,
-  actionLabel,
 }: NotebookListProps) {
-  const { t } = useTranslation()
   const viewMode = useNotebookViewStore((state) => state.viewMode)
   const [isExpanded, setIsExpanded] = useState(!collapsible)
 
@@ -45,56 +41,42 @@ export function NotebookList({
   }
 
   if (!notebooks || notebooks.length === 0) {
-    return (
-      <EmptyState
-        icon={Book}
-        title={emptyTitle ?? t('common.noResults')}
-        description={emptyDescription ?? t('chat.startByCreating')}
-        action={onAction && actionLabel ? (
-          <Button onClick={onAction} variant="outline" className="mt-4">
-            <Plus className="h-4 w-4 mr-2" />
-            {actionLabel}
-          </Button>
-        ) : undefined}
-      />
-    )
+    // A collapsible section with nothing in it (e.g. no archived match) is hidden.
+    return collapsible ? null : <EmptyState icon={Book} title={emptyTitle} description={emptyDescription} />
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        {collapsible && (
-          <Button
-            variant="ghost"
-            size="sm"
+    <section className="space-y-3">
+      {title &&
+        (collapsible ? (
+          <button
+            type="button"
             onClick={() => setIsExpanded(!isExpanded)}
+            aria-expanded={isExpanded}
+            className="flex items-center gap-1.5 rounded-md px-1 py-0.5 text-sm font-semibold outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring/60"
           >
-            {isExpanded ? (
-              <ChevronDown className="h-4 w-4" />
-            ) : (
-              <ChevronRight className="h-4 w-4" />
-            )}
-          </Button>
-        )}
-        <h2 className="font-display text-lg font-semibold tracking-tight">{title}</h2>
-        <span className="text-sm text-muted-foreground">({notebooks.length})</span>
-      </div>
+            <ChevronRight className={cn('h-4 w-4 transition-transform', isExpanded && 'rotate-90')} />
+            {title}
+            <span className="font-normal text-muted-foreground">{notebooks.length}</span>
+          </button>
+        ) : (
+          <h2 className="px-1 text-sm font-semibold">{title}</h2>
+        ))}
 
-      {isExpanded && (
-        viewMode === 'list' ? (
-          <div className="flex flex-col gap-2">
+      {isExpanded &&
+        (viewMode === 'list' ? (
+          <div className="divide-y overflow-hidden rounded-lg border bg-card">
             {notebooks.map((notebook) => (
               <NotebookRow key={notebook.id} notebook={notebook} />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {notebooks.map((notebook) => (
               <NotebookCard key={notebook.id} notebook={notebook} />
             ))}
           </div>
-        )
-      )}
-    </div>
+        ))}
+    </section>
   )
 }

@@ -1,341 +1,92 @@
 'use client'
 
-import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import type { TFunction } from 'i18next'
+import { Book, Bot, FileText, Mic, Search, Settings, Shuffle, Wrench } from 'lucide-react'
 
 import { cn } from '@/lib/utils'
-import { Button } from '@/components/ui/button'
-import { useSidebarStore } from '@/lib/stores/sidebar-store'
-import { useCreateDialogs } from '@/lib/hooks/use-create-dialogs'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
-import { SettingsMenu } from './SettingsMenu'
-import type { TFunction } from 'i18next'
 import { useTranslation } from '@/lib/hooks/use-translation'
-import { Separator } from '@/components/ui/separator'
-import {
-  Book,
-  Search,
-  Mic,
-  Bot,
-  Shuffle,
-  Settings,
-  ChevronLeft,
-  Menu,
-  FileText,
-  Plus,
-  Wrench,
-  Command,
-} from 'lucide-react'
+import { MainMenu } from './MainMenu'
 
+// Two groups, as in a GNOME sidebar: the work, then the configuration.
 const getNavigation = (t: TFunction) => [
-  {
-    title: t('navigation.collect'),
-    items: [
-      { name: t('navigation.sources'), href: '/sources', icon: FileText, iconClass: 'text-sage' },
-    ],
-  },
-  {
-    title: t('navigation.process'),
-    items: [
-      { name: t('navigation.notebooks'), href: '/notebooks', icon: Book, iconClass: 'text-teal' },
-      { name: t('navigation.askAndSearch'), href: '/search', icon: Search, iconClass: undefined },
-    ],
-  },
-  {
-    title: t('navigation.create'),
-    items: [
-      { name: t('navigation.podcasts'), href: '/podcasts', icon: Mic, iconClass: 'text-mauve' },
-    ],
-  },
-  {
-    title: t('navigation.manage'),
-    items: [
-      { name: t('navigation.models'), href: '/settings/models', icon: Bot, iconClass: undefined },
-      { name: t('navigation.transformations'), href: '/transformations', icon: Shuffle, iconClass: undefined },
-      { name: t('navigation.settings'), href: '/settings', icon: Settings, iconClass: undefined },
-      { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },
-    ],
-  },
-] as const
+  [
+    { name: t('navigation.notebooks'), href: '/notebooks', icon: Book, iconClass: 'text-teal' },
+    { name: t('navigation.sources'), href: '/sources', icon: FileText, iconClass: 'text-sage' },
+    { name: t('navigation.askAndSearch'), href: '/search', icon: Search, iconClass: undefined },
+    { name: t('navigation.podcasts'), href: '/podcasts', icon: Mic, iconClass: 'text-mauve' },
+  ],
+  [
+    { name: t('navigation.models'), href: '/settings/models', icon: Bot, iconClass: undefined },
+    { name: t('navigation.transformations'), href: '/transformations', icon: Shuffle, iconClass: undefined },
+    { name: t('navigation.settings'), href: '/settings', icon: Settings, iconClass: undefined },
+    { name: t('navigation.advanced'), href: '/advanced', icon: Wrench, iconClass: undefined },
+  ],
+]
 
 // The tri-hue mark recomposed in the owned palette: fern / gold / teal.
 function LogoPebbles({ className }: { className?: string }) {
   return (
     <span className={cn('flex items-center gap-[3px]', className)} aria-hidden="true">
-      <span className="size-[9px] rounded-[3px] bg-fern" />
-      <span className="size-[9px] rounded-[3px] bg-gold" />
-      <span className="size-[9px] rounded-[3px] bg-teal" />
+      <span className="size-[8px] rounded-[3px] bg-fern" />
+      <span className="size-[8px] rounded-[3px] bg-gold" />
+      <span className="size-[8px] rounded-[3px] bg-teal" />
     </span>
   )
 }
 
-type CreateTarget = 'source' | 'notebook' | 'podcast'
-
-export function AppSidebar({ mobile = false }: { mobile?: boolean } = {}) {
+/**
+ * GNOME-style sidebar: a header with the app name and the main menu, then
+ * navigation only. Pages show and hide it from their own header bar.
+ */
+export function AppSidebar() {
   const { t } = useTranslation()
   const navigation = getNavigation(t)
   const pathname = usePathname()
-  const { isCollapsed: storedCollapsed, toggleCollapse: toggleStoredCollapse, setMobileOpen } = useSidebarStore()
-  // In the phone drawer the sidebar is always expanded, and the collapse
-  // button closes the drawer instead.
-  const isCollapsed = mobile ? false : storedCollapsed
-  const toggleCollapse = mobile ? () => setMobileOpen(false) : toggleStoredCollapse
-  const { openSourceDialog, openNotebookDialog, openPodcastDialog } = useCreateDialogs()
 
   // The active item is the longest href that prefixes the current path.
   // Longest-wins keeps `/settings` from also highlighting on `/settings/models`
   // (the Models page is a URL child of the Settings page but a distinct item).
   const activeHref = navigation
-    .map((section) => section.items)
     .flat()
     .filter((item) => pathname === item.href || pathname?.startsWith(`${item.href}/`))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href
 
-  const [createMenuOpen, setCreateMenuOpen] = useState(false)
-  const [isMac, setIsMac] = useState(true) // Default to Mac for SSR
-
-  // Detect platform for keyboard shortcut display
-  useEffect(() => {
-    setIsMac(navigator.platform.toLowerCase().includes('mac'))
-  }, [])
-
-  const handleCreateSelection = (target: CreateTarget) => {
-    setCreateMenuOpen(false)
-
-    if (target === 'source') {
-      openSourceDialog()
-    } else if (target === 'notebook') {
-      openNotebookDialog()
-    } else if (target === 'podcast') {
-      openPodcastDialog()
-    }
-  }
-
   return (
-    <TooltipProvider delayDuration={0}>
-      <div
-        className={cn(
-          'app-sidebar flex h-full flex-col bg-sidebar border-sidebar-border border-r transition-all duration-300',
-          isCollapsed ? 'w-16' : 'w-64'
-        )}
-      >
-        <div
-          className={cn(
-            'flex h-16 items-center group',
-            isCollapsed ? 'justify-center px-2' : 'justify-between px-4'
-          )}
-        >
-          {isCollapsed ? (
-            <div className="relative flex items-center justify-center w-full">
-              <LogoPebbles className="flex-col gap-[3px] transition-opacity group-hover:opacity-0" />
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={toggleCollapse}
-                className="absolute text-sidebar-foreground hover:bg-sidebar-accent opacity-0 group-hover:opacity-100 transition-opacity"
-              >
-                <Menu className="h-4 w-4" />
-              </Button>
-            </div>
-          ) : (
-            <>
-              <div className="flex items-center gap-2.5">
-                <LogoPebbles />
-                <span className="font-display text-[15px] font-bold tracking-tight text-sidebar-foreground">
-                  {t('common.appName')}
-                </span>
-              </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={toggleCollapse}
-                className="text-sidebar-foreground hover:bg-sidebar-accent"
-                data-testid="sidebar-toggle"
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-            </>
-          )}
+    <div className="app-sidebar flex h-full w-60 flex-col border-r border-sidebar-border bg-sidebar">
+      <div className="flex h-12 shrink-0 items-center gap-2 pl-5 pr-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <LogoPebbles />
+          <span className="truncate text-[15px] font-bold text-sidebar-foreground">{t('common.appName')}</span>
         </div>
-
-        <nav
-          className={cn(
-            'flex-1 space-y-1 py-4',
-            isCollapsed ? 'px-2' : 'px-3'
-          )}
-        >
-          <div
-            className={cn(
-              'mb-4',
-              isCollapsed ? 'px-0' : 'px-3'
-            )}
-          >
-            <DropdownMenu open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
-              {isCollapsed ? (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        onClick={() => setCreateMenuOpen(true)}
-                        variant="default"
-                        size="sm"
-                        className="w-full justify-center px-2 font-display font-bold"
-                        aria-label={t('common.create')}
-                      >
-                        <Plus className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                  </TooltipTrigger>
-                   <TooltipContent side="right">{t('common.create')}</TooltipContent>
-                </Tooltip>
-              ) : (
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    onClick={() => setCreateMenuOpen(true)}
-                    variant="default"
-                    size="sm"
-                    className="w-full justify-start font-display font-bold"
-                   >
-                    <Plus className="h-4 w-4 mr-2" />
-                    {t('common.create')}
-                  </Button>
-                </DropdownMenuTrigger>
-              )}
-
-              <DropdownMenuContent
-                align={isCollapsed ? 'end' : 'start'}
-                side={isCollapsed ? 'right' : 'bottom'}
-                className="w-48"
-              >
-                <DropdownMenuItem
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    handleCreateSelection('source')
-                  }}
-                  className="gap-2"
-                >
-                   <FileText className="h-4 w-4" />
-                  {t('common.source')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    handleCreateSelection('notebook')
-                  }}
-                  className="gap-2"
-                >
-                   <Book className="h-4 w-4" />
-                  {t('common.notebook')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={(event) => {
-                    event.preventDefault()
-                    handleCreateSelection('podcast')
-                  }}
-                  className="gap-2"
-                >
-                   <Mic className="h-4 w-4" />
-                  {t('common.podcast')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          {navigation.map((section, index) => (
-            <div key={section.title}>
-              {index > 0 && (
-                <Separator className="my-3" />
-              )}
-              <div className="space-y-1">
-                {!isCollapsed && (
-                  <h3 className="mb-1.5 px-3 text-[10.5px] font-bold uppercase tracking-[0.14em] text-sidebar-foreground/40">
-                    {section.title}
-                  </h3>
-                )}
-
-                {section.items.map((item) => {
-                  const isActive = item.href === activeHref
-                  const button = (
-                    <Button
-                      variant="ghost"
-                      className={cn(
-                        'w-full gap-2.5 text-[13px] font-medium text-sidebar-foreground/80 sidebar-menu-item relative',
-                        isActive &&
-                          'bg-popover font-semibold text-sidebar-foreground ring-1 ring-inset ring-border before:absolute before:-left-1.5 before:top-[7px] before:bottom-[7px] before:w-[3px] before:rounded-[2px] before:bg-fern',
-                        isCollapsed ? 'justify-center px-2' : 'justify-start'
-                      )}
-                    >
-                      <item.icon className={cn('h-4 w-4 opacity-85', item.iconClass)} />
-                      {!isCollapsed && <span>{item.name}</span>}
-                    </Button>
-                  )
-
-                  if (isCollapsed) {
-                    return (
-                      <Tooltip key={item.name}>
-                        <TooltipTrigger asChild>
-                          <Link href={item.href}>
-                            {button}
-                          </Link>
-                        </TooltipTrigger>
-                        <TooltipContent side="right">{item.name}</TooltipContent>
-                      </Tooltip>
-                    )
-                  }
-
-                  return (
-                    <Link key={item.name} href={item.href}>
-                      {button}
-                    </Link>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
-
-        <div
-          className={cn(
-            'border-t border-sidebar-border p-3 space-y-2',
-            isCollapsed && 'px-2'
-          )}
-        >
-          <div className={cn('flex items-center gap-1', isCollapsed ? 'justify-center' : 'justify-between')}>
-            {/* Command Palette hint */}
-            {!isCollapsed && (
-              <div className="min-w-0 flex-1 px-3 py-1.5 text-xs text-sidebar-foreground/60">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5">
-                    <Command className="h-3 w-3" />
-                    {t('common.quickActions')}
-                  </span>
-                  <kbd className="pointer-events-none inline-flex h-5 select-none items-center gap-1 rounded border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-                    {isMac ? <span className="text-xs">⌘</span> : <span>Ctrl+</span>}K
-                  </kbd>
-                </div>
-                <p className="mt-1 text-[10px] text-sidebar-foreground/40">
-                  {t('common.quickActionsDesc')}
-                </p>
-              </div>
-            )}
-
-            {/* Theme, language and sign out */}
-            <SettingsMenu collapsed={isCollapsed} />
-          </div>
-        </div>
+        <MainMenu />
       </div>
-    </TooltipProvider>
+
+      <nav className="flex-1 overflow-y-auto px-2 pb-3 pt-1" aria-label={t('common.appName')}>
+        {navigation.map((group, index) => (
+          <ul key={index} className={cn('space-y-0.5', index > 0 && 'mt-2 border-t border-sidebar-border pt-2')}>
+            {group.map((item) => {
+              const isActive = item.href === activeHref
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'sidebar-menu-item flex h-9 items-center gap-3 rounded-md px-3 text-sm text-sidebar-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/60',
+                      isActive ? 'bg-fern-tint font-semibold' : 'font-medium hover:bg-foreground/[0.06]'
+                    )}
+                  >
+                    <item.icon className={cn('h-4 w-4 shrink-0', item.iconClass)} />
+                    <span className="truncate">{item.name}</span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        ))}
+      </nav>
+    </div>
   )
 }

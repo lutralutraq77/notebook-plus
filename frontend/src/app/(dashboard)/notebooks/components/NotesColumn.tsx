@@ -1,22 +1,24 @@
 'use client'
 
-import { useState, useMemo } from 'react'
+import { useState } from 'react'
 import { NoteResponse, SourceListResponse } from '@/lib/types/api'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, StickyNote, Bot, User, MoreVertical, Trash2, ListChecks, ChevronDown, Brain } from 'lucide-react'
+import { Plus, StickyNote, Bot, User, EllipsisVertical, Trash2, Brain, PenLine, PanelLeftClose } from 'lucide-react'
+import { HeaderButton } from '@/components/layout/HeaderBar'
+import { useIsDesktop } from '@/lib/hooks/use-media-query'
 import { GenerateStudyDialog, STUDY_KIND_ICONS } from '@/components/study/GenerateStudyDialog'
 import { StudyNoteDialog } from '@/components/study/StudyNoteDialog'
 import { studyKindLabelKey } from '@/lib/study/labels'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
-import { Badge } from '@/components/ui/badge'
 import { NoteEditorDialog } from './NoteEditorDialog'
 import { getDateLocale } from '@/lib/utils/date-locale'
 import { cn } from '@/lib/utils'
@@ -26,7 +28,7 @@ import type { NoteContextMode } from '../[id]/page'
 import type { NoteContextDefault } from '@/lib/utils/source-context'
 import { useDeleteNote } from '@/lib/hooks/use-notes'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { CollapsibleColumn, createCollapseButton } from '@/components/notebooks/CollapsibleColumn'
+import { CollapsibleColumn, PaneHeader } from '@/components/notebooks/CollapsibleColumn'
 import { useNotebookColumnsStore } from '@/lib/stores/notebook-columns-store'
 import { useTranslation } from '@/lib/hooks/use-translation'
 
@@ -62,10 +64,8 @@ export function NotesColumn({
   // Collapsible column state
   const { notesCollapsed, toggleNotes } = useNotebookColumnsStore()
   const notesLabel = t('common.notes')
-  const collapseButton = useMemo(
-    () => createCollapseButton(toggleNotes, notesLabel),
-    [toggleNotes, notesLabel]
-  )
+  const isDesktop = useIsDesktop()
+  const hasNotes = !!notes && notes.length > 0
 
   const handleDeleteClick = (noteId: string) => {
     setNoteToDelete(noteId)
@@ -102,46 +102,54 @@ export function NotesColumn({
         collapsedIcon={StickyNote}
         collapsedLabel={notesLabel}
       >
-        <Card className="h-full flex flex-col flex-1 overflow-hidden">
-          <CardHeader className="pb-3 flex-shrink-0">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
-                <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-gold" />
-                {notesLabel}
-              </CardTitle>
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {onBulkContextModeChange && notes && notes.length > 0 && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm" className="text-muted-foreground" title={t('sources.bulkContext')}>
-                        <ListChecks className="h-4 w-4" />
-                        <ChevronDown className="h-4 w-4 ml-1" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => onBulkContextModeChange('include')}>
+        <Card className="h-full flex flex-col flex-1 gap-0 overflow-hidden py-0">
+          <PaneHeader title={notesLabel} markerClass="bg-gold">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <HeaderButton label={t('notebooks.addNote')} icon={Plus} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem onSelect={() => handleOpenEditor()} className="gap-2">
+                  <PenLine className="h-4 w-4" />
+                  {t('common.writeNote')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setGenerateOpen(true)} className="gap-2">
+                  <Brain className="h-4 w-4" />
+                  {t('study.generateTitle')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {(isDesktop || (hasNotes && onBulkContextModeChange)) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <HeaderButton label={t('common.moreActions')} icon={EllipsisVertical} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60">
+                  {hasNotes && onBulkContextModeChange && (
+                    <>
+                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('include')}>
                         {t('sources.includeAllInContext')}
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onBulkContextModeChange('exclude')}>
+                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('exclude')}>
                         {t('sources.excludeAllFromContext')}
                       </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-                <Button size="sm" variant="outline" onClick={() => setGenerateOpen(true)}>
-                  <Brain className="h-4 w-4 mr-2" />
-                  {t('study.generate')}
-                </Button>
-                <Button size="sm" onClick={() => handleOpenEditor()}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  {t('common.writeNote')}
-                </Button>
-                {collapseButton}
-              </div>
-            </div>
-          </CardHeader>
+                    </>
+                  )}
+                  {isDesktop && (
+                    <>
+                      {hasNotes && onBulkContextModeChange && <DropdownMenuSeparator />}
+                      <DropdownMenuItem onSelect={toggleNotes} className="gap-2">
+                        <PanelLeftClose className="h-4 w-4" />
+                        {t('notebooks.collapseColumn')}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </PaneHeader>
 
-          <CardContent className="flex-1 overflow-y-auto min-h-0">
+          <CardContent className="flex-1 overflow-y-auto min-h-0 p-3">
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
                 <LoadingSpinner />
@@ -157,84 +165,63 @@ export function NotesColumn({
                 {notes.map((note) => (
                   <div
                     key={note.id}
-                    className="p-3 border rounded-md bg-card shadow-none card-hover group relative cursor-pointer"
+                    className="group flex cursor-pointer gap-3 rounded-md border bg-card p-3 card-hover"
                     onClick={() => handleOpenNote(note)}
                   >
-                    <div className="flex items-start justify-between mb-2">
-                      <div className="flex items-center gap-2">
-                        {(() => {
-                          const KindIcon = note.kind ? STUDY_KIND_ICONS[note.kind] : undefined
-                          if (KindIcon) return <KindIcon className="h-4 w-4 text-teal" />
-                          return note.note_type === 'ai' ? (
-                            <Bot className="h-4 w-4 text-teal" />
-                          ) : (
-                            <User className="h-4 w-4 text-muted-foreground" />
-                          )
-                        })()}
-                        <Badge variant="secondary" className="text-xs">
-                          {studyKindLabelKey(note.kind)
-                            ? t(studyKindLabelKey(note.kind) as string)
-                            : note.note_type === 'ai' ? t('common.aiGenerated') : t('common.human')}
-                        </Badge>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-muted-foreground">
-                          {formatDistanceToNow(new Date(note.updated), { 
-                            addSuffix: true,
-                            locale: getDateLocale(language)
-                          })}
-                        </span>
-
-                        {/* Context toggle - only show if handler provided */}
-                        {onContextModeChange && contextSelections?.[note.id] && (
-                          <div onClick={(event) => event.stopPropagation()}>
-                            <ContextToggle
-                              mode={contextSelections[note.id]}
-                              hasInsights={false}
-                              onChange={(mode) => onContextModeChange(note.id, mode)}
-                            />
-                          </div>
-                        )}
-
-                        {/* Ellipsis menu for delete action */}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                              onClick={(e) => e.stopPropagation()}
-                              aria-label={t('common.actions')}
-                            >
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleDeleteClick(note.id)
-                              }}
-                              className="text-destructive focus:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4 mr-2" />
-                              {t('notebooks.deleteNote')}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </div>
-
-                    <h4 className={cn('text-sm font-medium mb-2 break-all', !note.title && 'text-muted-foreground')}>
-                      {note.title || t('sources.untitledNote')}
-                    </h4>
-
-                    {note.content && (
-                      <p className="text-sm text-muted-foreground line-clamp-3 break-all">
-                        {note.content}
+                    {(() => {
+                      const KindIcon = note.kind ? STUDY_KIND_ICONS[note.kind] : undefined
+                      if (KindIcon) return <KindIcon className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
+                      return note.note_type === 'ai' ? (
+                        <Bot className="mt-0.5 h-4 w-4 shrink-0 text-teal" />
+                      ) : (
+                        <User className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+                      )
+                    })()}
+                    <div className="min-w-0 flex-1">
+                      <h4 className={cn('text-sm font-medium break-words', !note.title && 'text-muted-foreground')}>
+                        {note.title || t('sources.untitledNote')}
+                      </h4>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        {studyKindLabelKey(note.kind)
+                          ? t(studyKindLabelKey(note.kind) as string)
+                          : note.note_type === 'ai' ? t('common.aiGenerated') : t('common.human')}
+                        {' · '}
+                        {formatDistanceToNow(new Date(note.updated), { addSuffix: true, locale: getDateLocale(language) })}
                       </p>
-                    )}
+                      {note.content && !note.kind && (
+                        <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground break-words">{note.content}</p>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-start gap-0.5" onClick={(event) => event.stopPropagation()}>
+                      {onContextModeChange && contextSelections?.[note.id] && (
+                        <ContextToggle
+                          mode={contextSelections[note.id]}
+                          hasInsights={false}
+                          onChange={(mode) => onContextModeChange(note.id, mode)}
+                        />
+                      )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 text-muted-foreground"
+                            aria-label={t('common.actions')}
+                          >
+                            <EllipsisVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem
+                            onSelect={() => handleDeleteClick(note.id)}
+                            className="text-destructive focus:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            {t('notebooks.deleteNote')}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </div>
                 ))}
               </div>

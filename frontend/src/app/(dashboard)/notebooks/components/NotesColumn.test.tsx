@@ -60,6 +60,14 @@ function renderNotes(notes: NoteResponse[]) {
   return screen.getByTestId('note-editor-dialog')
 }
 
+// "Write Note" lives in the Notes pane's + menu.
+function writeNote() {
+  const trigger = screen.getByRole('button', { name: 'notebooks.addNote' })
+  trigger.focus()
+  fireEvent.keyDown(trigger, { key: 'Enter' })
+  fireEvent.click(screen.getByRole('menuitem', { name: 'common.writeNote' }))
+}
+
 describe('NotesColumn', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -68,7 +76,7 @@ describe('NotesColumn', () => {
   it('opens, closes, and reopens the editor in create mode with loaded notes', () => {
     const editor = renderNotes([existingNote])
 
-    fireEvent.click(screen.getByText('common.writeNote'))
+    writeNote()
 
     expect(editor).toHaveAttribute('data-open', 'true')
     expect(editor).toHaveAttribute('data-notebook-id', notebookId)
@@ -77,7 +85,7 @@ describe('NotesColumn', () => {
     fireEvent.click(screen.getByText('close editor'))
     expect(editor).toHaveAttribute('data-open', 'false')
 
-    fireEvent.click(screen.getByText('common.writeNote'))
+    writeNote()
     expect(editor).toHaveAttribute('data-open', 'true')
     expect(editor).toHaveAttribute('data-note-id', '')
   })
@@ -85,7 +93,7 @@ describe('NotesColumn', () => {
   it('opens the editor in create mode when the notes list is empty', () => {
     const editor = renderNotes([])
 
-    fireEvent.click(screen.getByText('common.writeNote'))
+    writeNote()
 
     expect(editor).toHaveAttribute('data-open', 'true')
     expect(editor).toHaveAttribute('data-notebook-id', notebookId)
@@ -100,7 +108,7 @@ describe('NotesColumn', () => {
     expect(editor).toHaveAttribute('data-note-id', existingNote.id)
 
     fireEvent.click(screen.getByText('close editor'))
-    fireEvent.click(screen.getByText('common.writeNote'))
+    writeNote()
 
     expect(editor).toHaveAttribute('data-open', 'true')
     expect(editor).toHaveAttribute('data-note-id', '')

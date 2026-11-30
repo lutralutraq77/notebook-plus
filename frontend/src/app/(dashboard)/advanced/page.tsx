@@ -8,20 +8,11 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 export default function AdvancedPage() {
   const { t } = useTranslation()
   return (
-    <AppShell>
+    <AppShell title={t('navigation.advanced')}>
       <div className="flex-1 overflow-y-auto">
-        <div className="p-6">
-          <div className="max-w-4xl mx-auto space-y-6">
-            <div>
-              <h1 className="font-display text-2xl font-bold tracking-tight">{t('advanced.title')}</h1>
-              <p className="text-muted-foreground mt-2">
-                {t('advanced.desc')}
-              </p>
-            </div>
-
-            <SystemInfo />
-            <RebuildEmbeddings />
-          </div>
+        <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
+          <SystemInfo />
+          <RebuildEmbeddings />
         </div>
       </div>
     </AppShell>

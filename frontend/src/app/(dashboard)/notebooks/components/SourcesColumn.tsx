@@ -1,16 +1,18 @@
 'use client'
 
-import { useState, useMemo, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback, useEffect } from 'react'
 import { SourceListResponse } from '@/lib/types/api'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, FileText, Link2, ChevronDown, Loader2, ListChecks } from 'lucide-react'
+import { Plus, FileText, Link2, Loader2, EllipsisVertical, PanelLeftClose } from 'lucide-react'
+import { HeaderButton } from '@/components/layout/HeaderBar'
+import { useIsDesktop } from '@/lib/hooks/use-media-query'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { AddSourceDialog } from '@/components/sources/AddSourceDialog'
@@ -21,7 +23,7 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { ContextMode } from '../[id]/page'
 import type { SourceBulkAction } from '@/lib/utils/source-context'
-import { CollapsibleColumn, createCollapseButton } from '@/components/notebooks/CollapsibleColumn'
+import { CollapsibleColumn, PaneHeader } from '@/components/notebooks/CollapsibleColumn'
 import { useNotebookColumnsStore } from '@/lib/stores/notebook-columns-store'
 import { useTranslation } from '@/lib/hooks/use-translation'
 
@@ -53,7 +55,6 @@ export function SourcesColumn({
   fetchNextPage,
 }: SourcesColumnProps) {
   const { t } = useTranslation()
-  const [dropdownOpen, setDropdownOpen] = useState(false)
   const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [addExistingDialogOpen, setAddExistingDialogOpen] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
@@ -68,10 +69,8 @@ export function SourcesColumn({
 
   // Collapsible column state
   const { sourcesCollapsed, toggleSources } = useNotebookColumnsStore()
-  const collapseButton = useMemo(
-    () => createCollapseButton(toggleSources, t('navigation.sources')),
-    [toggleSources, t('navigation.sources')]
-  )
+  const isDesktop = useIsDesktop()
+  const hasSources = !!sources && sources.length > 0
 
   // Scroll container ref for infinite scroll
   const scrollContainerRef = useRef<HTMLDivElement>(null)
@@ -156,60 +155,57 @@ export function SourcesColumn({
         collapsedIcon={FileText}
         collapsedLabel={t('navigation.sources')}
       >
-        <Card className="h-full flex flex-col flex-1 overflow-hidden">
-          <CardHeader className="pb-3 flex-shrink-0">
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
-                <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-sage" />
-                {t('navigation.sources')}
-              </CardTitle>
-              <div className="flex items-center gap-2">
-                {onBulkContextModeChange && sources && sources.length > 0 && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm" className="text-muted-foreground" title={t('sources.bulkContext')}>
-                        <ListChecks className="h-4 w-4" />
-                        <ChevronDown className="h-4 w-4 ml-1" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onClick={() => onBulkContextModeChange('insights')}>
+        <Card className="h-full flex flex-col flex-1 gap-0 overflow-hidden py-0">
+          <PaneHeader title={t('navigation.sources')} markerClass="bg-sage">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <HeaderButton label={t('sources.addSource')} icon={Plus} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => setAddDialogOpen(true)} className="gap-2">
+                  <Plus className="h-4 w-4" />
+                  {t('sources.newSource')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setAddExistingDialogOpen(true)} className="gap-2">
+                  <Link2 className="h-4 w-4" />
+                  {t('sources.addExistingTitle')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {(isDesktop || (hasSources && onBulkContextModeChange)) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <HeaderButton label={t('common.moreActions')} icon={EllipsisVertical} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-60">
+                  {hasSources && onBulkContextModeChange && (
+                    <>
+                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('insights')}>
                         {t('sources.includeAllInsights')}
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onBulkContextModeChange('full')}>
+                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('full')}>
                         {t('sources.includeAllFull')}
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onBulkContextModeChange('exclude')}>
+                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('exclude')}>
                         {t('sources.excludeAllFromContext')}
                       </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-                <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" className="shrink-0 whitespace-nowrap">
-                      <Plus className="h-4 w-4 mr-2" />
-                      {t('sources.addSource')}
-                      <ChevronDown className="h-4 w-4 ml-2" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => { setDropdownOpen(false); setAddDialogOpen(true); }}>
-                      <Plus className="h-4 w-4 mr-2" />
-                      {t('sources.addSource')}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => { setDropdownOpen(false); setAddExistingDialogOpen(true); }}>
-                      <Link2 className="h-4 w-4 mr-2" />
-                      {t('sources.addExistingTitle')}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                {collapseButton}
-              </div>
-            </div>
-          </CardHeader>
+                    </>
+                  )}
+                  {isDesktop && (
+                    <>
+                      {hasSources && onBulkContextModeChange && <DropdownMenuSeparator />}
+                      <DropdownMenuItem onSelect={toggleSources} className="gap-2">
+                        <PanelLeftClose className="h-4 w-4" />
+                        {t('notebooks.collapseColumn')}
+                      </DropdownMenuItem>
+                    </>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </PaneHeader>
 
-          <CardContent ref={scrollContainerRef} className="flex-1 overflow-y-auto min-h-0">
+          <CardContent ref={scrollContainerRef} className="flex-1 overflow-y-auto min-h-0 p-3">
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
                 <LoadingSpinner />

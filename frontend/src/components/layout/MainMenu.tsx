@@ -1,6 +1,7 @@
 'use client'
 
-import { Languages, LogOut, Monitor, Moon, Settings, Sun } from 'lucide-react'
+import { useState } from 'react'
+import { Keyboard, Languages, LogOut, Menu, Monitor, Moon, Sun } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -18,6 +19,7 @@ import { useAuth } from '@/lib/hooks/use-auth'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { languages, type LanguageCode } from '@/lib/locales'
 import { useTheme, type Theme } from '@/lib/stores/theme-store'
+import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog'
 
 // Every language registered in lib/locales is listed, so a new locale can't be
 // left out of the menu. Browser-detected codes ("pt", "zh-Hant") match by prefix.
@@ -27,11 +29,12 @@ export function isActiveLanguage(code: LanguageCode, current: string): boolean {
   return current === code || current.startsWith(code.split('-')[0])
 }
 
-/** The sidebar's gear menu: theme, language and sign out. */
-export function SettingsMenu({ collapsed = false }: { collapsed?: boolean }) {
+/** GNOME main menu (top of the sidebar): theme, language, keyboard shortcuts, sign out. */
+export function MainMenu() {
   const { t, language, setLanguage } = useTranslation()
   const { theme, setTheme } = useTheme()
   const { logout } = useAuth()
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
 
   const current = language || 'en-US'
   const activeLanguage = languages.find(({ code }) => isActiveLanguage(code, current))
@@ -43,20 +46,21 @@ export function SettingsMenu({ collapsed = false }: { collapsed?: boolean }) {
   const activeTheme = themes.find(({ value }) => value === theme)
 
   return (
+    <>
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
           size="icon"
           className="h-8 w-8 shrink-0 text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-          aria-label={t('common.settingsMenu')}
-          title={t('common.settingsMenu')}
-          data-testid="settings-menu"
+          aria-label={t('common.mainMenu')}
+          title={t('common.mainMenu')}
+          data-testid="main-menu"
         >
-          <Settings className="h-4 w-4" />
+          <Menu className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side={collapsed ? 'right' : 'top'} align="end" className="w-56">
+      <DropdownMenuContent side="bottom" align="end" className="w-60">
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className="gap-2">
             <span className="relative size-4" aria-hidden="true">
@@ -98,6 +102,10 @@ export function SettingsMenu({ collapsed = false }: { collapsed?: boolean }) {
           </DropdownMenuSubContent>
         </DropdownMenuSub>
 
+        <DropdownMenuItem onSelect={() => setShortcutsOpen(true)} className="gap-2">
+          <Keyboard className="h-4 w-4" />
+          {t('common.keyboardShortcuts')}
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={logout} className="gap-2">
           <LogOut className="h-4 w-4" />
@@ -105,5 +113,7 @@ export function SettingsMenu({ collapsed = false }: { collapsed?: boolean }) {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+    </>
   )
 }

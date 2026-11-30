@@ -1,9 +1,8 @@
 'use client'
 
 import { ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { ChevronLeft, LucideIcon } from 'lucide-react'
+import { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface CollapsibleColumnProps {
@@ -34,12 +33,12 @@ export function CollapsibleColumn({
                 'flex flex-col items-center justify-center gap-3',
                 'w-12 h-full min-h-0',
                 'border rounded-lg',
-                'bg-card hover:bg-accent/50',
+                'bg-card hover:bg-foreground/[0.04]',
                 'transition-all duration-150',
                 'cursor-pointer group',
                 'py-6'
               )}
-              aria-label={`Expand ${collapsedLabel}`}
+              aria-label={collapsedLabel}
             >
               <CollapsedIcon className="h-5 w-5 text-muted-foreground group-hover:text-foreground transition-colors flex-shrink-0" />
               <div
@@ -51,7 +50,7 @@ export function CollapsibleColumn({
             </button>
           </TooltipTrigger>
           <TooltipContent side="right">
-            <p>Expand {collapsedLabel}</p>
+            <p>{collapsedLabel}</p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -65,31 +64,23 @@ export function CollapsibleColumn({
   )
 }
 
-// Factory function to create a collapse button for card headers
-export function createCollapseButton(onToggle: () => void, label: string) {
+interface PaneHeaderProps {
+  title: string
+  /** Colour of the small marker before the title (the pane's hue). */
+  markerClass: string
+  /** The pane's buttons: at most one add (+) and one ⋮ menu. */
+  children?: ReactNode
+}
+
+/** Title row of a notebook pane (Sources, Notes, Chat). */
+export function PaneHeader({ title, markerClass, children }: PaneHeaderProps) {
   return (
-    <div className="hidden lg:block">
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={(e) => {
-                e.stopPropagation()
-                onToggle()
-              }}
-              className="h-7 w-7 hover:bg-accent"
-              aria-label={`Collapse ${label}`}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>Collapse {label}</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+    <div className="flex h-11 shrink-0 items-center gap-1 border-b pl-4 pr-1.5">
+      <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
+        <span aria-hidden className={cn('h-3.5 w-[3px] shrink-0 rounded-full', markerClass)} />
+        <span className="truncate">{title}</span>
+      </h2>
+      {children}
     </div>
   )
 }

@@ -7,6 +7,7 @@ import { SourceListResponse } from '@/lib/types/api'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { AppShell } from '@/components/layout/AppShell'
+import { HeaderButton } from '@/components/layout/HeaderBar'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { FileText, Trash2, ArrowDown, ArrowUp, ArrowUpDown, Plus } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
@@ -305,26 +306,13 @@ export default function SourcesPage() {
           icon={FileText}
           title={t('sources.noSourcesYet')}
           description={t('sources.allSourcesDescShort')}
-          action={
-            <Button onClick={() => setSourceDialogOpen(true)} variant="outline" className="mt-4">
-              <Plus className="h-4 w-4 mr-2" />
-              {t('sources.newSource')}
-            </Button>
-          }
         />
       )
     }
 
     return (<>
-      <div className="flex flex-col h-full w-full max-w-none px-6 py-6">
-        <div className="mb-6 flex-shrink-0">
-          <h1 className="font-display text-2xl font-bold tracking-tight">{t('sources.allSources')}</h1>
-          <p className="mt-2 text-muted-foreground">
-            {t('sources.allSourcesDesc')}
-          </p>
-        </div>
-
-        <div ref={scrollContainerRef} className="flex-1 rounded-md border overflow-auto">
+      <div className="flex flex-col h-full w-full max-w-none p-3 sm:p-4">
+        <div ref={scrollContainerRef} className="flex-1 rounded-lg border bg-card overflow-auto">
           <table
             ref={tableRef}
             tabIndex={0}
@@ -339,7 +327,7 @@ export default function SourcesPage() {
               <col className="w-[130px]" />
               <col className="w-[100px]" />
             </colgroup>
-            <thead className="sticky top-0 bg-background z-10">
+            <thead className="sticky top-0 bg-card z-10">
               <tr className="border-b">
                 <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
                   {renderSortableHeader('type', t('common.type'))}
@@ -467,7 +455,10 @@ export default function SourcesPage() {
   }
 
   return (
-    <AppShell>
+    <AppShell
+      title={t('navigation.sources')}
+      start={<HeaderButton label={t('sources.newSource')} icon={Plus} onClick={() => setSourceDialogOpen(true)} />}
+    >
       {renderContent()}
       <AddSourceDialog
         open={sourceDialogOpen}

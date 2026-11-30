@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Switch } from '@/components/ui/switch'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { useSettings, useUpdateSettings } from '@/lib/hooks/use-settings'
@@ -205,60 +205,66 @@ export function SettingsForm() {
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="docling_ocr">{t('settings.ocrEnabled')}</Label>
+                <p className="text-sm text-muted-foreground">{t('settings.ocrHelp')}</p>
+              </div>
               <Controller
                 name="docling_ocr"
                 control={control}
                 render={({ field }) => (
-                  <Checkbox
-                    id="docling_ocr"
-                    checked={field.value ?? true}
-                    onCheckedChange={field.onChange}
-                    disabled={field.disabled || isLoading || !doclingAvailable}
+                  <Switch
+                      id="docling_ocr"
+                      checked={field.value ?? true}
+                      onCheckedChange={field.onChange}
+                      disabled={field.disabled || isLoading || !doclingAvailable}
                   />
                 )}
               />
-              <Label htmlFor="docling_ocr">{t('settings.ocrEnabled')}</Label>
             </div>
-            <p className="text-sm text-muted-foreground">{t('settings.ocrHelp')}</p>
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="docling_formulas">{t('settings.formulasEnabled')}</Label>
+                <p className="text-sm text-muted-foreground">{t('settings.formulasHelp')}</p>
+              </div>
               <Controller
                 name="docling_formulas"
                 control={control}
                 render={({ field }) => (
-                  <Checkbox
-                    id="docling_formulas"
-                    checked={field.value ?? false}
-                    onCheckedChange={field.onChange}
-                    disabled={field.disabled || isLoading || !doclingAvailable}
+                  <Switch
+                      id="docling_formulas"
+                      checked={field.value ?? false}
+                      onCheckedChange={field.onChange}
+                      disabled={field.disabled || isLoading || !doclingAvailable}
                   />
                 )}
               />
-              <Label htmlFor="docling_formulas">{t('settings.formulasEnabled')}</Label>
             </div>
-            <p className="text-sm text-muted-foreground">{t('settings.formulasHelp')}</p>
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="docling_vision">{t('settings.visionEnabled')}</Label>
+                <p className="text-sm text-muted-foreground">{t('settings.visionHelp')}</p>
+              </div>
               <Controller
                 name="docling_vision"
                 control={control}
                 render={({ field }) => (
-                  <Checkbox
-                    id="docling_vision"
-                    checked={field.value ?? false}
-                    onCheckedChange={field.onChange}
-                    disabled={field.disabled || isLoading || !doclingAvailable}
+                  <Switch
+                      id="docling_vision"
+                      checked={field.value ?? false}
+                      onCheckedChange={field.onChange}
+                      disabled={field.disabled || isLoading || !doclingAvailable}
                   />
                 )}
               />
-              <Label htmlFor="docling_vision">{t('settings.visionEnabled')}</Label>
             </div>
-            <p className="text-sm text-muted-foreground">{t('settings.visionHelp')}</p>
             {visionEnabled && (
               <div className="space-y-4 border-l pl-4 pt-2">
                 <div className="space-y-2">
@@ -382,22 +388,24 @@ export function SettingsForm() {
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <Label htmlFor="quoted_citations">{t('settings.quotedCitationsLabel')}</Label>
+                <p className="text-sm text-muted-foreground">{t('settings.quotedCitationsDesc')}</p>
+              </div>
               <Controller
                 name="quoted_citations"
                 control={control}
                 render={({ field }) => (
-                  <Checkbox
-                    id="quoted_citations"
-                    checked={field.value ?? false}
-                    onCheckedChange={field.onChange}
-                    disabled={field.disabled || isLoading}
+                  <Switch
+                      id="quoted_citations"
+                      checked={field.value ?? false}
+                      onCheckedChange={field.onChange}
+                      disabled={field.disabled || isLoading}
                   />
                 )}
               />
-              <Label htmlFor="quoted_citations">{t('settings.quotedCitationsLabel')}</Label>
             </div>
-            <p className="text-sm text-muted-foreground">{t('settings.quotedCitationsDesc')}</p>
           </div>
         </CardContent>
       </Card>
