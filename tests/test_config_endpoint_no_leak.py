@@ -74,3 +74,26 @@ class TestConfigEndpointDoesNotLeakDbErrors:
         depends on."""
         response = client.get("/api/config")
         assert response.status_code != 401
+
+
+def test_update_check_can_be_turned_off(monkeypatch):
+    """OPEN_NOTEBOOK_UPDATE_CHECK=false: no GitHub request, no update notice."""
+    from unittest.mock import AsyncMock, patch
+
+    from fastapi.testclient import TestClient
+
+    from api.main import app
+
+    monkeypatch.setenv("OPEN_NOTEBOOK_UPDATE_CHECK", "false")
+    check = AsyncMock(return_value=("9.9.9", True))
+    with (
+        patch("api.routers.config.get_latest_version_cached", check),
+        patch(
+            "api.routers.config.check_database_health",
+            AsyncMock(return_value={"status": "online"}),
+        ),
+    ):
+        response = TestClient(app).get("/api/config")
+    assert response.status_code == 200
+    assert response.json()["hasUpdate"] is False
+    check.assert_not_called()

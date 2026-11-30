@@ -22,7 +22,7 @@ A source install runs four processes, each in its own terminal:
 
 ## Run without Docker
 
-To use Open Notebook on your own machine without Docker, `scripts/run-local.sh` runs all four processes for you. It needs the [`surreal`](https://surrealdb.com/docs/surrealdb/installation) binary (v2) on your `PATH` instead of Docker, plus uv and Node.js.
+To use Open Notebook on your own machine without Docker, `scripts/run-local.sh` starts everything for you: SurrealDB, the API (with background jobs running inside it) and the built web UI, all at once, in about three seconds. It needs the [`surreal`](https://surrealdb.com/docs/surrealdb/installation) binary (v2) on your `PATH` instead of Docker, plus uv and Node.js.
 
 ```bash
 uv sync --extra claude-code       # the extra adds Claude through your Claude plan

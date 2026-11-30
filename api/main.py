@@ -270,6 +270,13 @@ async def lifespan(app: FastAPI):
 
     logger.success("API initialization completed successfully")
 
+    # Single-user setups can run background jobs in this process instead of a
+    # separate worker (OPEN_NOTEBOOK_EMBEDDED_WORKER, see api/embedded_worker.py).
+    from api import embedded_worker
+
+    if embedded_worker.enabled():
+        embedded_worker.start()
+
     # Yield control to the application
     yield
 

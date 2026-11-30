@@ -1,4 +1,5 @@
 import asyncio
+import os
 import time
 import tomllib
 from pathlib import Path
@@ -139,7 +140,17 @@ async def get_config(request: Request):
     has_update = False
 
     try:
-        latest_version, has_update = await get_latest_version_cached(current_version)
+        # OPEN_NOTEBOOK_UPDATE_CHECK=false skips the GitHub request (offline
+        # use, forks); the first page load otherwise waits for it.
+        if os.environ.get("OPEN_NOTEBOOK_UPDATE_CHECK", "true").strip().lower() not in (
+            "0",
+            "false",
+            "no",
+            "off",
+        ):
+            latest_version, has_update = await get_latest_version_cached(
+                current_version
+            )
     except Exception as e:
         # Extra safety: ensure version check never breaks the config endpoint
         logger.error(f"Unexpected error during version check: {e}")

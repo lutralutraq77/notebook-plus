@@ -136,6 +136,8 @@ NO_PROXY=localhost,127.0.0.1,host.docker.internal,surrealdb,.local
 | Variable | Default | Read by | Description |
 |----------|---------|---------|-------------|
 | `OPEN_NOTEBOOK_WORKER_MAX_TASKS` | `5` | Container / `make worker-start` | Jobs the worker runs at once. Set `1` for a local model on a single GPU. Passed to the worker as `--max-tasks` at launch |
+| `OPEN_NOTEBOOK_EMBEDDED_WORKER` | `false` | API | `true` runs background jobs inside the API process (on their own thread) instead of a separate worker: one process less, about 150 MB less memory and a faster start for single-user setups. `scripts/run-local.sh` turns it on. Don't combine it with a separate worker. Uses `OPEN_NOTEBOOK_WORKER_MAX_TASKS` |
+| `OPEN_NOTEBOOK_UPDATE_CHECK` | `true` | API | `false` stops the API asking GitHub for the latest release. The first page load waits for that request, so turn it off when offline or on a fork. `scripts/run-local.sh` turns it off |
 | `TTS_BATCH_SIZE` | `5` | Worker | Text-to-speech requests sent in parallel per podcast. Lower it (for example `1` or `2`) for rate-limited or single-threaded TTS servers |
 | `SURREAL_COMMANDS_RETRY_ENABLED` | `false` | Worker | Turns on the job queue's global retry policy. See the note below |
 | `SURREAL_COMMANDS_RETRY_MAX_ATTEMPTS` | `3` | Worker | Global policy: attempts, including the first |
