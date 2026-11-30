@@ -17,7 +17,7 @@ import { SourceDialog } from '@/components/sources/SourceDialog'
  * - insight: Source insight modal
  */
 export function ModalProvider() {
-  const { modalType, modalId, closeModal } = useModalManager()
+  const { modalType, modalId, modalQuote, closeModal } = useModalManager()
 
   return (
     <>
@@ -28,6 +28,7 @@ export function ModalProvider() {
           if (!open) closeModal()
         }}
         sourceId={modalId}
+        highlightQuote={modalQuote}
       />
 
       {/* Note Modal */}

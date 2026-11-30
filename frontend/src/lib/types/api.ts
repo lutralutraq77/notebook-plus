@@ -70,6 +70,7 @@ export interface SettingsResponse {
   docling_vision_model?: string | null
   docling_vision_prompt?: string | null
   youtube_preferred_languages?: string[]
+  quoted_citations?: boolean
 }
 
 export interface Capabilities {

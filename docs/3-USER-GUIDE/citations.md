@@ -12,7 +12,7 @@ The model is told to cite items by their record ID, such as `source:abc123`, `no
 - a **note**, or
 - an **insight** (a transformation's output for a source).
 
-Citations don't carry page numbers, sections or highlighted passages. To find the exact place, open the item and look for the claim (your browser's find-in-page helps).
+Citations don't carry page numbers or sections. With [quoted citations](#quoted-verified-citations) on, they carry a checked quote and open at the passage; otherwise open the item and look for the claim (your browser's find-in-page helps).
 
 ## Where You See Them
 
@@ -24,6 +24,17 @@ If a cited item was deleted after the answer was written, the dialog says *This 
 Transformations don't produce citations; an insight is the transformation's output for one known source.
 
 ---
+
+## Quoted, Verified Citations
+
+Turn on **Settings → Embedding and Search → Quoted citations** to make citations carry evidence. Answers in notebook chat, source chat and Ask, and the study outputs (study guide, FAQ, briefing, flashcards, quiz, and the speaker notes of slides), then back each citation with a short exact quote from the cited item, and Open Notebook checks every quote against that item's stored text before showing the answer:
+
+- **Verified** citations look as usual. Hover over one to see the quote. Click it to open the source with the passage highlighted and scrolled into view.
+- **Unverified** citations are underlined with dots and marked with ⚠. The quote wasn't found in the cited text, or no quote was given. Hover to see what the model quoted; clicking opens the item without a highlight.
+
+The check ignores case, spacing and quote and dash styles, then punctuation if needed, and finally skips the stray one- and two-character lines that PDF text extraction leaves when it puts subscripts on their own line. It doesn't accept paraphrases. Passages are found in the source's extracted text, the same text the model read: the source viewer has no page images or page numbers, so it highlights the passage in that text rather than in the original PDF. Maths can render differently from the extracted text, so a quote made of formulas may be verified but not highlighted; the passage is then shown above the text.
+
+Quotes make answers somewhat longer. A verified quote is evidence that the passage exists, not that the claim follows from it: read the passage.
 
 ## Checking a Claim
 

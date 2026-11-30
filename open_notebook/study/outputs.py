@@ -79,6 +79,10 @@ class Flashcard(BaseModel):
     back: str = Field(min_length=1)
     extra: str = ""
     source: Optional[str] = None
+    # Set when quoted citations are on: the supporting quote and whether it
+    # was found in the source (open_notebook/utils/citations.py).
+    quote: Optional[str] = None
+    quote_verified: Optional[bool] = None
 
     @field_validator("front", "back", "extra", mode="before")
     @classmethod
@@ -104,6 +108,8 @@ class QuizQuestion(BaseModel):
     answer: int
     explanation: str = ""
     source: Optional[str] = None
+    quote: Optional[str] = None
+    quote_verified: Optional[bool] = None
 
     @field_validator("question", "explanation", mode="before")
     @classmethod
@@ -377,8 +383,15 @@ def parse_output(kind_key: str, text: str) -> Tuple[str, Optional[Dict[str, Any]
 # ---------------------------------------------------------------------------
 
 
-def _cite(source: Optional[str]) -> str:
-    return f" [{source}]" if source else ""
+def _cite(item: Dict[str, Any]) -> str:
+    source = item.get("source")
+    if not source:
+        return ""
+    if item.get("quote_verified") is None:
+        return f" [{source}]"
+    status = "verified" if item["quote_verified"] else "unverified"
+    quote = str(item.get("quote") or "").replace('"', "'").strip()
+    return f' [{source} "{quote}" {status}]' if quote else f" [{source} {status}]"
 
 
 def render_flashcards(data: Dict[str, Any]) -> str:
@@ -386,7 +399,7 @@ def render_flashcards(data: Dict[str, Any]) -> str:
     for i, card in enumerate(data.get("cards", []), 1):
         lines.append(f"### {i}. {card['front']}")
         lines.append("")
-        lines.append(f"{card['back']}{_cite(card.get('source'))}")
+        lines.append(f"{card['back']}{_cite(card)}")
         if card.get("extra"):
             lines.append("")
             lines.append(f"*{card['extra']}*")
@@ -405,7 +418,7 @@ def render_quiz(data: Dict[str, Any]) -> str:
         answer = q["answer"]
         lines.append(
             f"**Answer: {'ABCD'[answer]}.** {q.get('explanation', '')}"
-            f"{_cite(q.get('source'))}".rstrip()
+            f"{_cite(q)}".rstrip()
         )
         lines.append("")
     return "\n".join(lines).strip()

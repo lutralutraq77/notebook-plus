@@ -9,6 +9,8 @@ interface SourceDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   sourceId: string | null
+  /** A cited passage to highlight and scroll to. */
+  highlightQuote?: string | null
 }
 
 /**
@@ -17,7 +19,7 @@ interface SourceDialogProps {
  * Displays source details in a modal dialog.
  * Includes a "Chat with source" button that navigates to the full source page in-app.
  */
-export function SourceDialog({ open, onOpenChange, sourceId }: SourceDialogProps) {
+export function SourceDialog({ open, onOpenChange, sourceId, highlightQuote }: SourceDialogProps) {
   const { t } = useTranslation()
   const router = useRouter()
   // Ensure source ID has 'source:' prefix for API calls and routing
@@ -51,6 +53,7 @@ export function SourceDialog({ open, onOpenChange, sourceId }: SourceDialogProps
           <SourceDetailContent
             sourceId={sourceIdWithPrefix}
             showChatButton={true}
+            highlightQuote={highlightQuote}
             onChatClick={handleChatClick}
             onClose={handleClose}
           />

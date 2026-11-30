@@ -31,6 +31,7 @@ def _stored_settings(**overrides):
         "docling_vision_model": None,
         "docling_vision_prompt": None,
         "youtube_preferred_languages": ["en"],
+        "quoted_citations": False,
     }
     settings = SimpleNamespace(**{**fields, **overrides})
     settings.update = AsyncMock(return_value=settings)

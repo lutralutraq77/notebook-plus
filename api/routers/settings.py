@@ -37,6 +37,7 @@ async def get_settings():
             docling_vision_model=settings.docling_vision_model,
             docling_vision_prompt=settings.docling_vision_prompt,
             youtube_preferred_languages=settings.youtube_preferred_languages,
+            quoted_citations=settings.quoted_citations,
         )
     except HTTPException:
         raise
@@ -115,6 +116,8 @@ async def update_settings(settings_update: SettingsUpdate):
             settings.youtube_preferred_languages = (
                 settings_update.youtube_preferred_languages
             )
+        if settings_update.quoted_citations is not None:
+            settings.quoted_citations = settings_update.quoted_citations
 
         await settings.update()
 
@@ -130,6 +133,7 @@ async def update_settings(settings_update: SettingsUpdate):
             docling_vision_model=settings.docling_vision_model,
             docling_vision_prompt=settings.docling_vision_prompt,
             youtube_preferred_languages=settings.youtube_preferred_languages,
+            quoted_citations=settings.quoted_citations,
         )
     except HTTPException:
         raise

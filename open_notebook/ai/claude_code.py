@@ -29,7 +29,6 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
-import threading
 import time
 import uuid
 from dataclasses import dataclass
@@ -38,8 +37,6 @@ from pathlib import Path
 from typing import (
     Any,
     AsyncIterator,
-    Awaitable,
-    Callable,
     Dict,
     Iterator,
     List,
@@ -74,6 +71,7 @@ from open_notebook.exceptions import (
     NetworkError,
     RateLimitError,
 )
+from open_notebook.utils.sync_bridge import run_sync
 
 PROVIDER = "claude_code"
 DEFAULT_MODEL = "sonnet"
@@ -496,29 +494,6 @@ async def complete(
     if reply is None:  # pragma: no cover - _events always ends with a reply
         raise ExternalServiceError("Claude Code returned no reply.")
     return reply
-
-
-def run_sync(factory: Callable[[], Awaitable[T]]) -> T:
-    """Run a coroutine to completion from sync code, even inside a running loop."""
-    try:
-        asyncio.get_running_loop()
-    except RuntimeError:
-        return asyncio.run(factory())  # type: ignore[arg-type]
-
-    result: Dict[str, Any] = {}
-
-    def runner() -> None:
-        try:
-            result["value"] = asyncio.run(factory())  # type: ignore[arg-type]
-        except BaseException as e:  # noqa: BLE001 - re-raised below
-            result["error"] = e
-
-    thread = threading.Thread(target=runner, daemon=True)
-    thread.start()
-    thread.join()
-    if "error" in result:
-        raise result["error"]
-    return result["value"]
 
 
 # ---------------------------------------------------------------------------

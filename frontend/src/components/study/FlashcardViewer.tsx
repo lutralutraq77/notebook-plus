@@ -124,7 +124,7 @@ export function FlashcardViewer({ cards, title }: { cards: Flashcard[]; title: s
           {t('study.previous')}
         </Button>
         <div className="flex items-center gap-3">
-          <SourceLink sourceId={card.source} />
+          <SourceLink sourceId={card.source} quote={card.quote} verified={card.quote_verified} />
           {atEnd && (
             <Button
               variant="ghost"

@@ -74,7 +74,7 @@ export function QuizPlayer({ questions, attempts = [], onFinish }: QuizPlayerPro
                     <StudyMarkdown content={q.explanation} compact />
                   </div>
                 )}
-                <SourceLink sourceId={q.source} />
+                <SourceLink sourceId={q.source} quote={q.quote} verified={q.quote_verified} />
               </div>
             ))}
           </div>
@@ -143,7 +143,7 @@ export function QuizPlayer({ questions, attempts = [], onFinish }: QuizPlayerPro
             {chosen === question.answer ? t('study.correct') : t('study.incorrect')}
           </p>
           {question.explanation && <StudyMarkdown content={question.explanation} compact />}
-          <SourceLink sourceId={question.source} />
+          <SourceLink sourceId={question.source} quote={question.quote} verified={question.quote_verified} />
         </div>
       )}
 

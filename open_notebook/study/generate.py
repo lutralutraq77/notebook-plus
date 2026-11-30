@@ -25,8 +25,19 @@ from open_notebook.exceptions import (
     OpenNotebookError,
 )
 from open_notebook.study.defaults import DEFAULT_INSTRUCTIONS
-from open_notebook.study.outputs import KINDS, StudyOutputFormatError, parse_output
+from open_notebook.study.outputs import (
+    KINDS,
+    StudyOutputFormatError,
+    parse_output,
+    render_flashcards,
+    render_quiz,
+)
 from open_notebook.utils import clean_thinking_content, token_count
+from open_notebook.utils.citations import (
+    annotate_citations,
+    find_quote,
+    quoted_citations_enabled,
+)
 from open_notebook.utils.error_classifier import classify_error
 from open_notebook.utils.text_utils import extract_text_content
 
@@ -115,8 +126,13 @@ async def generate_study_output(
         )
 
     stored_instructions, stored_model = await instructions_for(kind)
+    quote_citations = await quoted_citations_enabled()
     system = Prompter(prompt_template="study/generate").render(
-        data={"instructions": instructions or stored_instructions, "kind": kind}
+        data={
+            "instructions": instructions or stored_instructions,
+            "kind": kind,
+            "quote_citations": quote_citations,
+        }
     )
     human = sources_message(usable)
     tokens = token_count(system + human)
@@ -164,6 +180,9 @@ async def generate_study_output(
                 "Models."
             ) from second_error
 
+    if quote_citations:
+        content, data = await verify_quotes(kind, content, data, usable)
+
     return StudyResult(
         kind=kind,
         title=make_title(kind, usable),
@@ -172,3 +191,31 @@ async def generate_study_output(
         source_ids=[s.id for s in usable],
         attempts=attempts,
     )
+
+
+async def verify_quotes(
+    kind: str,
+    content: str,
+    data: Optional[Dict[str, Any]],
+    sources: Sequence[SourceText],
+) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """Check quotes against the sources' text and mark each citation."""
+    texts = {s.id: s.text for s in sources}
+
+    async def loader(item_type: str, item_id: str) -> Optional[str]:
+        return texts.get(f"{item_type}:{item_id}")
+
+    if data is None:
+        content, _ = await annotate_citations(content, loader)
+        return content, None
+
+    items = data.get("cards") or data.get("questions") or []
+    for item in items:
+        if not item.get("source"):
+            continue
+        quote = str(item.get("quote") or "")
+        excerpt = find_quote(quote, texts.get(item["source"], ""))
+        item["quote"] = excerpt or (" ".join(quote.split()) or None)
+        item["quote_verified"] = bool(excerpt)
+    content = render_flashcards(data) if kind == "flashcards" else render_quiz(data)
+    return content, data

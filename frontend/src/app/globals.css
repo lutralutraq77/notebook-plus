@@ -447,3 +447,10 @@
     list-style-type: decimal;
   }
 }
+
+/* A cited passage in the source viewer (quoted citations, QuoteFinder). */
+::highlight(citation-quote) {
+  background-color: var(--gold-tint);
+  text-decoration: underline 2px var(--gold);
+  text-underline-offset: 3px;
+}

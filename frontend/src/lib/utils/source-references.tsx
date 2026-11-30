@@ -1,5 +1,6 @@
 import React from 'react'
 import { FileText, Lightbulb, FileEdit } from 'lucide-react'
+import { CitationTooltip } from '@/components/common/CitationTooltip'
 
 export type ReferenceType = 'source' | 'note' | 'source_insight'
 
@@ -29,6 +30,73 @@ export interface ReferenceData {
   number: number
   type: ReferenceType
   id: string
+}
+
+export type CitationStatus = 'verified' | 'unverified'
+
+/** A citation's quote and check result (quoted citations, see the backend's utils/citations.py). */
+export interface CitationDetails {
+  quote?: string
+  status?: CitationStatus
+}
+
+interface CitationEntry extends CitationDetails {
+  type: ReferenceType
+  id: string
+}
+
+/**
+ * [type:id "quote" status], [type:id "quote"] or [type:id status]. Plain
+ * [type:id] also matches (no quote, no status) and is left to the plain parser.
+ */
+const ANNOTATED_CITATION =
+  /\[(source_insight|insight|note|source):(?:\1:)*([a-zA-Z0-9_]+)(?:\s+["\u201c]([^"\u201c\u201d\]]+)["\u201d])?(?:\s+(verified|unverified))?\s*\]/g
+
+function normalizeType(rawType: string): ReferenceType {
+  return (rawType === 'insight' ? 'source_insight' : rawType) as ReferenceType
+}
+
+function referenceHref(entry: CitationEntry): string {
+  const base = `#ref-${entry.type}-${entry.id}`
+  if (entry.quote === undefined && entry.status === undefined) return base
+  const params = new URLSearchParams()
+  if (entry.quote) params.set('q', entry.quote)
+  if (entry.status) params.set('v', entry.status)
+  return `${base}?${params.toString()}`
+}
+
+/** Replace quoted / checked citations with placeholders (QCITE{n}QCITE). */
+function extractAnnotated(text: string): { text: string; entries: CitationEntry[] } {
+  const entries: CitationEntry[] = []
+  const replaced = text.replace(ANNOTATED_CITATION, (match, rawType: string, id: string, quote?: string, status?: string) => {
+    if (quote === undefined && status === undefined) return match
+    entries.push({ type: normalizeType(rawType), id, quote: quote?.trim(), status: status as CitationStatus | undefined })
+    return `QCITE${entries.length - 1}QCITE`
+  })
+  return { text: replaced, entries }
+}
+
+/** Parse "#ref-source-abc?q=...&v=verified" into its parts. */
+export function parseReferenceHref(href: string): ({ type: ReferenceType; id: string } & CitationDetails) | null {
+  if (!href.startsWith('#ref-')) return null
+  const [path, query] = href.substring(5).split('?')
+  const parts = path.split('-')
+  const type = parts[0] as ReferenceType
+  const id = parts.slice(1).join('-')
+  const params = new URLSearchParams(query ?? '')
+  const status = params.get('v')
+  return {
+    type,
+    id,
+    quote: params.get('q') ?? undefined,
+    status: status === 'verified' || status === 'unverified' ? status : undefined,
+  }
+}
+
+function citationButtonClass(status?: CitationStatus): string {
+  return status === 'unverified'
+    ? 'text-cite-warn underline decoration-dotted underline-offset-2 cursor-pointer inline font-medium'
+    : 'text-primary hover:underline cursor-pointer inline font-medium'
 }
 
 /**
@@ -179,6 +247,18 @@ export function convertSourceReferences(
  * @returns Text with references converted to markdown links
  */
 export function convertReferencesToMarkdownLinks(text: string): string {
+  // Quoted / checked citations become placeholders first (restored as links
+  // at the end) so the greedy pattern below can't split them.
+  const extracted = extractAnnotated(text)
+  text = extracted.text
+  const entries = extracted.entries
+  const quoteMode = entries.length > 0
+  const restore = (value: string) =>
+    value.replace(/QCITE(\d+)QCITE/g, (_, index: string) => {
+      const entry = entries[Number(index)]
+      return `[${entry.type}:${entry.id}](${referenceHref(entry)})`
+    })
+
   // Step 1: Find ALL references using simple greedy pattern.
   // `insight:` is accepted as an alias for `source_insight` and normalized below.
   // A repeated prefix (`source:source:abc`) is skipped, as in parseSourceReferences.
@@ -208,7 +288,7 @@ export function convertReferencesToMarkdownLinks(text: string): string {
   }
 
   // If no references found, return original text
-  if (references.length === 0) return text
+  if (references.length === 0) return restore(text)
 
   // Step 2: Process references from end to start (to preserve indices)
   let result = text
@@ -259,14 +339,19 @@ export function convertReferencesToMarkdownLinks(text: string): string {
     }
 
     // Step 4: Build the markdown link
-    const href = `#ref-${ref.type}-${ref.id}`
+    // Once quotes are being checked, a citation without a result wasn't checked.
+    const href = referenceHref({
+      type: ref.type as ReferenceType,
+      id: ref.id,
+      status: quoteMode ? 'unverified' : undefined,
+    })
     const markdownLink = `[${displayText}](${href})`
 
     // Step 5: Replace in the result string
     result = result.substring(0, replaceStart) + markdownLink + result.substring(replaceEnd)
   }
 
-  return result
+  return restore(result)
 }
 
 /**
@@ -276,7 +361,7 @@ export function convertReferencesToMarkdownLinks(text: string): string {
  * @returns React component for rendering links
  */
 export function createReferenceLinkComponent(
-  onReferenceClick: (type: ReferenceType, id: string) => void
+  onReferenceClick: (type: ReferenceType, id: string, details?: CitationDetails) => void
 ) {
   const ReferenceLinkComponent = ({
     href,
@@ -287,11 +372,9 @@ export function createReferenceLinkComponent(
     children?: React.ReactNode
   }) => {
     // Check if this is a reference link (starts with #ref-)
-    if (href?.startsWith('#ref-')) {
-      // Parse: #ref-source-abc123 → type=source, id=abc123
-      const parts = href.substring(5).split('-') // Remove '#ref-'
-      const type = parts[0] as ReferenceType
-      const id = parts.slice(1).join('-') // Rejoin in case ID has dashes
+    const reference = href ? parseReferenceHref(href) : null
+    if (reference) {
+      const { type, id, quote, status } = reference
 
       // Select appropriate icon based on reference type
       const IconComponent =
@@ -299,20 +382,24 @@ export function createReferenceLinkComponent(
         type === 'source_insight' ? Lightbulb :
         FileEdit // note
 
-      return (
+      const button = (
         <button
           onClick={(e) => {
             e.preventDefault()
             e.stopPropagation()
-            onReferenceClick(type, id)
+            onReferenceClick(type, id, { quote, status })
           }}
-          className="text-primary hover:underline cursor-pointer inline font-medium"
+          className={citationButtonClass(status)}
           type="button"
+          data-citation-status={status}
         >
           <IconComponent className="h-3 w-3 inline mr-1" aria-hidden="true" />
           {children}
+          {status === 'unverified' && <span aria-hidden="true">{'\u26a0'}</span>}
         </button>
       )
+      if (!status) return button
+      return <CitationTooltip quote={quote} status={status}>{button}</CitationTooltip>
     }
 
     // Regular link - open in new tab
@@ -349,78 +436,54 @@ export function createReferenceLinkComponent(
  * Output: "See [1] and [2]. Also [1] again.\n\nReferences:\n[1] - [source:abc]\n[2] - [note:xyz]"
  */
 export function convertReferencesToCompactMarkdown(text: string, referencesLabel: string = 'References'): string {
-  // Step 1: Parse all references using existing function
-  const references = parseSourceReferences(text)
+  // Quoted / checked citations first: placeholders, so the plain parser can't split them.
+  const extracted = extractAnnotated(text)
+  let work = extracted.text
+  const entries = extracted.entries
+  // Once quotes are being checked, a citation without a result wasn't checked.
+  const quoteMode = entries.length > 0
 
-  // Step 2: If no references found, return original text
-  if (references.length === 0) {
+  // Plain references, with the bracket handling the parser has always had.
+  const references = parseSourceReferences(work)
+  if (references.length === 0 && entries.length === 0) {
     return text
   }
-
-  // Step 3: Build reference map (deduplicate and assign numbers)
-  const referenceMap = new Map<string, ReferenceData>()
-  let nextNumber = 1
-
-  for (const reference of references) {
-    const key = `${reference.type}:${reference.id}`
-    if (!referenceMap.has(key)) {
-      referenceMap.set(key, {
-        number: nextNumber++,
-        type: reference.type,
-        id: reference.id
-      })
-    }
-  }
-
-  // Step 4: Replace references with numbered citations (process from end to start)
-  let result = text
   for (let i = references.length - 1; i >= 0; i--) {
     const reference = references[i]
-    const key = `${reference.type}:${reference.id}`
-    const refData = referenceMap.get(key)!
-    const number = refData.number
-
-    // Analyze context around the reference
     const refStart = reference.startIndex
     const refEnd = reference.endIndex
-    const contextBefore = result.substring(Math.max(0, refStart - 2), refStart)
-    const contextAfter = result.substring(refEnd, Math.min(result.length, refEnd + 2))
-
-    // Determine what to replace based on bracket context
+    const contextBefore = work.substring(Math.max(0, refStart - 2), refStart)
+    const contextAfter = work.substring(refEnd, Math.min(work.length, refEnd + 2))
     let replaceStart = refStart
     let replaceEnd = refEnd
-
-    // Check for double brackets [[ref]]
     if (contextBefore === '[[' && contextAfter.startsWith(']]')) {
       replaceStart = refStart - 2
       replaceEnd = refEnd + 2
-    }
-    // Check for single brackets [ref]
-    else if (contextBefore.endsWith('[') && contextAfter.startsWith(']')) {
+    } else if (contextBefore.endsWith('[') && contextAfter.startsWith(']')) {
       replaceStart = refStart - 1
       replaceEnd = refEnd + 1
     }
-
-    // Build the numbered citation with full reference in href
-    const citationLink = `[${number}](#ref-${reference.type}-${reference.id})`
-
-    // Replace in the result string
-    result = result.substring(0, replaceStart) + citationLink + result.substring(replaceEnd)
+    entries.push({ type: reference.type, id: reference.id, status: quoteMode ? 'unverified' : undefined })
+    work = work.substring(0, replaceStart) + `QCITE${entries.length - 1}QCITE` + work.substring(replaceEnd)
   }
 
-  // Step 5: Build reference list
+  // Number references by first appearance and turn placeholders into links.
+  const referenceMap = new Map<string, ReferenceData>()
+  let nextNumber = 1
+  const result = work.replace(/QCITE(\d+)QCITE/g, (_, index: string) => {
+    const entry = entries[Number(index)]
+    const key = `${entry.type}:${entry.id}`
+    if (!referenceMap.has(key)) {
+      referenceMap.set(key, { number: nextNumber++, type: entry.type, id: entry.id })
+    }
+    return `[${referenceMap.get(key)!.number}](${referenceHref(entry)})`
+  })
+
   const refListLines: string[] = [`\n\n${referencesLabel}:`]
-
-  // Iterate through reference map in insertion order (Map preserves order)
   for (const [, refData] of referenceMap) {
-    const refListItem = `[${refData.number}] - [${refData.type}:${refData.id}](#ref-${refData.type}-${refData.id})`
-    refListLines.push(refListItem)
+    refListLines.push(`[${refData.number}] - [${refData.type}:${refData.id}](#ref-${refData.type}-${refData.id})`)
   }
-
-  // Step 6: Append reference list to result
-  result = result + refListLines.join('\n')
-
-  return result
+  return result + refListLines.join('\n')
 }
 
 /**
@@ -441,7 +504,7 @@ export function convertReferencesToCompactMarkdown(text: string, referencesLabel
  * <ReactMarkdown components={{ a: LinkComponent }}>...</ReactMarkdown>
  */
 export function createCompactReferenceLinkComponent(
-  onReferenceClick: (type: ReferenceType, id: string) => void
+  onReferenceClick: (type: ReferenceType, id: string, details?: CitationDetails) => void
 ) {
   const CompactReferenceLinkComponent = ({
     href,
@@ -452,25 +515,26 @@ export function createCompactReferenceLinkComponent(
     children?: React.ReactNode
   }) => {
     // Check if this is a reference link (starts with #ref-)
-    if (href?.startsWith('#ref-')) {
-      // Parse: #ref-source-abc123 → type=source, id=abc123
-      const parts = href.substring(5).split('-') // Remove '#ref-'
-      const type = parts[0] as ReferenceType
-      const id = parts.slice(1).join('-') // Rejoin in case ID has dashes
-
-      return (
+    const reference = href ? parseReferenceHref(href) : null
+    if (reference) {
+      const { type, id, quote, status } = reference
+      const button = (
         <button
           onClick={(e) => {
             e.preventDefault()
             e.stopPropagation()
-            onReferenceClick(type, id)
+            onReferenceClick(type, id, { quote, status })
           }}
-          className="text-primary hover:underline cursor-pointer inline font-medium"
+          className={citationButtonClass(status)}
           type="button"
+          data-citation-status={status}
         >
           {children}
+          {status === 'unverified' && <span aria-hidden="true">{'\u26a0'}</span>}
         </button>
       )
+      if (!status) return button
+      return <CitationTooltip quote={quote} status={status}>{button}</CitationTooltip>
     }
 
     // Regular link - open in new tab

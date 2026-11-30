@@ -17,6 +17,7 @@ from open_notebook.exceptions import (
     OpenNotebookError,
 )
 from open_notebook.utils import clean_thinking_content
+from open_notebook.utils.citations import annotate_citations, quoted_citations_enabled
 from open_notebook.utils.error_classifier import classify_error
 from open_notebook.utils.text_utils import extract_text_content
 
@@ -168,7 +169,10 @@ async def provide_answer(state: SubGraphState, config: RunnableConfig) -> dict:
 
 async def write_final_answer(state: ThreadState, config: RunnableConfig) -> dict:
     try:
-        system_prompt = Prompter(prompt_template="ask/final_answer").render(data=state)  # type: ignore[arg-type]
+        quote_citations = await quoted_citations_enabled()
+        system_prompt = Prompter(prompt_template="ask/final_answer").render(
+            data={**state, "quote_citations": quote_citations}  # type: ignore[arg-type]
+        )
         model = await provision_langchain_model(
             system_prompt,
             config.get("configurable", {}).get("final_answer_model"),
@@ -183,6 +187,8 @@ async def write_final_answer(state: ThreadState, config: RunnableConfig) -> dict
                 "pick a different final answer model in the Ask page's advanced "
                 "model options."
             )
+        if quote_citations:
+            final_content, _ = await annotate_citations(final_content)
         return {"final_answer": final_content}
     except OpenNotebookError:
         raise

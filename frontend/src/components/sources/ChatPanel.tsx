@@ -18,7 +18,7 @@ import { ModelSelector } from './ModelSelector'
 import { ContextIndicator } from '@/components/common/ContextIndicator'
 import { SessionManager } from '@/components/sources/SessionManager'
 import { MessageActions } from '@/components/sources/MessageActions'
-import { convertReferencesToCompactMarkdown, createCompactReferenceLinkComponent } from '@/lib/utils/source-references'
+import { convertReferencesToCompactMarkdown, createCompactReferenceLinkComponent, type CitationDetails } from '@/lib/utils/source-references'
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
@@ -85,11 +85,12 @@ export function ChatPanel({
   // Stable reference-click handler so memoized messages don't re-render on
   // composer keystrokes (which no longer re-render this component at all, since
   // the input state lives in the ChatComposer child).
-  const handleReferenceClick = useCallback((type: string, id: string) => {
+  const handleReferenceClick = useCallback((type: string, id: string, details?: CitationDetails) => {
     const modalType = type === 'source_insight' ? 'insight' : type as 'source' | 'note' | 'insight'
 
     try {
-      openModal(modalType, id)
+      // A verified quote opens the source at that passage.
+      openModal(modalType, id, { quote: details?.status === 'verified' ? details.quote : undefined })
       // Note: The modal system uses URL parameters and doesn't throw errors for missing items.
       // The modal component itself will handle displaying "not found" states.
       // This try-catch is here for future enhancements or unexpected errors.
@@ -338,7 +339,7 @@ function ChatComposer({
 interface ChatMessageProps {
   message: SourceChatMessage
   notebookId?: string
-  onReferenceClick: (type: string, id: string) => void
+  onReferenceClick: (type: string, id: string, details?: CitationDetails) => void
 }
 
 const ChatMessage = memo(function ChatMessage({
@@ -400,7 +401,7 @@ function AIMessageContent({
   onReferenceClick
 }: {
   content: string
-  onReferenceClick: (type: string, id: string) => void
+  onReferenceClick: (type: string, id: string, details?: CitationDetails) => void
 }) {
   const { t } = useTranslation()
   // Convert references to compact markdown with numbered citations

@@ -9,6 +9,8 @@ export interface Flashcard {
   back: string
   extra?: string
   source?: string | null
+  quote?: string | null
+  quote_verified?: boolean | null
 }
 
 export interface QuizQuestion {
@@ -18,6 +20,8 @@ export interface QuizQuestion {
   answer: number
   explanation?: string
   source?: string | null
+  quote?: string | null
+  quote_verified?: boolean | null
 }
 
 export interface QuizAttempt {

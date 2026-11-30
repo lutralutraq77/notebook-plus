@@ -9,9 +9,9 @@ Base everything on the SOURCES in the user's message. Do not add facts that are 
 {% if kind == "mindmap" -%}
 Do not add citations or source IDs to the mind map.
 {%- elif kind == "slides" -%}
-The sources are marked with IDs like [source:abc123]. Do not put citations on the slides. In the speaker notes, cite the source of each fact by writing its ID in square brackets, exactly as written, for example [source:abc123]. Never invent an ID.
+The sources are marked with IDs like [source:abc123]. Do not put citations on the slides. In the speaker notes, cite the source of each fact by writing its ID in square brackets, exactly as written, for example [source:abc123].{% if quote_citations %} Inside the brackets, after the ID, add a short quote copied word for word from that source (5 to 25 words), in double quotes: [source:abc123 "the exact words from the source"].{% endif %} Never invent an ID.
 {%- else -%}
-The sources are marked with IDs like [source:abc123]. {% if kind in ("flashcards", "quiz") %}Put the ID of the source each item comes from in its "source" field, exactly as written (for example "source:abc123").{% else %}After each factual statement, cite the source it comes from by writing its ID in square brackets, exactly as written, for example [source:abc123].{% endif %} Never invent an ID.
+The sources are marked with IDs like [source:abc123]. {% if kind in ("flashcards", "quiz") %}Put the ID of the source each item comes from in its "source" field, exactly as written (for example "source:abc123").{% if quote_citations %} Put a short quote copied word for word from that source (5 to 25 words) that supports the item in its "quote" field.{% endif %}{% else %}After each factual statement, cite the source it comes from by writing its ID in square brackets, exactly as written, for example [source:abc123].{% if quote_citations %} Inside the brackets, after the ID, add a short quote copied word for word from that source (5 to 25 words) that supports the statement, in double quotes: [source:abc123 "the exact words from the source"]. Copy the words exactly; do not paraphrase. Use single quotes inside a quote if you need them.{% endif %}{% endif %} Never invent an ID.
 {%- endif %}
 
 # MATH
@@ -23,14 +23,14 @@ Write inline math as $...$ and display math as $$...$$.
 {% if kind == "flashcards" -%}
 Reply with only one JSON object. No text before or after it, no code fence:
 
-{"cards": [{"front": "question or prompt", "back": "short answer", "extra": "optional explanation or example, or empty string", "source": "source:abc123"}]}
+{"cards": [{"front": "question or prompt", "back": "short answer", "extra": "optional explanation or example, or empty string", "source": "source:abc123"{% if quote_citations %}, "quote": "exact words from the source"{% endif %}}]}
 
 - Between 10 and 30 cards.
 - Inside JSON strings, escape backslashes as \\ and double quotes as \".
 {%- elif kind == "quiz" -%}
 Reply with only one JSON object. No text before or after it, no code fence:
 
-{"questions": [{"question": "...", "options": ["...", "...", "...", "..."], "answer": 0, "explanation": "one line", "source": "source:abc123"}]}
+{"questions": [{"question": "...", "options": ["...", "...", "...", "..."], "answer": 0, "explanation": "one line", "source": "source:abc123"{% if quote_citations %}, "quote": "exact words from the source"{% endif %}}]}
 
 - Exactly 10 questions, each with exactly 4 options and no letters in front of them.
 - "answer" is the position of the correct option: 0, 1, 2 or 3. Vary the position.

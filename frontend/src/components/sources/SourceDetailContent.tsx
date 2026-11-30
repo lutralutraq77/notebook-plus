@@ -67,6 +67,7 @@ import { markdownPreview } from '@/lib/utils/markdown-preview'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { SourceInsightDialog } from '@/components/sources/SourceInsightDialog'
+import { QuoteFinder } from '@/components/sources/QuoteFinder'
 import { NotebookAssociations } from '@/components/sources/NotebookAssociations'
 
 interface SourceDetailContentProps {
@@ -74,6 +75,8 @@ interface SourceDetailContentProps {
   showChatButton?: boolean
   onChatClick?: () => void
   onClose?: () => void
+  /** A cited passage to highlight in the content tab (quoted citations). */
+  highlightQuote?: string | null
 }
 
 const safeExternalHref = (url: string | null | undefined): string | null => {
@@ -99,10 +102,12 @@ function SourceDetailContentInner({
   sourceId,
   showChatButton = false,
   onChatClick,
-  onClose
+  onClose,
+  highlightQuote,
 }: SourceDetailContentProps) {
   const { t, language } = useTranslation()
   const queryClient = useQueryClient()
+  const contentRef = useRef<HTMLDivElement>(null)
   const [insights, setInsights] = useState<SourceInsightResponse[]>([])
   const [transformations, setTransformations] = useState<Transformation[]>([])
   const [selectedTransformation, setSelectedTransformation] = useState<string>('')
@@ -581,9 +586,14 @@ function SourceDetailContentInner({
                   )}
                 </div>
               )}
-              <MarkdownRenderer>
-                {source.full_text || t('sources.noContent')}
-              </MarkdownRenderer>
+              {highlightQuote && (
+                <QuoteFinder quote={highlightQuote} containerRef={contentRef} text={source.full_text} />
+              )}
+              <div ref={contentRef}>
+                <MarkdownRenderer>
+                  {source.full_text || t('sources.noContent')}
+                </MarkdownRenderer>
+              </div>
             </section>
           </TabsContent>
 

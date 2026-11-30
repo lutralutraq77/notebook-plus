@@ -7,7 +7,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { CheckCircle, Sparkles, Lightbulb, ChevronDown } from 'lucide-react'
 import { useState } from 'react'
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer'
-import { convertReferencesToMarkdownLinks, createReferenceLinkComponent } from '@/lib/utils/source-references'
+import { convertReferencesToMarkdownLinks, createReferenceLinkComponent, type CitationDetails } from '@/lib/utils/source-references'
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { toast } from 'sonner'
@@ -35,11 +35,11 @@ export function StreamingResponse({
   const { openModal } = useModalManager()
   const { t } = useTranslation()
 
-  const handleReferenceClick = (type: string, id: string) => {
+  const handleReferenceClick = (type: string, id: string, details?: CitationDetails) => {
     const modalType = type === 'source_insight' ? 'insight' : type as 'source' | 'note' | 'insight'
 
     try {
-      openModal(modalType, id)
+      openModal(modalType, id, { quote: details?.status === 'verified' ? details.quote : undefined })
       // Note: The modal system uses URL parameters and doesn't throw errors for missing items.
       // The modal component itself will handle displaying "not found" states.
       // This try-catch is here for future enhancements or unexpected errors.

@@ -340,6 +340,7 @@ class SettingsResponse(BaseModel):
     docling_vision_model: Optional[str] = None
     docling_vision_prompt: Optional[str] = None
     youtube_preferred_languages: Optional[List[str]] = None
+    quoted_citations: Optional[bool] = None
 
 
 class SettingsUpdate(BaseModel):
@@ -356,6 +357,7 @@ class SettingsUpdate(BaseModel):
     docling_vision_model: Optional[str] = None
     docling_vision_prompt: Optional[str] = None
     youtube_preferred_languages: Optional[List[str]] = None
+    quoted_citations: Optional[bool] = None
 
 
 # Sources API models

@@ -32,6 +32,7 @@ const settingsSchema = z.object({
   docling_vision_url: z.string().optional(),
   docling_vision_model: z.string().optional(),
   docling_vision_prompt: z.string().optional(),
+  quoted_citations: z.boolean().optional(),
 })
 
 type SettingsFormData = z.infer<typeof settingsSchema>
@@ -83,6 +84,7 @@ export function SettingsForm() {
       docling_vision_url: undefined,
       docling_vision_model: undefined,
       docling_vision_prompt: undefined,
+      quoted_citations: undefined,
     }
   })
   // The vision endpoint fields only matter while image description is on.
@@ -106,6 +108,7 @@ export function SettingsForm() {
         docling_vision_url: settings.docling_vision_url ?? '',
         docling_vision_model: settings.docling_vision_model ?? '',
         docling_vision_prompt: settings.docling_vision_prompt ?? '',
+        quoted_citations: settings.quoted_citations ?? false,
       }
       reset(formData)
       setHasResetForm(true)
@@ -376,6 +379,25 @@ export function SettingsForm() {
                 <p>{t('settings.embeddingHelp')}</p>
               </CollapsibleContent>
             </Collapsible>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Controller
+                name="quoted_citations"
+                control={control}
+                render={({ field }) => (
+                  <Checkbox
+                    id="quoted_citations"
+                    checked={field.value ?? false}
+                    onCheckedChange={field.onChange}
+                    disabled={field.disabled || isLoading}
+                  />
+                )}
+              />
+              <Label htmlFor="quoted_citations">{t('settings.quotedCitationsLabel')}</Label>
+            </div>
+            <p className="text-sm text-muted-foreground">{t('settings.quotedCitationsDesc')}</p>
           </div>
         </CardContent>
       </Card>

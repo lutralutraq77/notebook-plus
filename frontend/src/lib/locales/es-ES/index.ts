@@ -787,6 +787,8 @@ export const esES = {
     notConfigured: "No configurado",
   },
   settings: {
+    quotedCitationsLabel: "Quoted citations",
+    quotedCitationsDesc: "Answers and study outputs back each citation with a short exact quote. Quotes are checked against the cited text: verified citations open at the passage, unverified ones are marked.",
     contentProcessing: "Procesamiento de contenido",
     contentProcessingDesc: "Configura cómo se procesan los documentos y URLs",
     docEngine: "Motor de procesamiento de documentos",
@@ -1100,5 +1102,12 @@ export const esES = {
       flashcards: "10 to 30 cards to flip, with Anki export",
       quiz: "10 multiple-choice questions, scored",
     },
+  },
+  citations: {
+    verified: "Quote found in the source. Click to see the passage.",
+    unverifiedQuote: "Not verified: this quote was not found in the cited text.",
+    unverifiedNoQuote: "Not verified: no quote was given for this citation.",
+    citedPassage: "Cited passage",
+    passageNotFound: "The passage could not be located in the text below (for example because it contains maths).",
   },
 } satisfies TranslationShape;

@@ -15,11 +15,16 @@ from open_notebook.config import LANGGRAPH_CHECKPOINT_FILE
 from open_notebook.domain.notebook import Source, SourceInsight
 from open_notebook.exceptions import IncompleteGenerationError, OpenNotebookError
 from open_notebook.utils import clean_thinking_content
+from open_notebook.utils.citations import (
+    annotate_citations,
+    quoted_citations_enabled,
+)
 from open_notebook.utils.context_builder import (
     build_source_context,
     format_source_context,
 )
 from open_notebook.utils.error_classifier import classify_error
+from open_notebook.utils.sync_bridge import run_sync
 from open_notebook.utils.text_utils import extract_text_content
 
 
@@ -144,8 +149,9 @@ def _call_model_with_source_context_inner(
     }
 
     # Apply the source_chat prompt template
+    quote_citations = run_sync(quoted_citations_enabled)
     system_prompt = Prompter(prompt_template="source_chat/system").render(
-        data=prompt_data
+        data={**prompt_data, "quote_citations": quote_citations}
     )
     payload = [SystemMessage(content=system_prompt)] + state.get("messages", [])
 
@@ -201,6 +207,8 @@ def _call_model_with_source_context_inner(
             "The model returned an empty response. Try again, or pick a "
             "different model if this keeps happening."
         )
+    if quote_citations:
+        cleaned_content, _ = run_sync(lambda: annotate_citations(cleaned_content))
     cleaned_message = ai_message.model_copy(update={"content": cleaned_content})
 
     # Update state with context information

@@ -786,6 +786,8 @@ export const zhTW = {
     notConfigured: "未設定",
   },
   settings: {
+    quotedCitationsLabel: "Quoted citations",
+    quotedCitationsDesc: "Answers and study outputs back each citation with a short exact quote. Quotes are checked against the cited text: verified citations open at the passage, unverified ones are marked.",
     contentProcessing: "內容處理",
     contentProcessingDesc: "設定文件和 URL 的處理方式",
     docEngine: "文件處理引擎",
@@ -1099,5 +1101,12 @@ export const zhTW = {
       flashcards: "10 to 30 cards to flip, with Anki export",
       quiz: "10 multiple-choice questions, scored",
     },
+  },
+  citations: {
+    verified: "Quote found in the source. Click to see the passage.",
+    unverifiedQuote: "Not verified: this quote was not found in the cited text.",
+    unverifiedNoQuote: "Not verified: no quote was given for this citation.",
+    citedPassage: "Cited passage",
+    passageNotFound: "The passage could not be located in the text below (for example because it contains maths).",
   },
 } satisfies TranslationShape;

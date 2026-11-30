@@ -15,7 +15,12 @@ from open_notebook.config import LANGGRAPH_CHECKPOINT_FILE
 from open_notebook.domain.notebook import Notebook
 from open_notebook.exceptions import IncompleteGenerationError, OpenNotebookError
 from open_notebook.utils import clean_thinking_content
+from open_notebook.utils.citations import (
+    annotate_citations,
+    quoted_citations_enabled,
+)
 from open_notebook.utils.error_classifier import classify_error
+from open_notebook.utils.sync_bridge import run_sync
 from open_notebook.utils.text_utils import extract_text_content
 
 
@@ -29,7 +34,10 @@ class ThreadState(TypedDict):
 
 def call_model_with_messages(state: ThreadState, config: RunnableConfig) -> dict:
     try:
-        system_prompt = Prompter(prompt_template="chat/system").render(data=state)  # type: ignore[arg-type]
+        quote_citations = run_sync(quoted_citations_enabled)
+        system_prompt = Prompter(prompt_template="chat/system").render(
+            data={**state, "quote_citations": quote_citations}  # type: ignore[arg-type]
+        )
         payload = [SystemMessage(content=system_prompt)] + state.get("messages", [])
         model_id = config.get("configurable", {}).get("model_id") or state.get(
             "model_override"
@@ -82,6 +90,8 @@ def call_model_with_messages(state: ThreadState, config: RunnableConfig) -> dict
                 "The model returned an empty response. Try again, or pick a "
                 "different model if this keeps happening."
             )
+        if quote_citations:
+            cleaned_content, _ = run_sync(lambda: annotate_citations(cleaned_content))
         cleaned_message = ai_message.model_copy(update={"content": cleaned_content})
 
         return {"messages": cleaned_message}

@@ -66,6 +66,14 @@ class ContentSettings(RecordModel):
             "or Docling's default prompt."
         ),
     )
+    quoted_citations: Optional[bool] = Field(
+        False,
+        description=(
+            "Ask models to back each citation with a short exact quote, check "
+            "the quotes against the cited text, and mark each citation as "
+            "verified or unverified."
+        ),
+    )
     youtube_preferred_languages: Optional[List[str]] = Field(
         ["en", "pt", "es", "de", "nl", "en-GB", "fr", "hi", "ja", "zh-CN", "zh-TW"],
         description="Preferred languages for YouTube transcripts",

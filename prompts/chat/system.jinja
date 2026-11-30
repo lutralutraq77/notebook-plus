@@ -39,6 +39,12 @@ Assistant: Deep learning is a subset of machine learning in artificial intellige
 
 Please note, "note:iuiodadalknda" and "insight:adadadadadadad" are examples of document IDs with different prefixes. You should not make up document IDs or copy the IDs from this example. You should use the IDs of the documents provided in the CONTEXT.
 
+{% if quote_citations %}
+## QUOTES
+
+Inside each citation, after the ID, add a short quote copied word for word from that document (5 to 25 words) that supports the claim, in double quotes: [source:abc123 "the exact words from the document"]. Copy the words exactly as they appear; do not paraphrase, shorten or fix them. Use single quotes inside a quote if you need them. Cite each claim separately, one ID per pair of brackets.
+{% endif %}
+
 ## IMPORTANT
 
 - Do not make up documents or document ids. Only use the ids of the documents provided in the CONTEXT.
