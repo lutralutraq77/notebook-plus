@@ -1,169 +1,82 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { useMemo } from 'react'
+import { Check, ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
-import { Settings2, Sparkles } from 'lucide-react'
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useModelDefaults, useModels } from '@/lib/hooks/use-models'
 import { useTranslation } from '@/lib/hooks/use-translation'
-import { LoadingSpinner } from '@/components/common/LoadingSpinner'
+import { cn } from '@/lib/utils'
 
 interface ModelSelectorProps {
   currentModel?: string
   onModelChange: (model?: string) => void
   disabled?: boolean
+  className?: string
 }
 
-export function ModelSelector({ 
-  currentModel, 
-  onModelChange,
-  disabled = false 
-}: ModelSelectorProps) {
+/**
+ * The chat's model: a small button showing the model in use; picking one in
+ * its menu applies it to this conversation at once (no dialog, no Save).
+ */
+export function ModelSelector({ currentModel, onModelChange, disabled = false, className }: ModelSelectorProps) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const [selectedModel, setSelectedModel] = useState(currentModel || 'default')
-  const { data: models, isLoading } = useModels()
+  const { data: models } = useModels()
   const { data: defaults } = useModelDefaults()
 
-  useEffect(() => {
-    setSelectedModel(currentModel || 'default')
-  }, [currentModel])
-
-  // Filter for language models only and sort by name
-  const languageModels = useMemo(() => {
-    if (!models) {
-      return []
-    }
-    return [...models]
-      .filter((model) => model.type === 'language')
-      .sort((a, b) => a.name.localeCompare(b.name))
-  }, [models])
-
-  const defaultModel = useMemo(() => {
-    if (!defaults?.default_chat_model) return undefined
-    return languageModels.find(model => model.id === defaults.default_chat_model)
-  }, [defaults?.default_chat_model, languageModels])
-
-  const currentModelName = useMemo(() => {
-    if (currentModel) {
-      return languageModels.find(model => model.id === currentModel)?.name || currentModel
-    }
-    if (defaultModel) {
-      return defaultModel.name
-    }
-    return t('common.default')
-  }, [currentModel, languageModels, defaultModel, t('common.default')])
-
-  const handleSave = () => {
-    onModelChange(selectedModel === 'default' ? undefined : selectedModel)
-    setOpen(false)
-  }
-
-  const handleReset = () => {
-    setSelectedModel('default')
-    onModelChange(undefined)
-    setOpen(false)
-  }
+  const languageModels = useMemo(
+    () => [...(models ?? [])].filter((m) => m.type === 'language').sort((a, b) => a.name.localeCompare(b.name)),
+    [models]
+  )
+  const defaultModel = languageModels.find((m) => m.id === defaults?.default_chat_model)
+  const currentName = currentModel
+    ? languageModels.find((m) => m.id === currentModel)?.name || currentModel
+    : defaultModel?.name || t('common.default')
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button 
-          variant="outline" 
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
           size="sm"
           disabled={disabled}
-          className="gap-2"
+          className={cn('h-8 max-w-[8rem] gap-1 px-2 text-xs text-muted-foreground', className)}
+          aria-label={`${t('chat.model')}: ${currentName}`}
+          title={`${t('chat.model')}: ${currentName}`}
         >
-          <Settings2 className="h-4 w-4" />
-          <span className="text-xs">
-            {currentModelName}
-          </span>
+          <span className="truncate">{currentName}</span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0" />
         </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[425px]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5" />
-            {t('common.modelConfiguration')}
-          </DialogTitle>
-          <DialogDescription>
-            {t('transformations.overrideModelDesc')}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="grid gap-2">
-            <Label htmlFor="model">{t('common.model')}</Label>
-            <Select value={selectedModel} onValueChange={setSelectedModel}>
-              <SelectTrigger id="model">
-                <SelectValue placeholder={t('models.selectModelPlaceholder')} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="default">
-                  <div className="flex items-center justify-between w-full">
-                    <span>
-                      {defaultModel 
-                        ? `${t('common.default')} (${defaultModel.name})` 
-                        : t('transformations.systemDefault')}
-                    </span>
-                    {defaultModel?.provider && (
-                      <span className="text-xs text-muted-foreground ml-2">
-                        {defaultModel.provider}
-                      </span>
-                    )}
-                  </div>
-                </SelectItem>
-                {isLoading ? (
-                  <div className="flex items-center justify-center py-2">
-                    <LoadingSpinner size="sm" />
-                  </div>
-                ) : (
-                  languageModels.map((model) => (
-                    <SelectItem key={model.id} value={model.id}>
-                      <div className="flex items-center justify-between w-full">
-                        <span>{model.name}</span>
-                        <span className="text-xs text-muted-foreground ml-2">
-                          {model.provider}
-                        </span>
-                      </div>
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          </div>
-          {selectedModel && selectedModel !== 'default' && (
-            <div className="rounded-lg bg-muted p-3">
-              <p className="text-sm text-muted-foreground">
-                {t('transformations.sessionUseReplacement', { name: languageModels.find(m => m.id === selectedModel)?.name || selectedModel })}
-              </p>
-            </div>
-          )}
-        </div>
-        <DialogFooter className="flex justify-between">
-          <Button variant="outline" onClick={handleReset}>
-            {t('common.resetToDefault')}
-          </Button>
-          <Button onClick={handleSave}>
-            {t('common.saveChanges')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" side="top" className="w-64">
+        <DropdownMenuLabel>{t('chat.model')}</DropdownMenuLabel>
+        <DropdownMenuItem role="menuitemradio" aria-checked={!currentModel} onSelect={() => onModelChange(undefined)}>
+          <span className="truncate">
+            {defaultModel ? `${t('common.default')} (${defaultModel.name})` : t('transformations.systemDefault')}
+          </span>
+          {!currentModel && <Check className="!block ml-auto size-4 text-primary" />}
+        </DropdownMenuItem>
+        {languageModels.length > 0 && <DropdownMenuSeparator />}
+        {languageModels.map((model) => (
+          <DropdownMenuItem
+            key={model.id}
+            role="menuitemradio"
+            aria-checked={currentModel === model.id}
+            onSelect={() => onModelChange(model.id)}
+          >
+            <span className="truncate">{model.name}</span>
+            <span className="ml-auto pl-2 text-xs text-muted-foreground">{model.provider}</span>
+            {currentModel === model.id && <Check className="!block size-4 shrink-0 text-primary" />}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

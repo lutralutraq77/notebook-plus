@@ -10,14 +10,28 @@ function open() {
 }
 
 describe('MainMenu', () => {
-  it('opens a menu with theme, language, keyboard shortcuts and sign out', () => {
+  it('shows the style switcher, language, keyboard shortcuts and sign out', () => {
     render(<MainMenu />)
     open()
+    expect(screen.getAllByRole('menuitemradio').map(item => item.getAttribute('aria-label'))).toEqual([
+      'common.system',
+      'common.light',
+      'common.dark',
+    ])
     const items = screen.getAllByRole('menuitem').map(item => item.textContent)
-    expect(items.some(text => text?.includes('common.theme'))).toBe(true)
     expect(items.some(text => text?.includes('common.language'))).toBe(true)
     expect(items.some(text => text?.includes('common.keyboardShortcuts'))).toBe(true)
     expect(items.some(text => text?.includes('common.signOut'))).toBe(true)
+  })
+
+  it('slides to the language list inside the same menu and back', () => {
+    render(<MainMenu />)
+    open()
+    fireEvent.click(screen.getByRole('menuitem', { name: /common\.language/ }))
+    expect(screen.getAllByRole('menuitemradio').length).toBeGreaterThan(10)
+    expect(screen.queryByRole('menuitem', { name: 'common.signOut' })).toBeNull()
+    fireEvent.click(screen.getByRole('menuitem', { name: 'common.language' }))
+    expect(screen.getByRole('menuitem', { name: 'common.signOut' })).toBeDefined()
   })
 
   it('signs out from the menu', () => {

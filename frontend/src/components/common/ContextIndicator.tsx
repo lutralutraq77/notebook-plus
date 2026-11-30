@@ -99,16 +99,16 @@ export function ContextIndicator({
       </div>
 
       {(tokenCount !== undefined || charCount !== undefined) && (
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          {tokenCount !== undefined && tokenCount > 0 && (
-            <span>{formatNumber(tokenCount)} tokens</span>
-          )}
-          {tokenCount !== undefined && charCount !== undefined && tokenCount > 0 && charCount > 0 && (
-            <span>/</span>
-          )}
-          {charCount !== undefined && charCount > 0 && (
-            <span>{formatNumber(charCount)} chars</span>
-          )}
+        // One figure (tokens); the character count is in its tooltip.
+        <div
+          className="whitespace-nowrap text-xs text-muted-foreground"
+          title={charCount !== undefined && charCount > 0 ? `${formatNumber(charCount)} chars` : undefined}
+        >
+          {tokenCount !== undefined && tokenCount > 0
+            ? `${formatNumber(tokenCount)} tokens`
+            : charCount !== undefined && charCount > 0
+              ? `${formatNumber(charCount)} chars`
+              : null}
         </div>
       )}
     </div>

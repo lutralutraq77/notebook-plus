@@ -1,16 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { Badge } from '@/components/ui/badge'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { ChevronDown, ChevronRight, Trash2, Wand2, Edit } from 'lucide-react'
+import { Play, Trash2 } from 'lucide-react'
 import { Transformation } from '@/lib/types/transformations'
 import { useDeleteTransformation } from '@/lib/hooks/use-transformations'
 import { useTranslation } from '@/lib/hooks/use-translation'
-import { cn } from '@/lib/utils'
 
 interface TransformationCardProps {
   transformation: Transformation
@@ -20,7 +16,6 @@ interface TransformationCardProps {
 
 export function TransformationCard({ transformation, onPlayground, onEdit }: TransformationCardProps) {
   const { t } = useTranslation()
-  const [isExpanded, setIsExpanded] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const deleteTransformation = useDeleteTransformation()
 
@@ -29,80 +24,49 @@ export function TransformationCard({ transformation, onPlayground, onEdit }: Tra
     setShowDeleteDialog(false)
   }
 
+  // One row of a boxed list: the row opens the editor (which shows the
+  // prompt); Playground and Delete are the only other actions.
   return (
     <>
-      <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
-        <Card>
-          <CardHeader>
-            <div className="flex items-start justify-between gap-4">
-              <CollapsibleTrigger className="flex-1 text-left">
-                <div className={cn('flex items-center gap-3', isExpanded ? 'mb-2' : '')}>
-                  {isExpanded ? (
-                    <ChevronDown className="h-5 w-5" />
-                  ) : (
-                    <ChevronRight className="h-5 w-5" />
-                  )}
-                  <div className="flex flex-col">
-                    <span className="font-semibold">{transformation.name}</span>
-                    {!isExpanded && transformation.description && (
-                      <span className="text-sm text-muted-foreground">{transformation.description}</span>
-                    )}
-                  </div>
-                  {transformation.apply_default && (
-                    <Badge variant="secondary">{t('common.default')}</Badge>
-                  )}
-                </div>
-              </CollapsibleTrigger>
-
-              <div className="flex items-center gap-2">
-                {onPlayground && (
-                  <Button variant="outline" size="sm" onClick={onPlayground}>
-                    <Wand2 className="h-4 w-4 mr-2" />
-                    {t('transformations.playground')}
-                  </Button>
-                )}
-                {onEdit && (
-                  <Button variant="outline" size="sm" onClick={onEdit}>
-                    <Edit className="h-4 w-4 mr-2" />
-                    {t('common.edit')}
-                  </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => setShowDeleteDialog(true)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          </CardHeader>
-
-          <CollapsibleContent>
-            <CardContent className="space-y-4">
-              <div>
-                <p className="text-sm text-muted-foreground">{t('common.title')}</p>
-                <p className="text-sm font-medium">{transformation.title || t('sources.untitledSource')}</p>
-              </div>
-
-              {transformation.description && (
-                <div>
-                  <p className="text-sm text-muted-foreground">{t('common.description')}</p>
-                  <p className="text-sm leading-6">{transformation.description}</p>
-                </div>
-              )}
-
-              <div>
-                <p className="text-sm text-muted-foreground">{t('transformations.systemPrompt')}</p>
-                <pre className="mt-2 whitespace-pre-wrap rounded-md bg-muted p-3 text-sm font-mono">
-                  {transformation.prompt}
-                </pre>
-              </div>
-            </CardContent>
-          </CollapsibleContent>
-        </Card>
-      </Collapsible>
+      <div className="group flex items-center gap-1 pr-2 transition-colors hover:bg-foreground/[0.03]">
+        <button
+          type="button"
+          onClick={onEdit}
+          className="flex min-w-0 flex-1 flex-col items-start gap-0.5 px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
+        >
+          <span className="flex max-w-full items-center gap-2">
+            <span className="truncate text-sm font-semibold">{transformation.name}</span>
+            {transformation.apply_default && (
+              <span className="shrink-0 text-xs text-muted-foreground">· {t('common.default')}</span>
+            )}
+          </span>
+          {transformation.description && (
+            <span className="max-w-full truncate text-sm text-muted-foreground">{transformation.description}</span>
+          )}
+        </button>
+        {onPlayground && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 text-muted-foreground"
+            onClick={onPlayground}
+            aria-label={t('transformations.playground')}
+            title={t('transformations.playground')}
+          >
+            <Play className="h-4 w-4" />
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 text-muted-foreground hover:text-destructive"
+          onClick={() => setShowDeleteDialog(true)}
+          aria-label={t('common.delete')}
+          title={t('common.delete')}
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+      </div>
 
       <ConfirmDialog
         open={showDeleteDialog}

@@ -21,6 +21,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
+- **Lighter menus, a compact Notes list and fewer drop-downs.**
+  - **Menus.** They open instantly with a short fade, have rounded GNOME-style popovers and text-only items, and no longer freeze the page (the first click elsewhere works).
+  - **☰ menu.** It has GNOME's three-swatch style switcher. **Language ›** slides to its list inside the same menu instead of opening a second one.
+  - **Notebook columns.**
+    - **+** acts in one click (**New Source** or **Write Note**).
+    - **Add Existing Source** and **Generate study material** have their own buttons.
+  - **Notes list.**
+    - Each note is one line (icon, title, age), and ↑/↓ and Enter move between and open notes.
+    - An open study note has **‹ ›** (or Alt+↑/↓) to step to the next note without closing, and it opens instantly from the list.
+  - **Chat.** The model is picked from a menu in the message box: one click, with no dialog or Save button.
+  - **Settings.** The engine and embedding choices are one-click toggle buttons, and **Auto-delete files** is a switch.
+  - **Transformations.** Each one is a single row that opens its editor, with ▶ Playground and Delete.
 - **Redesigned the web UI along the GNOME HIG, with no duplicate controls.** Colours are unchanged; the UI now uses the desktop's own font, 6 px controls, 12 px cards, and flat or filled buttons, with one highlighted button per screen.
   - **Header bar.** Every page has one: the page title (or an **Ask / Search**, **Episodes / Profiles** or **Transformations / Playground** switcher) in the middle, the main action (**+**) at the start, and one **⋮** menu for the rest.
   - **Sidebar.** It is navigation only. **☰** at its top holds **Theme**, **Language**, **Keyboard Shortcuts** (a new list of every shortcut) and **Sign Out**.

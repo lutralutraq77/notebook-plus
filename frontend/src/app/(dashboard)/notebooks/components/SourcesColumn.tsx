@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, FileText, Link2, Loader2, EllipsisVertical, PanelLeftClose } from 'lucide-react'
+import { Plus, FileText, Library, Loader2, EllipsisVertical } from 'lucide-react'
 import { HeaderButton } from '@/components/layout/HeaderBar'
 import { useIsDesktop } from '@/lib/hooks/use-media-query'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
@@ -157,21 +157,12 @@ export function SourcesColumn({
       >
         <Card className="h-full flex flex-col flex-1 gap-0 overflow-hidden py-0">
           <PaneHeader title={t('navigation.sources')} markerClass="bg-sage">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <HeaderButton label={t('sources.addSource')} icon={Plus} />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => setAddDialogOpen(true)} className="gap-2">
-                  <Plus className="h-4 w-4" />
-                  {t('sources.newSource')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setAddExistingDialogOpen(true)} className="gap-2">
-                  <Link2 className="h-4 w-4" />
-                  {t('sources.addExistingTitle')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <HeaderButton label={t('sources.newSource')} icon={Plus} onClick={() => setAddDialogOpen(true)} />
+            <HeaderButton
+              label={t('sources.addExistingTitle')}
+              icon={Library}
+              onClick={() => setAddExistingDialogOpen(true)}
+            />
             {(isDesktop || (hasSources && onBulkContextModeChange)) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -194,10 +185,7 @@ export function SourcesColumn({
                   {isDesktop && (
                     <>
                       {hasSources && onBulkContextModeChange && <DropdownMenuSeparator />}
-                      <DropdownMenuItem onSelect={toggleSources} className="gap-2">
-                        <PanelLeftClose className="h-4 w-4" />
-                        {t('notebooks.collapseColumn')}
-                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={toggleSources}>{t('notebooks.collapseColumn')}</DropdownMenuItem>
                     </>
                   )}
                 </DropdownMenuContent>

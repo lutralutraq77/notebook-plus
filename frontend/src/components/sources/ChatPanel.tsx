@@ -284,24 +284,13 @@ function ChatComposer({
   const keyHint = isMac ? '⌘+Enter' : 'Ctrl+Enter'
 
   return (
-    <div className="flex-shrink-0 p-4 space-y-3 border-t">
-      {/* Model selector */}
-      {onModelChange && (
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">{t('chat.model')}</span>
-          <ModelSelector
-            currentModel={modelOverride}
-            onModelChange={onModelChange}
-            disabled={isStreaming}
-          />
-        </div>
-      )}
-
+    <div className="flex-shrink-0 space-y-2 border-t p-3">
       {noChatModel && (
         <p className="text-xs text-muted-foreground" role="status">{t('chat.noChatModel')}</p>
       )}
 
-      <div className="flex gap-2 items-end min-w-0">
+      {/* One box: the message on top, the model and Send underneath. */}
+      <div className="rounded-lg bg-foreground/[0.06] focus-within:ring-2 focus-within:ring-ring/40">
         <Textarea
           id={chatInputId}
           name="chat-message"
@@ -309,24 +298,27 @@ function ChatComposer({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder={`${t('chat.sendPlaceholder')} (${t('chat.pressToSend', { key: keyHint })})`}
+          placeholder={t('chat.sendPlaceholder')}
+          aria-label={t('chat.sendPlaceholder')}
           disabled={isStreaming}
-          className="flex-1 min-h-[40px] max-h-[100px] resize-none py-2 px-3 min-w-0"
+          className="min-h-[40px] max-h-[160px] w-full min-w-0 resize-none bg-transparent px-3 py-2.5 shadow-none focus-visible:ring-0"
           rows={1}
         />
-        <Button
-          onClick={handleSend}
-          disabled={!input.trim() || isStreaming || noChatModel}
-          size="icon"
-          className="h-[40px] w-[40px] flex-shrink-0"
-          aria-label={t('chat.send')}
-        >
-          {isStreaming ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Send className="h-4 w-4" />
+        <div className="flex items-center justify-end gap-1 px-1.5 pb-1.5">
+          {onModelChange && (
+            <ModelSelector currentModel={modelOverride} onModelChange={onModelChange} disabled={isStreaming} />
           )}
-        </Button>
+          <Button
+            onClick={handleSend}
+            disabled={!input.trim() || isStreaming || noChatModel}
+            size="icon"
+            className="size-8 flex-shrink-0"
+            aria-label={t('chat.send')}
+            title={`${t('chat.send')} (${t('chat.pressToSend', { key: keyHint })})`}
+          >
+            {isStreaming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+          </Button>
+        </div>
       </div>
     </div>
   )

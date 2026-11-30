@@ -4,7 +4,7 @@ import { QUERY_KEYS } from '@/lib/api/query-client'
 import { useToast } from '@/lib/hooks/use-toast'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getApiErrorKey } from '@/lib/utils/error-handler'
-import { CreateNoteRequest, UpdateNoteRequest } from '@/lib/types/api'
+import { CreateNoteRequest, NoteResponse, UpdateNoteRequest } from '@/lib/types/api'
 
 export function useNotes(notebookId?: string) {
   return useQuery({
@@ -14,12 +14,14 @@ export function useNotes(notebookId?: string) {
   })
 }
 
-export function useNote(id?: string, options?: { enabled?: boolean }) {
+export function useNote(id?: string, options?: { enabled?: boolean; placeholder?: NoteResponse }) {
   const noteId = id ?? ''
   return useQuery({
     queryKey: QUERY_KEYS.note(noteId),
     queryFn: () => notesApi.get(noteId),
     enabled: !!noteId && (options?.enabled ?? true),
+    // A note from the notebook's list shows at once while the fresh copy loads.
+    placeholderData: options?.placeholder,
   })
 }
 

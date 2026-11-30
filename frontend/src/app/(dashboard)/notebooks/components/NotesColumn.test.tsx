@@ -60,12 +60,9 @@ function renderNotes(notes: NoteResponse[]) {
   return screen.getByTestId('note-editor-dialog')
 }
 
-// "Write Note" lives in the Notes pane's + menu.
+// "Write Note" is the Notes pane's + button.
 function writeNote() {
-  const trigger = screen.getByRole('button', { name: 'notebooks.addNote' })
-  trigger.focus()
-  fireEvent.keyDown(trigger, { key: 'Enter' })
-  fireEvent.click(screen.getByRole('menuitem', { name: 'common.writeNote' }))
+  fireEvent.click(screen.getByRole('button', { name: 'common.writeNote' }))
 }
 
 describe('NotesColumn', () => {
@@ -112,5 +109,25 @@ describe('NotesColumn', () => {
 
     expect(editor).toHaveAttribute('data-open', 'true')
     expect(editor).toHaveAttribute('data-note-id', '')
+  })
+
+  it('moves between notes with the arrow keys', () => {
+    const second: NoteResponse = { ...existingNote, id: 'note:789', title: 'Second note' }
+    renderNotes([existingNote, second])
+
+    const rows = screen.getAllByRole('button').filter((b) => b.hasAttribute('data-note-row'))
+    expect(rows).toHaveLength(2)
+    rows[0].focus()
+    fireEvent.keyDown(rows[0], { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(rows[1])
+    fireEvent.keyDown(rows[1], { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(rows[1])
+    fireEvent.keyDown(rows[1], { key: 'ArrowUp' })
+    expect(document.activeElement).toBe(rows[0])
+  })
+
+  it('names an untitled note by its first line', () => {
+    renderNotes([{ ...existingNote, title: '', content: '\nFirst line\nSecond line' }])
+    expect(screen.getByText('First line')).toBeInTheDocument()
   })
 })

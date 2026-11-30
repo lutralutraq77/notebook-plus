@@ -1,24 +1,20 @@
 'use client'
 
 import { useState } from 'react'
-import { Keyboard, Languages, LogOut, Menu, Monitor, Moon, Sun } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useAuth } from '@/lib/hooks/use-auth'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { languages, type LanguageCode } from '@/lib/locales'
 import { useTheme, type Theme } from '@/lib/stores/theme-store'
+import { cn } from '@/lib/utils'
 import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog'
 
 // Every language registered in lib/locales is listed, so a new locale can't be
@@ -29,91 +25,125 @@ export function isActiveLanguage(code: LanguageCode, current: string): boolean {
   return current === code || current.startsWith(code.split('-')[0])
 }
 
-/** GNOME main menu (top of the sidebar): theme, language, keyboard shortcuts, sign out. */
+// Swatches of GNOME's style switcher: follow the system, light, dark.
+const SWATCH: Record<Theme, string> = {
+  system: 'bg-[linear-gradient(135deg,#fafaf7_50%,#1f2024_50%)]',
+  light: 'bg-[#fafaf7]',
+  dark: 'bg-[#1f2024]',
+}
+
+/**
+ * GNOME main menu (top of the sidebar): the style switcher, Language (slides
+ * to its list inside the same menu), Keyboard Shortcuts and Sign Out.
+ */
 export function MainMenu() {
   const { t, language, setLanguage } = useTranslation()
   const { theme, setTheme } = useTheme()
   const { logout } = useAuth()
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [view, setView] = useState<'main' | 'language'>('main')
 
   const current = language || 'en-US'
   const activeLanguage = languages.find(({ code }) => isActiveLanguage(code, current))
-  const themes: { value: Theme; label: string; Icon: typeof Sun }[] = [
-    { value: 'light', label: t('common.light'), Icon: Sun },
-    { value: 'dark', label: t('common.dark'), Icon: Moon },
-    { value: 'system', label: t('common.system'), Icon: Monitor },
+  const themes: { value: Theme; label: string }[] = [
+    { value: 'system', label: t('common.system') },
+    { value: 'light', label: t('common.light') },
+    { value: 'dark', label: t('common.dark') },
   ]
-  const activeTheme = themes.find(({ value }) => value === theme)
 
   return (
     <>
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-8 w-8 shrink-0 text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-          aria-label={t('common.mainMenu')}
-          title={t('common.mainMenu')}
-          data-testid="main-menu"
-        >
-          <Menu className="h-4 w-4" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="bottom" align="end" className="w-60">
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="gap-2">
-            <span className="relative size-4" aria-hidden="true">
-              <Sun className="absolute inset-0 size-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-              <Moon className="absolute inset-0 size-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-            </span>
-            <span>{t('common.theme')}</span>
-            <span className="ml-auto text-xs text-muted-foreground">{activeTheme?.label}</span>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent>
-            <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as Theme)}>
-              {themes.map(({ value, label, Icon }) => (
-                <DropdownMenuRadioItem key={value} value={value}>
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className="gap-2">
-            <Languages className="h-4 w-4" />
-            <span>{t('common.language')}</span>
-            <span className="ml-auto truncate text-xs text-muted-foreground">{activeLanguage?.label}</span>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="max-h-[70vh] overflow-y-auto">
-            <DropdownMenuRadioGroup
-              value={activeLanguage?.code ?? ''}
-              onValueChange={(code) => setLanguage(code as LanguageCode)}
-            >
-              {languages.map(({ code, label }) => (
-                <DropdownMenuRadioItem key={code} value={code}>
-                  {label}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-
-        <DropdownMenuItem onSelect={() => setShortcutsOpen(true)} className="gap-2">
-          <Keyboard className="h-4 w-4" />
-          {t('common.keyboardShortcuts')}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={logout} className="gap-2">
-          <LogOut className="h-4 w-4" />
-          {t('common.signOut')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-    <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <DropdownMenu onOpenChange={(open) => !open && setView('main')}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 shrink-0 text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+            aria-label={t('common.mainMenu')}
+            title={t('common.mainMenu')}
+            data-testid="main-menu"
+          >
+            <Menu className="h-4 w-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="bottom" align="end" className="w-60">
+          {view === 'main' ? (
+            <>
+              <div className="flex justify-center gap-4 px-2 pt-1.5 pb-2" role="group" aria-label={t('common.theme')}>
+                {themes.map(({ value, label }) => (
+                  <DropdownMenuItem
+                    key={value}
+                    role="menuitemradio"
+                    aria-checked={theme === value}
+                    aria-label={label}
+                    title={label}
+                    // Stay open, as GNOME's style switcher does, so the change is visible.
+                    onSelect={(e) => {
+                      e.preventDefault()
+                      setTheme(value)
+                    }}
+                    className={cn(
+                      'relative size-10 justify-center rounded-full p-0 ring-1 ring-border focus:bg-transparent',
+                      SWATCH[value],
+                      theme === value && 'ring-2 ring-primary'
+                    )}
+                  >
+                    {theme === value && (
+                      <span className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                        <Check className="!block size-3" strokeWidth={3} />
+                      </span>
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={(e) => {
+                  e.preventDefault()
+                  setView('language')
+                }}
+              >
+                {t('common.language')}
+                <span className="ml-auto truncate text-xs text-muted-foreground">{activeLanguage?.label}</span>
+                <ChevronRight className="!block size-4 text-muted-foreground" />
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
+                {t('common.keyboardShortcuts')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={logout}>{t('common.signOut')}</DropdownMenuItem>
+            </>
+          ) : (
+            <>
+              <DropdownMenuItem
+                onSelect={(e) => {
+                  e.preventDefault()
+                  setView('main')
+                }}
+                className="font-semibold"
+              >
+                <ChevronLeft className="!block size-4 text-muted-foreground" />
+                {t('common.language')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <div className="max-h-[min(60vh,26rem)] overflow-y-auto">
+                {languages.map(({ code, label }) => (
+                  <DropdownMenuItem
+                    key={code}
+                    role="menuitemradio"
+                    aria-checked={activeLanguage?.code === code}
+                    onSelect={() => setLanguage(code as LanguageCode)}
+                  >
+                    {label}
+                    {activeLanguage?.code === code && <Check className="!block ml-auto size-4 text-primary" />}
+                  </DropdownMenuItem>
+                ))}
+              </div>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </>
   )
 }

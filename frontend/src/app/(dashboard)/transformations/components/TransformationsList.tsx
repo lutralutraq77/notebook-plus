@@ -69,16 +69,16 @@ export function TransformationsList({ transformations, isLoading, onPlayground }
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="space-y-3">
         <div className="flex justify-between items-center">
-          <h2 className="font-display text-lg font-semibold tracking-tight">{t('transformations.listTitle')}</h2>
+          <h2 className="text-sm font-semibold">{t('transformations.listTitle')}</h2>
           <Button onClick={() => handleOpenEditor()}>
             <Plus className="h-4 w-4 mr-2" />
             {t('transformations.createNew')}
           </Button>
         </div>
 
-        <div className="space-y-4">
+        <div className="divide-y overflow-hidden rounded-lg border bg-card">
           {transformations.map((transformation) => (
             <TransformationCard
               key={transformation.id}

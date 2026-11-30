@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
@@ -167,27 +167,23 @@ export function SettingsForm() {
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="space-y-3">
-            <Label htmlFor="doc_engine">{t('settings.docEngine')}</Label>
+            <Label id="doc_engine-label" htmlFor="doc_engine">{t('settings.docEngine')}</Label>
             <Controller
               name="default_content_processing_engine_doc"
               control={control}
               render={({ field }) => (
-                  <Select
-                    key={field.value}
-                    name={field.name}
+                  <Segmented
+                    id="doc_engine"
+                    aria-labelledby="doc_engine-label"
                     value={field.value || ''}
                     onValueChange={field.onChange}
                     disabled={field.disabled || isLoading}
-                  >
-                      <SelectTrigger id="doc_engine" className="w-full">
-                        <SelectValue placeholder={t('settings.docEnginePlaceholder')} />
-                      </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="auto">{t('settings.autoRecommended')}</SelectItem>
-                      <SelectItem value="docling" disabled={!doclingAvailable}>{t('settings.docling')}</SelectItem>
-                      <SelectItem value="simple">{t('settings.simple')}</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    options={[
+                      { value: 'auto', label: t('settings.autoRecommended') },
+                      { value: 'docling', label: t('settings.docling'), disabled: !doclingAvailable },
+                      { value: 'simple', label: t('settings.simple') },
+                    ]}
+                  />
               )}
             />
             {!doclingAvailable && (
@@ -303,29 +299,25 @@ export function SettingsForm() {
           </div>
 
           <div className="space-y-3">
-            <Label htmlFor="url_engine">{t('settings.urlEngine')}</Label>
+            <Label id="url_engine-label" htmlFor="url_engine">{t('settings.urlEngine')}</Label>
             <Controller
               name="default_content_processing_engine_url"
               control={control}
               render={({ field }) => (
-                <Select
-                  key={field.value}
-                  name={field.name}
+                <Segmented
+                  id="url_engine"
+                  aria-labelledby="url_engine-label"
                   value={field.value || ''}
                   onValueChange={field.onChange}
                   disabled={field.disabled || isLoading}
-                >
-                  <SelectTrigger id="url_engine" className="w-full">
-                    <SelectValue placeholder={t('settings.urlEnginePlaceholder')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="auto">{t('settings.autoRecommended')}</SelectItem>
-                    <SelectItem value="firecrawl">{t('settings.firecrawl')}</SelectItem>
-                    <SelectItem value="jina">{t('settings.jina')}</SelectItem>
-                    <SelectItem value="crawl4ai" disabled={!crawl4aiAvailable}>{t('settings.crawl4ai')}</SelectItem>
-                    <SelectItem value="simple">{t('settings.simple')}</SelectItem>
-                  </SelectContent>
-                </Select>
+                  options={[
+                    { value: 'auto', label: t('settings.autoRecommended') },
+                    { value: 'firecrawl', label: t('settings.firecrawl') },
+                    { value: 'jina', label: t('settings.jina') },
+                    { value: 'crawl4ai', label: t('settings.crawl4ai'), disabled: !crawl4aiAvailable },
+                    { value: 'simple', label: t('settings.simple') },
+                  ]}
+                />
               )}
             />
             {!crawl4aiAvailable && (
@@ -353,27 +345,23 @@ export function SettingsForm() {
         </CardHeader>
         <CardContent className="space-y-6">
            <div className="space-y-3">
-            <Label htmlFor="embedding">{t('settings.defaultEmbeddingOption')}</Label>
+            <Label id="embedding-label" htmlFor="embedding">{t('settings.defaultEmbeddingOption')}</Label>
             <Controller
               name="default_embedding_option"
               control={control}
               render={({ field }) => (
-                <Select
-                  key={field.value}
-                  name={field.name}
+                <Segmented
+                  id="embedding"
+                  aria-labelledby="embedding-label"
                   value={field.value || ''}
                   onValueChange={field.onChange}
                   disabled={field.disabled || isLoading}
-                >
-                  <SelectTrigger id="embedding" className="w-full">
-                    <SelectValue placeholder={t('settings.embeddingOptionPlaceholder')} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ask">{t('settings.ask')}</SelectItem>
-                    <SelectItem value="always">{t('settings.always')}</SelectItem>
-                    <SelectItem value="never">{t('settings.never')}</SelectItem>
-                  </SelectContent>
-                </Select>
+                  options={[
+                    { value: 'ask', label: t('settings.ask') },
+                    { value: 'always', label: t('settings.always') },
+                    { value: 'never', label: t('settings.never') },
+                  ]}
+                />
               )}
             />
              <Collapsible open={expandedSections.embedding} onOpenChange={() => toggleSection('embedding')}>
@@ -418,29 +406,22 @@ export function SettingsForm() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-           <div className="space-y-3">
-            <Label htmlFor="auto_delete">{t('settings.autoDeleteFiles')}</Label>
-            <Controller
-              name="auto_delete_files"
-              control={control}
-              render={({ field }) => (
-                <Select
-                  key={field.value}
-                  name={field.name}
-                  value={field.value || ''}
-                  onValueChange={field.onChange}
-                  disabled={field.disabled || isLoading}
-                >
-                  <SelectTrigger id="auto_delete" className="w-full">
-                    <SelectValue placeholder={t('settings.autoDeletePlaceholder')} />
-                  </SelectTrigger>
-                   <SelectContent>
-                    <SelectItem value="yes">{t('common.yes')}</SelectItem>
-                    <SelectItem value="no">{t('common.no')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-            />
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <Label htmlFor="auto_delete">{t('settings.autoDeleteFiles')}</Label>
+              <Controller
+                name="auto_delete_files"
+                control={control}
+                render={({ field }) => (
+                  <Switch
+                    id="auto_delete"
+                    checked={field.value === 'yes'}
+                    onCheckedChange={(on) => field.onChange(on ? 'yes' : 'no')}
+                    disabled={field.disabled || isLoading}
+                  />
+                )}
+              />
+            </div>
              <Collapsible open={expandedSections.files} onOpenChange={() => toggleSection('files')}>
               <CollapsibleTrigger className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors">
                 <ChevronDownIcon className={`h-4 w-4 transition-transform ${expandedSections.files ? 'rotate-180' : ''}`} />
