@@ -90,6 +90,7 @@ class ModelTestResponse(BaseModel):
 # Provider priority for auto-assignment (higher priority first)
 PROVIDER_PRIORITY = [
     "claude_code",
+    "codex",
     "openai",
     "anthropic",
     "google",
@@ -111,6 +112,7 @@ PROVIDER_PRIORITY = [
 # so providers that only expose legacy models keep a sensible default.
 MODEL_PREFERENCES = {
     "claude_code": ["sonnet", "opus", "haiku"],
+    "codex": ["gpt-5.5", "gpt-6", "gpt-5"],
     "openai": ["gpt-5-mini", "gpt-5", "gpt-4.1", "gpt-4o", "gpt-4", "gpt-3.5-turbo"],
     "anthropic": [
         "claude-sonnet",
@@ -469,6 +471,8 @@ async def get_provider_availability():
         provider_status["claude_code"] = await _check_provider_has_credential(
             "claude_code"
         )
+        # Codex (ChatGPT subscription): likewise, its own ChatGPT sign-in.
+        provider_status["codex"] = await _check_provider_has_credential("codex")
         provider_status["anthropic_compatible"] = await _check_provider_has_credential(
             "anthropic_compatible"
         ) or (

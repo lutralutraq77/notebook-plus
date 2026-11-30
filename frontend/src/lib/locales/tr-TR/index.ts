@@ -955,6 +955,8 @@ export const trTR = {
     addCustomModel: "\"{{name}}\" Ekle",
   },
   apiKeys: {
+    codexDocs: "ChatGPT ile Codex'te oturum açma hakkında",
+    codexHint: "Codex CLI'ın bu makinede oturum açtığı ChatGPT planını kullanır (`codex login` çalıştırın). API anahtarı gerekmez. Yalnızca dil modelleri. Bağlantıyı Test Et, oturumu tek kelimelik bir yanıtla doğrular.",
     claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
     claudeCodeDocs: "About using Claude Code with your plan",
     description: "Yapay zeka sağlayıcılarınızı bağlayın ve kimlik bilgilerini güvenle saklayın.",

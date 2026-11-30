@@ -955,6 +955,8 @@ export const caES = {
     addCustomModel: "Afegeix «{{name}}»",
   },
   apiKeys: {
+    codexDocs: "Sobre iniciar sessió a Codex amb ChatGPT",
+    codexHint: "Fa servir el pla de ChatGPT amb què Codex CLI ha iniciat sessió en aquest ordinador (executeu `codex login`). No cal cap clau d'API. Només models de llenguatge. Prova la connexió comprova l'inici de sessió amb una resposta d'una paraula.",
     claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
     claudeCodeDocs: "About using Claude Code with your plan",
     description: "Connecta els teus proveïdors d'IA i emmagatzema les seves credencials de manera segura.",

@@ -71,6 +71,7 @@ class TestOpenAICompatTable:
             "openai",
             "anthropic",
             "claude_code",
+            "codex",
             "google",
             "ollama",
             "omlx",

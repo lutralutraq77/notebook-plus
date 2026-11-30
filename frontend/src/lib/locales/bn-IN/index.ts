@@ -956,6 +956,8 @@ export const bnIN = {
     addCustomModel: "\"{{name}}\" যোগ করুন",
   },
   apiKeys: {
+    codexDocs: "ChatGPT দিয়ে Codex-এ সাইন ইন সম্পর্কে",
+    codexHint: "এই মেশিনে Codex CLI যে ChatGPT প্ল্যানে সাইন ইন করা আছে সেটি ব্যবহার করে (`codex login` চালান)। কোনো API কী লাগবে না। শুধু ভাষা মডেল। টেস্ট কানেকশন এক শব্দের উত্তর দিয়ে সাইন-ইন যাচাই করে।",
     claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
     claudeCodeDocs: "About using Claude Code with your plan",
     description: "আপনার AI প্রোভাইডারগুলিকে সংযুক্ত করুন এবং তাদের শংসাপত্র নিরাপদে সংরক্ষণ করুন।",

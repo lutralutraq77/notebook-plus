@@ -956,6 +956,8 @@ export const esES = {
     addCustomModel: "Agregar \"{{name}}\"",
   },
   apiKeys: {
+    codexDocs: "Sobre iniciar sesión en Codex con ChatGPT",
+    codexHint: "Usa el plan de ChatGPT con el que Codex CLI ha iniciado sesión en este equipo (ejecuta `codex login`). No hace falta clave de API. Solo modelos de lenguaje. Probar conexión comprueba el inicio de sesión con una respuesta de una palabra.",
     claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
     claudeCodeDocs: "About using Claude Code with your plan",
     description: "Conecta tus proveedores de IA y guarda sus credenciales de forma segura.",

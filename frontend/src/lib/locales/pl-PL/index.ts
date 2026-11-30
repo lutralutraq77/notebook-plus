@@ -955,6 +955,8 @@ export const plPL = {
     addCustomModel: "Dodaj „{{name}}”",
   },
   apiKeys: {
+    codexDocs: "O logowaniu do Codex przez ChatGPT",
+    codexHint: "Używa planu ChatGPT, na który Codex CLI jest zalogowany na tym komputerze (uruchom `codex login`). Klucz API nie jest potrzebny. Tylko modele językowe. Test połączenia sprawdza logowanie odpowiedzią z jednego słowa.",
     claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
     claudeCodeDocs: "About using Claude Code with your plan",
     description: "Połącz swoich dostawców AI i bezpiecznie przechowuj ich poświadczenia.",

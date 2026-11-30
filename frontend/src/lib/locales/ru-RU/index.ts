@@ -955,6 +955,8 @@ export const ruRU = {
     addCustomModel: "Добавить \"{{name}}\"",
   },
   apiKeys: {
+    codexDocs: "О входе в Codex через ChatGPT",
+    codexHint: "Использует тариф ChatGPT, под которым Codex CLI вошёл на этом компьютере (выполните `codex login`). Ключ API не нужен. Только языковые модели. «Проверить подключение» проверяет вход ответом из одного слова.",
     claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
     claudeCodeDocs: "About using Claude Code with your plan",
     description: "Подключите своих ИИ-провайдеров и безопасно храните их учётные данные.",

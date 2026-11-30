@@ -111,6 +111,14 @@ _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
         modalities=_LANGUAGE_ONLY,
         docs_url="https://support.claude.com/en/articles/15036540",
     ),
+    # OpenAI models through the owner's ChatGPT plan, via the Codex CLI (no API
+    # key). Language only: see open_notebook/ai/codex.py.
+    ProviderSpec(
+        name="codex",
+        display_name="Codex (ChatGPT subscription)",
+        modalities=_LANGUAGE_ONLY,
+        docs_url="https://developers.openai.com/codex/auth",
+    ),
     ProviderSpec(
         name="google",
         display_name="Google AI",

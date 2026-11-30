@@ -49,10 +49,12 @@ export function CredentialFormDialog({
   const isOmlx = provider === 'omlx'
   const isOpenAICompatible = provider === 'openai_compatible'
   const isAzure = provider === 'azure'
-  // Claude Code uses its own Claude plan login: no key and no URL.
+  // Claude Code and Codex use their own plan sign-in (Claude / ChatGPT): no key and no URL.
   const isClaudeCode = provider === 'claude_code'
+  const isCodex = provider === 'codex'
+  const isSubscription = isClaudeCode || isCodex
   // oMLX is a local no-auth endpoint by default (optional --api-key).
-  const requiresApiKey = !isVertex && !isOllama && !isOmlx && !isOpenAICompatible && !isClaudeCode
+  const requiresApiKey = !isVertex && !isOllama && !isOmlx && !isOpenAICompatible && !isSubscription
 
   const [name, setName] = useState('')
   const [apiKey, setApiKey] = useState('')
@@ -205,12 +207,12 @@ export function CredentialFormDialog({
                 />
               </div>
             </>
-          ) : isClaudeCode ? (
+          ) : isSubscription ? (
             <div className="space-y-1 text-sm text-muted-foreground">
-              <p>{t('apiKeys.claudeCodeHint')}</p>
+              <p>{isCodex ? t('apiKeys.codexHint') : t('apiKeys.claudeCodeHint')}</p>
               {docsUrl && (
                 <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
-                  {t('apiKeys.claudeCodeDocs')} &rarr;
+                  {isCodex ? t('apiKeys.codexDocs') : t('apiKeys.claudeCodeDocs')} &rarr;
                 </a>
               )}
             </div>
@@ -251,7 +253,7 @@ export function CredentialFormDialog({
           )}
 
           {/* Base URL (non-Vertex) */}
-          {!isVertex && !isClaudeCode && (
+          {!isVertex && !isSubscription && (
             <div className="space-y-2">
               <Label htmlFor="base-url" className="text-muted-foreground">{t('apiKeys.baseUrl')}</Label>
               <input

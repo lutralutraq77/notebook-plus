@@ -233,6 +233,16 @@ class ModelManager:
 
             return ClaudeCodeLanguageModel(model_name=model.name)
 
+        if model.provider == "codex":
+            # Codex uses its own ChatGPT sign-in, and only offers language models.
+            if model.type != "language":
+                raise ConfigurationError(
+                    "Codex (ChatGPT subscription) only provides language models."
+                )
+            from open_notebook.ai.codex import CodexLanguageModel
+
+            return CodexLanguageModel(model_name=model.name)
+
         # Build config from credential if linked, otherwise fall back to env vars
         config: dict = {}
         if model.credential:

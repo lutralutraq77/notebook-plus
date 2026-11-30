@@ -955,6 +955,8 @@ export const zhTW = {
     addCustomModel: "新增 \"{{name}}\"",
   },
   apiKeys: {
+    codexDocs: "關於以 ChatGPT 登入 Codex",
+    codexHint: "使用此電腦上 Codex CLI 登入的 ChatGPT 方案（執行 `codex login`）。不需要 API 金鑰。僅限語言模型。「測試連線」會以一個字的回覆檢查登入。",
     claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
     claudeCodeDocs: "About using Claude Code with your plan",
     description: "連接您的 AI 服務商，並安全地儲存其憑證。",

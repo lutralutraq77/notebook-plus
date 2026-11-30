@@ -958,6 +958,8 @@ export const deDE = {
     addCustomModel: "\"{{name}}\" hinzufügen",
   },
   apiKeys: {
+    codexDocs: "Über die Anmeldung bei Codex mit ChatGPT",
+    codexHint: "Nutzt den ChatGPT-Tarif, mit dem die Codex-CLI auf diesem Rechner angemeldet ist (`codex login` ausführen). Kein API-Schlüssel nötig. Nur Sprachmodelle. „Verbindung testen“ prüft die Anmeldung mit einer Ein-Wort-Antwort.",
     claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
     claudeCodeDocs: "About using Claude Code with your plan",
     description: "Verbinde deine KI-Anbieter und speichere ihre Zugangsdaten sicher.",

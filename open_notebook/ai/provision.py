@@ -61,7 +61,7 @@ async def provision_langchain_model(
         )
 
     chat_model = model.to_langchain()
-    if model.provider == "claude_code":
+    if model.provider in ("claude_code", "codex"):
         return await _with_plan_limit_fallback(chat_model, model, **kwargs)
     return chat_model
 
@@ -76,6 +76,7 @@ async def _with_plan_limit_fallback(
     (for example Sonnet when the weekly Opus limit is used up).
     """
     from open_notebook.ai.claude_code import ClaudePlanLimitError
+    from open_notebook.ai.codex import CodexPlanLimitError
 
     defaults = await model_manager.get_defaults()
     fallback_id = defaults.fallback_model
@@ -104,6 +105,6 @@ async def _with_plan_limit_fallback(
         BaseChatModel,
         chat_model.with_fallbacks(
             [fallback.to_langchain()],
-            exceptions_to_handle=(ClaudePlanLimitError,),
+            exceptions_to_handle=(ClaudePlanLimitError, CodexPlanLimitError),
         ),
     )

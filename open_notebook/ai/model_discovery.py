@@ -946,10 +946,26 @@ async def discover_claude_code_models() -> List[DiscoveredModel]:
     ]
 
 
+async def discover_codex_models() -> List[DiscoveredModel]:
+    """Models the ChatGPT plan offers in Codex, as reported by the Codex CLI."""
+    from open_notebook.ai.codex import list_models
+
+    return [
+        DiscoveredModel(
+            name=m["name"],
+            provider="codex",
+            model_type="language",
+            description=m.get("description") or None,
+        )
+        for m in await list_models()
+    ]
+
+
 PROVIDER_DISCOVERY_FUNCTIONS = {
     "openai": discover_openai_models,
     "anthropic": discover_anthropic_models,
     "claude_code": discover_claude_code_models,
+    "codex": discover_codex_models,
     "google": discover_google_models,
     "ollama": discover_ollama_models,
     "omlx": discover_omlx_models,

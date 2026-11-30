@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Codex (ChatGPT subscription) provider.** OpenAI's models through your own ChatGPT plan, using the Codex CLI's ChatGPT sign-in (`codex login`) instead of an API key.
+  - It covers language models only, because a ChatGPT plan doesn't include embeddings or speech.
+  - Each call is one isolated, tool-free `codex exec` turn with Open Notebook's prompt.
+  - Test Connection checks the sign-in, model discovery lists the plan's models, and usage-limit errors can fall back to the Fallback Model.
+  - See [docs/5-CONFIGURATION/codex.md](docs/5-CONFIGURATION/codex.md).
 - **Optional: open Open Notebook in a desktop app instead of the browser** (`OPEN_NOTEBOOK_DESKTOP_APP=true`).
   - A browser on the same computer gets a short page that opens the same page in a desktop app through an `open-notebook:` link.
   - The desktop window is recognised by `EmberOpenNotebook/` in its user agent and gets the normal web UI.

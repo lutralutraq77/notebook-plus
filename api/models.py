@@ -678,6 +678,7 @@ SupportedProvider = Literal[
     "openai",
     "anthropic",
     "claude_code",
+    "codex",
     "google",
     "groq",
     "mistral",

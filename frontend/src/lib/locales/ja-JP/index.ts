@@ -955,6 +955,8 @@ export const jaJP = {
     addCustomModel: "\"{{name}}\" を追加",
   },
   apiKeys: {
+    codexDocs: "ChatGPT で Codex にサインインする方法",
+    codexHint: "このマシンで Codex CLI がサインインしている ChatGPT プランを使います（`codex login` を実行）。API キーは不要です。言語モデルのみ。接続テストは一語の返答でサインインを確認します。",
     claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
     claudeCodeDocs: "About using Claude Code with your plan",
     description: "AIプロバイダーを接続し、認証情報を安全に保存します。",
