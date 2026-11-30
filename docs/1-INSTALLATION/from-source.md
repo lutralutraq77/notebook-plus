@@ -36,6 +36,8 @@ Then open http://localhost:8502 and sign in with `OPEN_NOTEBOOK_PASSWORD` from `
 
 `setup_check.py --configure` sets up [Claude through your Claude plan](../5-CONFIGURATION/claude-code.md); without `--configure` it only checks the setup. Run it whenever something doesn't work.
 
+**Using a desktop app instead of the browser (optional).** If you open Open Notebook in a desktop window that registers the `open-notebook:` link scheme and adds `EmberOpenNotebook/` to its user agent, set `OPEN_NOTEBOOK_DESKTOP_APP=true` in `.env`. A browser on the same computer then shows a short page and opens the same page in the app instead. Other devices, such as a phone through Tailscale, still get the web UI. The logic is in `frontend/src/lib/desktop-handoff.ts`.
+
 ## 1. Clone the repository
 
 ```bash

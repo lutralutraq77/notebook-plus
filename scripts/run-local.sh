@@ -12,6 +12,9 @@
 # .env) is required. SurrealDB runs from the `surreal` binary on PATH, with
 # its data in data/surreal. Logs go to data/logs.
 #
+# OPEN_NOTEBOOK_DESKTOP_APP=true in .env sends a browser on this computer to a
+# desktop app that handles open-notebook: links (frontend/src/lib/desktop-handoff.ts).
+#
 # Ports: web UI 8502 (dev: 3000), API 5055, SurrealDB 8000. See
 # docs/1-INSTALLATION/from-source.md#run-without-docker.
 
@@ -161,6 +164,7 @@ cmd_start() {
   (cd frontend/.next/standalone &&
     HOSTNAME=$BIND PORT=$UI_PORT NODE_ENV=production \
       API_URL="$(cd "$ROOT" && env_value API_URL)" \
+      OPEN_NOTEBOOK_DESKTOP_APP="$(cd "$ROOT" && env_value OPEN_NOTEBOOK_DESKTOP_APP)" \
       launch frontend node server.js)
   wait_backend
   wait_for "http://$BIND:$UI_PORT" 60 "The web UI"
@@ -172,7 +176,8 @@ cmd_dev() {
   mkdir -p "$LOG_DIR"
   install_marp
   launch_backend
-  (cd frontend && launch frontend npx next dev --hostname "$BIND" --port "$DEV_UI_PORT")
+  (cd frontend && OPEN_NOTEBOOK_DESKTOP_APP="$(cd "$ROOT" && env_value OPEN_NOTEBOOK_DESKTOP_APP)" \
+    launch frontend npx next dev --hostname "$BIND" --port "$DEV_UI_PORT")
   wait_backend
   echo "Open http://localhost:$DEV_UI_PORT (first page load compiles; give it a moment)"
 }
@@ -208,5 +213,5 @@ case "${1:-}" in
   dev) cmd_dev ;;
   stop) cmd_stop ;;
   status) cmd_status ;;
-  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

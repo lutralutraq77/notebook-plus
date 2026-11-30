@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Optional: open Open Notebook in a desktop app instead of the browser** (`OPEN_NOTEBOOK_DESKTOP_APP=true`).
+  - A browser on the same computer gets a short page that opens the same page in a desktop app through an `open-notebook:` link.
+  - The desktop window is recognised by `EmberOpenNotebook/` in its user agent and gets the normal web UI.
+  - Visits from other devices (Tailscale, a reverse proxy) and the API are unchanged.
 - **Background jobs can run inside the API.** `OPEN_NOTEBOOK_EMBEDDED_WORKER=true` runs the job worker on its own thread in the API process instead of as a separate process: about 150 MB less memory and one less process to start. Off by default; `scripts/run-local.sh` uses it
 - **The update check can be turned off.** `OPEN_NOTEBOOK_UPDATE_CHECK=false` skips the GitHub request the first page load waits for (up to 10 seconds when offline)
 - **Notebook chat streams its replies.** Answers appear as they're written instead of all at once, through a new `POST /api/chat/execute/stream` endpoint (Server-Sent Events: tokens, then the saved conversation, or an error with its HTTP status). Works with any model that can stream, including Claude Code (subscription). The final message replaces the streamed text, with thinking removed and quoted citations checked. If streaming isn't available, the chat falls back to the previous request
