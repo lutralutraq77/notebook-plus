@@ -19,7 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
-- **The embedding model is no longer flagged as required.** Manage → Models no longer warns when no embedding model is assigned: chat, transformations and keyword search work without one; search by meaning and Ask need it
+- **Ask works without an embedding model.** Chat models such as Claude can't make embeddings, so with no embedding model assigned, Ask now searches by keyword instead of refusing to run. The strategy model is told to pick short terms that appear word for word in the sources and to cover synonyms with separate searches, and each search returns the passages of the matching sources, notes and insights that contain those words. With an embedding model assigned, Ask searches by meaning as before. See [ADR-015](docs/7-DEVELOPMENT/decisions/ADR-015-ask-keyword-search-without-embeddings.md)
+- **Voyage AI model list updated.** **Discover Models** lists the Voyage 4 models (`voyage-4-large`, `voyage-4`, `voyage-4-lite`, `voyage-code-4`) and the previous generation, and the connection test uses `voyage-4-lite`. Keys created in MongoDB Atlas need the Base URL `https://ai.mongodb.com/v1`
+- **The embedding model is no longer flagged as required.** Manage → Models no longer warns when no embedding model is assigned: chat, transformations, keyword search and Ask work without one; search by meaning needs it
 - **Typed errors keep their message.** Errors that already carry a user-facing message (such as a plan limit with its reset time) are no longer replaced by a generic one
 
 ## [1.16.0] - 2026-11-29

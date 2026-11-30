@@ -493,7 +493,7 @@ export const enUS = {
     question: "Question",
     enterQuestionPlaceholder: "Enter your question...",
     pressToSubmit: "Press Cmd/Ctrl+Enter to submit",
-    noEmbeddingModel: "You can't use this feature because you have no embedding model selected. Please set one up in the Models page.",
+    noEmbeddingModel: "No embedding model is set, so Ask finds passages with keyword search and the AI picks the keywords. To search by meaning, set an embedding model on the Models page.",
     usingCustomModels: "Using Custom Models",
     usingDefaultModels: "Using Default Models",
     advanced: "Advanced",

@@ -495,7 +495,7 @@ export const frFR = {
     question: "Question",
     enterQuestionPlaceholder: "Entrez votre question...",
     pressToSubmit: "Appuyez sur Cmd/Ctrl+Entrée pour envoyer",
-    noEmbeddingModel: "Vous ne pouvez pas utiliser cette fonctionnalité car aucun modèle d'embedding n'est sélectionné. Veuillez en configurer un dans la page Modèles.",
+    noEmbeddingModel: "Aucun modèle d'embedding n'est configuré : « Demander » trouve les passages par mots-clés, choisis par l'IA. Pour une recherche par le sens, configurez un modèle d'embedding dans la page Modèles.",
     usingCustomModels: "Utilisation de modèles personnalisés",
     usingDefaultModels: "Utilisation des modèles par défaut",
     advanced: "Avancé",

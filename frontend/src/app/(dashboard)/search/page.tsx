@@ -14,7 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Search, ChevronDown, AlertCircle, Settings, Save, MessageCircleQuestion } from 'lucide-react'
+import { Search, ChevronDown, AlertCircle, Info, Settings, Save, MessageCircleQuestion } from 'lucide-react'
 import { useSearch } from '@/lib/hooks/use-search'
 import { useAsk } from '@/lib/hooks/use-ask'
 import { useModelDefaults, useModels } from '@/lib/hooks/use-models'
@@ -205,7 +205,6 @@ export default function SearchPage() {
                     onKeyDown={(e) => {
                       // Submit on Cmd/Ctrl+Enter
                       if (
-                        hasEmbeddingModel &&
                         (e.metaKey || e.ctrlKey) &&
                         e.key === 'Enter' &&
                         !ask.isStreaming &&
@@ -219,9 +218,7 @@ export default function SearchPage() {
                     rows={3}
                     aria-label={t('common.accessibility.enterQuestion')}
                   />
-                  {hasEmbeddingModel && (
-                    <p className="text-xs text-muted-foreground">{t('searchPage.pressToSubmit')}</p>
-                  )}
+                  <p className="text-xs text-muted-foreground">{t('searchPage.pressToSubmit')}</p>
                 </div>
 
                 {/* Notebook scope */}
@@ -231,72 +228,71 @@ export default function SearchPage() {
                   disabled={ask.isStreaming}
                 />
 
-                {/* Models Display */}
-                {!hasEmbeddingModel ? (
-                  <div className="flex items-center gap-2 p-3 text-sm text-warn bg-warn-tint rounded-md">
-                    <AlertCircle className="h-4 w-4" />
+                {/* Without an embedding model, Ask uses keyword search */}
+                {!hasEmbeddingModel && (
+                  <div className="flex items-start gap-2 p-3 text-sm text-muted-foreground bg-muted rounded-md">
+                    <Info className="h-4 w-4 mt-0.5 shrink-0" />
                     <span>{t('searchPage.noEmbeddingModel')}</span>
                   </div>
-                ) : (
-                  <>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-xs text-muted-foreground">
-                          {customModels ? t('searchPage.usingCustomModels') : t('searchPage.usingDefaultModels')}
-                        </Label>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setShowAdvancedModels(true)}
-                          disabled={ask.isStreaming}
-                          className="h-auto py-1 px-2"
-                        >
-                          <Settings className="h-3 w-3 mr-1" />
-                          {t('searchPage.advanced')}
-                        </Button>
-                      </div>
-                      <div className="flex gap-2 text-xs flex-wrap">
-                        <Badge variant="secondary" className="font-mono text-[11px]">
-                          {t('searchPage.strategy')}: {resolveModelName(customModels?.strategy || defaultAskModel)}
-                        </Badge>
-                        <Badge variant="secondary" className="font-mono text-[11px]">
-                          {t('searchPage.answer')}: {resolveModelName(customModels?.answer || defaultAskModel)}
-                        </Badge>
-                        <Badge variant="secondary" className="font-mono text-[11px]">
-                          {t('searchPage.final')}: {resolveModelName(customModels?.finalAnswer || defaultAskModel)}
-                        </Badge>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <Button
-                        onClick={handleAsk}
-                        disabled={ask.isStreaming || !askQuestion.trim()}
-                        className="w-full"
-                      >
-                        {ask.isStreaming ? (
-                          <>
-                            <LoadingSpinner size="sm" className="mr-2" />
-                            {t('searchPage.processing')}
-                          </>
-                        ) : (
-                          t('searchPage.ask')
-                        )}
-                      </Button>
-
-                      {ask.finalAnswer && (
-                        <Button
-                          variant="outline"
-                          onClick={() => setShowSaveDialog(true)}
-                          className="w-full"
-                        >
-                          <Save className="h-4 w-4 mr-2" />
-                          {t('searchPage.saveToNotebooks')}
-                        </Button>
-                      )}
-                    </div>
-                  </>
                 )}
+
+                {/* Models Display */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs text-muted-foreground">
+                      {customModels ? t('searchPage.usingCustomModels') : t('searchPage.usingDefaultModels')}
+                    </Label>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowAdvancedModels(true)}
+                      disabled={ask.isStreaming}
+                      className="h-auto py-1 px-2"
+                    >
+                      <Settings className="h-3 w-3 mr-1" />
+                      {t('searchPage.advanced')}
+                    </Button>
+                  </div>
+                  <div className="flex gap-2 text-xs flex-wrap">
+                    <Badge variant="secondary" className="font-mono text-[11px]">
+                      {t('searchPage.strategy')}: {resolveModelName(customModels?.strategy || defaultAskModel)}
+                    </Badge>
+                    <Badge variant="secondary" className="font-mono text-[11px]">
+                      {t('searchPage.answer')}: {resolveModelName(customModels?.answer || defaultAskModel)}
+                    </Badge>
+                    <Badge variant="secondary" className="font-mono text-[11px]">
+                      {t('searchPage.final')}: {resolveModelName(customModels?.finalAnswer || defaultAskModel)}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <Button
+                    onClick={handleAsk}
+                    disabled={ask.isStreaming || !askQuestion.trim()}
+                    className="w-full"
+                  >
+                    {ask.isStreaming ? (
+                      <>
+                        <LoadingSpinner size="sm" className="mr-2" />
+                        {t('searchPage.processing')}
+                      </>
+                    ) : (
+                      t('searchPage.ask')
+                    )}
+                  </Button>
+
+                  {ask.finalAnswer && (
+                    <Button
+                      variant="outline"
+                      onClick={() => setShowSaveDialog(true)}
+                      className="w-full"
+                    >
+                      <Save className="h-4 w-4 mr-2" />
+                      {t('searchPage.saveToNotebooks')}
+                    </Button>
+                  )}
+                </div>
 
                 {/* Streaming Response */}
                 <StreamingResponse

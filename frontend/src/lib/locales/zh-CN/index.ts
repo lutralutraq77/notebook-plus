@@ -495,7 +495,7 @@ export const zhCN = {
     question: "问题",
     enterQuestionPlaceholder: "输入您的问题...",
     pressToSubmit: "按 Cmd/Ctrl+Enter 提交",
-    noEmbeddingModel: "您无法使用此功能，因为尚未选择嵌入模型。请在模型页面设置一个。",
+    noEmbeddingModel: "尚未设置嵌入模型，因此提问功能会用 AI 选出的关键词搜索相关段落。如需按语义搜索，请在模型页面设置嵌入模型。",
     usingCustomModels: "正在使用自定义模型",
     usingDefaultModels: "正在使用默认模型",
     advanced: "高级",

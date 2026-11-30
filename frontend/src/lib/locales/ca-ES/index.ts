@@ -495,7 +495,7 @@ export const caES = {
     question: "Pregunta",
     enterQuestionPlaceholder: "Introdueix la teva pregunta...",
     pressToSubmit: "Prem Cmd/Ctrl+Retorn per enviar",
-    noEmbeddingModel: "No pots usar aquesta funció perquè no tens cap model d'incrustació seleccionat. Configura'n un a la pàgina Models.",
+    noEmbeddingModel: "No hi ha cap model d'incrustació configurat, així que Pregunta troba passatges amb una cerca per paraules clau que tria la IA. Per cercar pel significat, configura un model d'incrustació a la pàgina Models.",
     usingCustomModels: "Usant models personalitzats",
     usingDefaultModels: "Usant models per defecte",
     advanced: "Avançat",

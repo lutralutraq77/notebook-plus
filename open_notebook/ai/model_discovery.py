@@ -590,13 +590,20 @@ async def discover_voyage_models() -> List[DiscoveredModel]:
         return []
 
     # Voyage AI specializes in embeddings
+    # Current generation first (Voyage 4), then the previous generation that
+    # existing setups may already use. Model API keys created in MongoDB Atlas
+    # need the credential's base URL set to https://ai.mongodb.com/v1.
     voyage_models = [
-        "voyage-3",
-        "voyage-3-lite",
+        "voyage-4-large",
+        "voyage-4",
+        "voyage-4-lite",
+        "voyage-code-4",
+        "voyage-3.5",
+        "voyage-3.5-lite",
+        "voyage-3-large",
         "voyage-code-3",
         "voyage-finance-2",
         "voyage-law-2",
-        "voyage-multilingual-2",
     ]
 
     return [

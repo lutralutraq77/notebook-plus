@@ -17,7 +17,7 @@ The step-by-step procedure (Add Configuration → Test → Models → Default Mo
 
 When **Test** fails, it shows the reason, for example "Invalid API key" or "Cannot connect to server. Check the URL is correct." (see [AI & Chat Issues → Test fails](../6-TROUBLESHOOTING/ai-chat-issues.md#test-fails)). In the **Discover Models** dialog, a model that isn't listed can be added by typing its exact id in the search box and clicking **Add "…"**.
 
-Chat fails until a **Chat Model** is assigned, and search, Ask and embedding need an **Embedding Model**. Podcasts need a text-to-speech model on each speaker profile.
+Chat fails until a **Chat Model** is assigned. Vector search and embedding need an **Embedding Model**; without one, Ask uses keyword search instead. Podcasts need a text-to-speech model on each speaker profile.
 
 You can add several configurations per provider (for example separate keys for work and personal use). Each registered model belongs to the configuration it was discovered from.
 
@@ -134,7 +134,7 @@ Language (`command-a-03-2025` is used for the connection test) and embedding mod
 
 ### Voyage AI
 
-Embedding models only. A common choice next to a language-only provider such as Anthropic.
+Embedding models only. A common choice next to a language-only provider such as Anthropic, and the one Anthropic's documentation points to. Voyage AI is now part of MongoDB: model API keys are created in MongoDB Atlas (**AI Model APIs**). With an Atlas key, set the configuration's **Base URL** to `https://ai.mongodb.com/v1`; older keys from the Voyage AI dashboard use the default. **Discover Models** lists the Voyage 4 models (`voyage-4-large`, `voyage-4`, `voyage-4-lite`, `voyage-code-4`) and the previous generation.
 
 ### ElevenLabs
 

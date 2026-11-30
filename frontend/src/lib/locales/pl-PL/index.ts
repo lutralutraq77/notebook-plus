@@ -495,7 +495,7 @@ export const plPL = {
     question: "Pytanie",
     enterQuestionPlaceholder: "Wpisz pytanie...",
     pressToSubmit: "Naciśnij Cmd/Ctrl+Enter, aby wysłać",
-    noEmbeddingModel: "Nie możesz użyć tej funkcji, ponieważ nie wybrano modelu osadzania. Skonfiguruj go na stronie Modele.",
+    noEmbeddingModel: "Nie ustawiono modelu osadzania, więc „Pytaj” wyszukuje fragmenty po słowach kluczowych, które wybiera AI. Aby wyszukiwać według znaczenia, ustaw model osadzania na stronie Modele.",
     usingCustomModels: "Korzystanie z modeli niestandardowych",
     usingDefaultModels: "Korzystanie z modeli domyślnych",
     advanced: "Zaawansowane",

@@ -28,6 +28,18 @@ from open_notebook.graphs.ask import (
 EMPTY_CONFIG = cast(RunnableConfig, {"configurable": {}})
 
 
+@pytest.fixture(autouse=True)
+def _vector_search_mode():
+    """Pin the search mode so the strategy stage never looks up the default
+    embedding model in the database. Keyword mode has its own tests in
+    test_ask_keyword_search.py."""
+    with patch(
+        "open_notebook.graphs.ask.resolve_search_mode",
+        new=AsyncMock(return_value="vector"),
+    ):
+        yield
+
+
 def _model_returning(content: str) -> MagicMock:
     model = MagicMock()
     model.ainvoke = AsyncMock(return_value=MagicMock(content=content))

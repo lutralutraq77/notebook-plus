@@ -4,7 +4,7 @@ The **Claude Code (subscription)** provider runs Claude through [Claude Code](ht
 
 It is meant for **your own instance**. Anthropic doesn't allow third-party products to offer claude.ai login to other people, so don't use it to serve Claude to users other than yourself.
 
-It provides language models only. Embeddings and text to speech need another provider (for example [Ollama](ollama.md) and [Speaches](local-tts.md)); without an embedding model, chat, transformations, study outputs and keyword search still work, but search by meaning and **Ask** are off.
+It provides language models only. Embeddings and text to speech need another provider (for example [Ollama](ollama.md) and [Speaches](local-tts.md)); Claude can't make embeddings (Anthropic has no embedding model; its docs point to [Voyage AI](ai-providers.md#voyage-ai)). Without an embedding model, chat, transformations, study outputs, keyword search and **Ask** still work: Ask has Claude pick keywords and searches with them instead of by meaning. Only **Vector Search** on the search page is off.
 
 ---
 

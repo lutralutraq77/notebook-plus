@@ -495,7 +495,7 @@ export const esES = {
     question: "Pregunta",
     enterQuestionPlaceholder: "Escribe tu pregunta...",
     pressToSubmit: "Presiona Cmd/Ctrl+Enter para enviar",
-    noEmbeddingModel: "No puedes usar esta función porque no tienes un modelo de embedding seleccionado. Por favor, configura uno en la página de Modelos.",
+    noEmbeddingModel: "No hay ningún modelo de embedding configurado, así que Preguntar busca pasajes por palabras clave y la IA elige las palabras. Para buscar por significado, configura un modelo de embedding en la página de Modelos.",
     usingCustomModels: "Usando modelos personalizados",
     usingDefaultModels: "Usando modelos predeterminados",
     advanced: "Avanzado",

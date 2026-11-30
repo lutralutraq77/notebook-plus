@@ -495,7 +495,7 @@ export const ptBR = {
     question: "Pergunta",
     enterQuestionPlaceholder: "Digite sua pergunta...",
     pressToSubmit: "Pressione Cmd/Ctrl+Enter para enviar",
-    noEmbeddingModel: "Você não pode usar este recurso porque não tem um modelo de embedding selecionado. Configure um na página de Modelos.",
+    noEmbeddingModel: "Nenhum modelo de embedding está definido, então Perguntar encontra trechos por busca de palavras-chave, escolhidas pela IA. Para buscar por significado, configure um modelo de embedding na página de Modelos.",
     usingCustomModels: "Usando Modelos Personalizados",
     usingDefaultModels: "Usando Modelos Padrão",
     advanced: "Avançado",

@@ -30,7 +30,6 @@ export const ERROR_MAP: Record<string, string> = {
   "Invalid authorization header format": "apiErrors.unauthorized",
   "Missing authorization header": "apiErrors.unauthorized",
   "Vector search requires an embedding model": "apiErrors.embeddingModelRequired",
-  "Ask feature requires an embedding model": "apiErrors.embeddingModelRequired",
   "Strategy model": "apiErrors.strategyModelNotFound",
   "Answer model": "apiErrors.answerModelNotFound",
   "Final answer model": "apiErrors.finalAnswerModelNotFound",

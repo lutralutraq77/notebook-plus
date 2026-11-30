@@ -495,7 +495,7 @@ export const itIT = {
     question: "Domanda",
     enterQuestionPlaceholder: "Inserisci la tua domanda...",
     pressToSubmit: "Premi Cmd/Ctrl+Invio per inviare",
-    noEmbeddingModel: "Non puoi usare questa funzionalità perché non hai un modello di embedding selezionato. Configurane uno nella pagina modelli.",
+    noEmbeddingModel: "Non è impostato alcun modello di embedding, quindi «Chiedi» trova i passaggi con una ricerca per parole chiave scelte dall'IA. Per cercare in base al significato, imposta un modello di embedding nella pagina Modelli.",
     usingCustomModels: "Uso modelli personalizzati",
     usingDefaultModels: "Uso modelli predefiniti",
     advanced: "Avanzate",

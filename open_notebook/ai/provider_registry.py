@@ -245,7 +245,7 @@ _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
         display_name="Voyage AI",
         modalities=("embedding",),
         required_env=("VOYAGE_API_KEY",),
-        test_model="voyage-3-lite",
+        test_model="voyage-4-lite",
         test_model_type="embedding",
         docs_url="https://dash.voyageai.com/api-keys",
     ),

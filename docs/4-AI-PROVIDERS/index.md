@@ -50,7 +50,7 @@ Scroll down to **Default Model Assignments** on the same page.
 | Default | Required | Used for |
 |---|---|---|
 | **Chat Model** | Yes | Notebook and source chat |
-| **Embedding Model** | Yes | Vector search and Ask |
+| **Embedding Model** | Recommended | Vector search, and search by meaning in Ask (without one, Ask uses keyword search) |
 | **Text-to-Speech Model** | No | Not used yet: podcasts use the voice model set in each speaker profile |
 | **Speech-to-Text Model** | No | Transcribing audio and video sources |
 | **Transformation Model** | No (uses the chat model) | Transformations and insights |
@@ -115,7 +115,7 @@ Open Notebook supports 24 providers. The table lists the model types each provid
 
 ## Choosing providers
 
-Open Notebook needs at least a **language** model (for chat) and an **embedding** model (for search and Ask). Podcasts also need **text-to-speech**.
+Open Notebook needs at least a **language** model (for chat). An **embedding** model adds search by meaning to the search page and Ask; without one, Ask uses keyword search. Podcasts also need **text-to-speech**.
 
 **One provider for everything.** OpenAI, Google AI, Mistral AI, OpenRouter, PayPerQ and Azure OpenAI offer all four model types under one key. This is the simplest setup.
 

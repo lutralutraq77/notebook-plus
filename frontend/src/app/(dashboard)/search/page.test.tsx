@@ -139,7 +139,7 @@ describe('SearchPage', () => {
   })
 
   it.each([undefined, null, 'model:embedding'])(
-    'shows the Ask shortcut hint only with an embedding model (%s)',
+    'keeps Ask usable without an embedding model and says it uses keyword search (%s)',
     (embeddingModel) => {
       mockUseSearchParams.mockReturnValue(
         new URLSearchParams('mode=ask') as ReturnType<typeof useSearchParams>,
@@ -154,11 +154,11 @@ describe('SearchPage', () => {
 
       render(<SearchPage />)
 
+      expect(screen.getByText('searchPage.pressToSubmit')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'searchPage.ask' })).toBeInTheDocument()
       if (embeddingModel) {
-        expect(screen.getByText('searchPage.pressToSubmit')).toBeInTheDocument()
         expect(screen.queryByText('searchPage.noEmbeddingModel')).not.toBeInTheDocument()
       } else {
-        expect(screen.queryByText('searchPage.pressToSubmit')).not.toBeInTheDocument()
         expect(screen.getByText('searchPage.noEmbeddingModel')).toBeInTheDocument()
       }
     },
@@ -169,7 +169,7 @@ describe('SearchPage', () => {
     { name: 'Cmd+Enter', modifiers: { metaKey: true } },
   ])('$name', ({ modifiers }) => {
     it.each([undefined, null, '', 'model:embedding'])(
-      'submits only with an embedding model (%s)',
+      'submits with or without an embedding model (%s)',
       (embeddingModel) => {
         mockUseSearchParams.mockReturnValue(
           new URLSearchParams('mode=ask') as ReturnType<typeof useSearchParams>,
@@ -189,16 +189,12 @@ describe('SearchPage', () => {
         fireEvent.change(input, { target: { value: question } })
         fireEvent.keyDown(input, { key: 'Enter', ...modifiers })
 
-        if (embeddingModel) {
-          expect(sendAsk).toHaveBeenCalledTimes(1)
-          expect(sendAsk).toHaveBeenCalledWith(
-            question,
-            { strategy: 'model:chat', answer: 'model:chat', finalAnswer: 'model:chat' },
-            { notebookIds: [] },
-          )
-        } else {
-          expect(sendAsk).not.toHaveBeenCalled()
-        }
+        expect(sendAsk).toHaveBeenCalledTimes(1)
+        expect(sendAsk).toHaveBeenCalledWith(
+          question,
+          { strategy: 'model:chat', answer: 'model:chat', finalAnswer: 'model:chat' },
+          { notebookIds: [] },
+        )
       },
     )
   })

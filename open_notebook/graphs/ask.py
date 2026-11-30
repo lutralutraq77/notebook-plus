@@ -1,5 +1,5 @@
 import operator
-from typing import Annotated, List
+from typing import Annotated, List, Literal
 
 from ai_prompter import Prompter
 from langchain_core.output_parsers.pydantic import PydanticOutputParser
@@ -9,8 +9,9 @@ from langgraph.types import Send
 from pydantic import BaseModel, Field
 from typing_extensions import TypedDict
 
+from open_notebook.ai.models import model_manager
 from open_notebook.ai.provision import provision_langchain_model
-from open_notebook.domain.notebook import vector_search
+from open_notebook.domain.notebook import keyword_passage_search, vector_search
 from open_notebook.exceptions import (
     ExternalServiceError,
     IncompleteGenerationError,
@@ -27,15 +28,26 @@ from open_notebook.utils.text_utils import extract_text_content
 # models with no budget for the visible answer after their thinking (#1221).
 ASK_MAX_TOKENS = 8192
 
+# How each search finds documents. "vector" (meaning-based) needs an embedding
+# model; without one, Ask falls back to "keyword" search over the same sources,
+# and the strategy model is told to write keyword-style search terms.
+SearchMode = Literal["vector", "keyword"]
+
+
+async def resolve_search_mode() -> SearchMode:
+    """Vector search when a default embedding model is set, else keyword."""
+    return "vector" if await model_manager.get_embedding_model() else "keyword"
+
 
 class SubGraphState(TypedDict):
     question: str
     term: str
     instructions: str
-    results: dict
+    results: list  # search rows (vector_search or keyword_passage_search)
     answer: str
     ids: list  # Added for provide_answer function
     notebook_ids: list  # Notebook scope forwarded from ThreadState (#574, #87)
+    search_mode: SearchMode  # Forwarded from ThreadState
 
 
 class Search(BaseModel):
@@ -61,6 +73,8 @@ class ThreadState(TypedDict):
     # Optional notebook scope: when non-empty, every search the strategy fans
     # out runs only against sources/notes linked to these notebooks (#574, #87).
     notebook_ids: list
+    # Set by the strategy stage; see resolve_search_mode().
+    search_mode: SearchMode
 
 
 async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -> dict:
@@ -68,8 +82,9 @@ async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -
         parser: PydanticOutputParser[Strategy] = PydanticOutputParser(
             pydantic_object=Strategy
         )
+        search_mode = state.get("search_mode") or await resolve_search_mode()
         system_prompt = Prompter(prompt_template="ask/entry", parser=parser).render(  # type: ignore[arg-type]
-            data=state  # type: ignore[arg-type]
+            data={**state, "keyword_search": search_mode == "keyword"}  # type: ignore[arg-type]
         )
         model = await provision_langchain_model(
             system_prompt,
@@ -102,7 +117,7 @@ async def call_model_with_messages(state: ThreadState, config: RunnableConfig) -
                 "the Ask page's advanced model options, or rephrase the question."
             )
 
-        return {"strategy": strategy}
+        return {"strategy": strategy, "search_mode": search_mode}
     except OpenNotebookError:
         raise
     except Exception as e:
@@ -119,6 +134,7 @@ async def trigger_queries(state: ThreadState, config: RunnableConfig):
                 "instructions": s.instructions,
                 "term": s.term,
                 "notebook_ids": state.get("notebook_ids") or [],
+                "search_mode": state.get("search_mode") or "vector",
                 # "type": s.type,
             },
         )
@@ -129,10 +145,12 @@ async def trigger_queries(state: ThreadState, config: RunnableConfig):
 async def provide_answer(state: SubGraphState, config: RunnableConfig) -> dict:
     try:
         payload = state
-        # if state["type"] == "text":
-        #     results = text_search(state["term"], 10, True, True)
-        # else:
-        results = await vector_search(
+        search = (
+            keyword_passage_search
+            if state.get("search_mode") == "keyword"
+            else vector_search
+        )
+        results = await search(
             state["term"],
             10,
             True,

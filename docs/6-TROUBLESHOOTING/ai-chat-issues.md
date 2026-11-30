@@ -163,7 +163,7 @@ These aren't errors, but they are the most common complaints.
 - **Answers ignore my sources.** In notebook chat, each source card has a context setting that cycles between "Not included in chat", "Insights only" and "Full content". Check that the sources you care about are included. With Ollama, also check [the context window](../5-CONFIGURATION/ollama.md#context-window-num_ctx).
 - **"Insights only" gives shallow answers.** It sends the source's insights, not its text. Use "Full content" for the sources the question is about.
 - **Generic or wrong answers.** Ask specific questions that name the source or section, and use a stronger model for the Chat Model role. Check the citations: they show which sources the answer used.
-- **Ask can't find something that is there.** Ask searches the embeddings; sources without embeddings aren't found. See [Processing Issues → Search](processing-issues.md#search-and-ask).
+- **Ask can't find something that is there.** With an embedding model, Ask searches the embeddings, and sources without embeddings aren't found. Without one, Ask searches by keyword, so it misses passages that use different words than its search terms; rephrase the question with the words the source uses. See [Processing Issues → Search](processing-issues.md#search-and-ask).
 
 More: [Chat Effectively](../3-USER-GUIDE/chat-effectively.md).
 

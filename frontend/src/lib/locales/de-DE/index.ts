@@ -498,7 +498,7 @@ export const deDE = {
     question: "Frage",
     enterQuestionPlaceholder: "Frage eingeben...",
     pressToSubmit: "Drücke Cmd/Ctrl+Enter zum Absenden",
-    noEmbeddingModel: "Du kannst diese Funktion nicht nutzen, weil kein Embedding-Modell ausgewählt ist. Bitte richte eines auf der Modellseite ein.",
+    noEmbeddingModel: "Es ist kein Embedding-Modell eingestellt, daher findet „Fragen“ Textstellen per Stichwortsuche, und die KI wählt die Stichwörter. Für eine Suche nach Bedeutung richte auf der Modellseite ein Embedding-Modell ein.",
     usingCustomModels: "Benutzerdefinierte Modelle werden verwendet",
     usingDefaultModels: "Standardmodelle werden verwendet",
     advanced: "Erweitert",

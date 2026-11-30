@@ -495,7 +495,7 @@ export const bnIN = {
     question: "প্রশ্ন",
     enterQuestionPlaceholder: "আপনার প্রশ্ন লিখুন...",
     pressToSubmit: "জমা দিতে Cmd/Ctrl+Enter চাপুন",
-    noEmbeddingModel: "আপনি এই ফিচারটি ব্যবহার করতে পারবেন না কারণ কোনো এমবেডিং মডেল নির্বাচিত নেই। অনুগ্রহ করে Models পেজে একটি সেট করুন।",
+    noEmbeddingModel: "কোনো এমবেডিং মডেল সেট করা নেই, তাই জিজ্ঞাসা এআই-এর বেছে নেওয়া কীওয়ার্ড দিয়ে অংশ খোঁজে। অর্থ অনুযায়ী খুঁজতে Models পেজে একটি এমবেডিং মডেল সেট করুন।",
     usingCustomModels: "কাস্টম মডেল ব্যবহার করা হচ্ছে",
     usingDefaultModels: "ডিফল্ট মডেল ব্যবহার করা হচ্ছে",
     advanced: "উন্নত",

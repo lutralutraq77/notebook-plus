@@ -495,7 +495,7 @@ export const trTR = {
     question: "Soru",
     enterQuestionPlaceholder: "Sorunuzu girin...",
     pressToSubmit: "Göndermek için Cmd/Ctrl+Enter tuşuna basın",
-    noEmbeddingModel: "Seçili bir gömme modeliniz olmadığı için bu özelliği kullanamazsınız. Lütfen Modeller sayfasında bir tane ayarlayın.",
+    noEmbeddingModel: "Gömme modeli ayarlı değil, bu yüzden Sor özelliği pasajları yapay zekânın seçtiği anahtar kelimelerle arar. Anlama göre arama için Modeller sayfasında bir gömme modeli ayarlayın.",
     usingCustomModels: "Özel Modeller Kullanılıyor",
     usingDefaultModels: "Varsayılan Modeller Kullanılıyor",
     advanced: "Gelişmiş",

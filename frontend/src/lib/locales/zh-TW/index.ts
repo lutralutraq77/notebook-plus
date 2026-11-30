@@ -495,7 +495,7 @@ export const zhTW = {
     question: "問題",
     enterQuestionPlaceholder: "輸入您的問題...",
     pressToSubmit: "按 Cmd/Ctrl+Enter 提交",
-    noEmbeddingModel: "您無法使用此功能，因為尚未選擇嵌入模型集。請在模型頁面設定一個。",
+    noEmbeddingModel: "尚未設定嵌入模型，因此提問功能會用 AI 選出的關鍵字搜尋相關段落。如需依語意搜尋，請在模型頁面設定嵌入模型。",
     usingCustomModels: "正在使用自訂模型",
     usingDefaultModels: "正在使用預設模型",
     advanced: "進階",

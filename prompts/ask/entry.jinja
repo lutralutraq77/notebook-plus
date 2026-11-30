@@ -12,6 +12,16 @@ Step 1: develop your search strategy (reasoning)
 Step 2: formulate your search queries (searches)
 
 Return both the reasoning and searches as a JSON object, like in the EXAMPLE below.
+{% if keyword_search %}
+
+# HOW THE SEARCH WORKS
+
+These searches match words, not meaning: a document is found only when it contains the words of the search term. So:
+
+- Keep each term to one to three words that are likely to appear word for word in the documents.
+- Cover synonyms, abbreviations and alternative spellings with separate searches, for example "RAG" and "retrieval augmented generation".
+- Prefer the specific terms a textbook or paper on the topic would use over everyday paraphrases.
+{% endif %}
 
 # EXAMPLE
 

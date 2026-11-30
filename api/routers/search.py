@@ -166,12 +166,8 @@ async def ask_knowledge_base(ask_request: AskRequest):
                 detail=f"Final answer model {ask_request.final_answer_model} not found",
             )
 
-        # Check if embedding model is available
-        if not await model_manager.get_embedding_model():
-            raise HTTPException(
-                status_code=400,
-                detail="Ask feature requires an embedding model. Please configure one in the Models section.",
-            )
+        # No embedding-model check: without one, the ask graph falls back to
+        # keyword search (open_notebook.graphs.ask.resolve_search_mode).
 
         # For streaming response
         return StreamingResponse(
@@ -228,12 +224,8 @@ async def ask_knowledge_base_simple(ask_request: AskRequest):
                 detail=f"Final answer model {ask_request.final_answer_model} not found",
             )
 
-        # Check if embedding model is available
-        if not await model_manager.get_embedding_model():
-            raise HTTPException(
-                status_code=400,
-                detail="Ask feature requires an embedding model. Please configure one in the Models section.",
-            )
+        # No embedding-model check: without one, the ask graph falls back to
+        # keyword search (open_notebook.graphs.ask.resolve_search_mode).
 
         # Run the ask graph and get final result
         final_answer = None

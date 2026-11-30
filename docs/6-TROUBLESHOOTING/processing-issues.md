@@ -91,7 +91,7 @@ The upload was rejected before processing because content-core can't extract tha
 
 ### "This feature requires an embedding model. Please configure one in the Models section."
 
-Also shown on the search page as "Vector search requires an embedding model. Only text search is available." No **Embedding Model** is assigned. Add one in Manage → Models (Discover Models with **Model Type** Embedding) and assign it under Default Model Assignments. Language-only providers such as Anthropic have no embedding models; add a second provider.
+Also shown on the search page as "Vector search requires an embedding model. Only text search is available." No **Embedding Model** is assigned. Ask still works without one, using keyword search. Add one in Manage → Models (Discover Models with **Model Type** Embedding) and assign it under Default Model Assignments. Language-only providers such as Anthropic have no embedding models; add a second provider.
 
 ### Vector search finds nothing
 

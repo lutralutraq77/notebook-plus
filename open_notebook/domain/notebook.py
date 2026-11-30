@@ -996,3 +996,60 @@ async def vector_search(
         logger.error(f"Error performing vector search: {str(e)}")
         logger.exception(e)
         raise DatabaseOperationError(e)
+
+
+async def keyword_passage_search(
+    keyword: str,
+    results: int,
+    source: bool = True,
+    note: bool = True,
+    notebook_ids: Optional[List[str]] = None,
+    passages_per_item: int = 3,
+) -> List[Dict[str, Any]]:
+    """Keyword search that also returns the matching passages.
+
+    Ask uses this instead of ``vector_search`` when no embedding model is
+    configured. ``text_search`` ranks items by keyword relevance but returns
+    no text, so each hit's text is loaded and trimmed to the passages that
+    contain the search words. Rows have the same shape Ask reads from
+    ``vector_search`` (``id``, ``parent_id``, ``title``, ``matches``), with
+    ``relevance`` in place of ``similarity``.
+    """
+    from open_notebook.utils.keyword_passages import best_passages
+
+    hits = await text_search(keyword, results, source, note, notebook_ids=notebook_ids)
+    if not hits:
+        return []
+
+    try:
+        rows = await repo_query(
+            "SELECT id, full_text, content FROM $ids",
+            {"ids": [ensure_record_id(str(hit["id"])) for hit in hits]},
+        )
+    except Exception as e:
+        logger.error(f"Error loading keyword search passages: {str(e)}")
+        logger.exception(e)
+        raise DatabaseOperationError(e)
+
+    text_by_id = {
+        str(row["id"]): row.get("full_text") or row.get("content") or ""
+        for row in rows or []
+    }
+
+    passages: List[Dict[str, Any]] = []
+    for hit in hits:
+        matches = best_passages(
+            text_by_id.get(str(hit["id"]), ""), keyword, passages_per_item
+        )
+        if not matches:
+            continue
+        passages.append(
+            {
+                "id": hit["id"],
+                "parent_id": hit.get("parent_id"),
+                "title": hit.get("title"),
+                "relevance": hit.get("relevance"),
+                "matches": matches,
+            }
+        )
+    return passages

@@ -495,7 +495,7 @@ export const jaJP = {
     question: "質問",
     enterQuestionPlaceholder: "質問を入力...",
     pressToSubmit: "Cmd/Ctrl+Enterで送信",
-    noEmbeddingModel: "Embeddingモデルが選択されていないため、この機能は使用できません。モデルページで設定してください。",
+    noEmbeddingModel: "Embeddingモデルが設定されていないため、「質問する」はAIが選んだキーワードで該当箇所を検索します。意味で検索するには、モデルページでEmbeddingモデルを設定してください。",
     usingCustomModels: "カスタムモデルを使用中",
     usingDefaultModels: "デフォルトモデルを使用中",
     advanced: "詳細設定",
