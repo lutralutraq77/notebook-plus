@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Notebook+ for Linux. Run it with no arguments to start Notebook+ and open it;
+# also: start | stop | status | password | install-desktop (see launcher.py).
+# The first start installs Python and the app's packages (internet needed once).
+set -euo pipefail
+DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+exec "$DIR/bin/uv" run --frozen --project "$DIR/app" --extra claude-code \
+  python "$DIR/launcher.py" "$@"

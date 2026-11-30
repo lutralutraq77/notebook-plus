@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Windows and Linux download-and-run bundles** (`release/`, `.github/workflows/release-bundles.yml`).
+  - Each bundle holds the built app, SurrealDB, Node.js and `uv`. One launcher creates the password on first start, starts everything on 127.0.0.1, opens Notebook+ and stops it all on exit.
+  - On Linux, `install-desktop` adds a desktop window.
+  - GitHub builds both bundles and smoke-tests each on its own OS for every `v*` tag.
 - **Codex (ChatGPT subscription) provider.** OpenAI's models through your own ChatGPT plan, using the Codex CLI's ChatGPT sign-in (`codex login`) instead of an API key.
   - It covers language models only, because a ChatGPT plan doesn't include embeddings or speech.
   - Each call is one isolated, tool-free `codex exec` turn with Open Notebook's prompt.

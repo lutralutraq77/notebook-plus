@@ -1,0 +1,484 @@
+#!/usr/bin/env python3
+"""Notebook+ as a desktop app on Linux: its own window, no browser.
+
+Installed by `notebook-plus install-desktop` from a release bundle. Opening it
+starts Notebook+ (the bundle's `notebook-plus start`) unless it is
+already running, signs in with the password from the repository's .env, and shows it
+in a GTK window drawn by the system WebKit. Closing the window stops Open Notebook
+again, but only if this app started it.
+
+Downloads (Anki files, mind map images, slide exports) are saved to ~/Downloads.
+Links to other websites open in the default browser; Open Notebook's own pages
+(also in their http://localhost:8502 form) always stay in this window.
+
+open-notebook:///some/path (the launcher's x-scheme-handler) opens that page here:
+with OPEN_NOTEBOOK_DESKTOP_APP=true in the repository's .env, a browser on this
+computer is handed over to the app that way instead of showing Open Notebook.
+"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("WebKit2", "4.1")
+from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2  # noqa: E402
+
+sys.path.insert(0, str(Path.home() / ".local/lib"))
+try:
+    from ember_ui import install_style  # noqa: E402
+except ImportError:  # the app still works without the shared Ember style
+    def install_style():
+        pass
+
+HOME = Path.home()
+BUNDLE = Path(__file__).resolve().parent.parent  # this file lives in <bundle>/linux/
+REPO = Path(os.environ.get("EMBER_OPEN_NOTEBOOK_DIR", BUNDLE / "app"))
+RUN = os.environ.get("EMBER_OPEN_NOTEBOOK_RUN", str(BUNDLE / "notebook-plus"))
+URL = os.environ.get("EMBER_OPEN_NOTEBOOK_URL", "http://127.0.0.1:8502").rstrip("/")
+START_PAGE = URL + "/notebooks"
+API_HEALTH = os.environ.get("EMBER_OPEN_NOTEBOOK_API_HEALTH", "http://127.0.0.1:5055/health")
+APP_ID = os.environ.get("EMBER_OPEN_NOTEBOOK_APP_ID", "io.github.notebookplus")
+DATA = Path(os.environ.get("EMBER_OPEN_NOTEBOOK_DATA", HOME / ".local/share/notebook-plus"))
+DOWNLOADS = Path(
+    os.environ.get("EMBER_OPEN_NOTEBOOK_DOWNLOADS")
+    or GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+    or HOME / "Downloads"
+)
+TITLE = "Notebook+"
+START_TIMEOUT = 900  # the first start after an update builds the interface
+LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never proxy localhost
+
+
+def env_value(key):
+    """A KEY=value from the repository's .env (quotes removed), or ''."""
+    try:
+        lines = (REPO / ".env").read_text().splitlines()
+    except OSError:
+        return ""
+    value = ""
+    for line in lines:
+        if line.startswith(key + "="):
+            value = line.split("=", 1)[1].strip().strip("'\"")
+    return value
+
+
+def answers(url):
+    """True when url answers with an HTTP status below 500."""
+    try:
+        with LOCAL.open(url, timeout=3) as response:
+            return response.status < 500
+    except urllib.error.HTTPError as error:
+        return error.code < 500
+    except Exception:
+        return False
+
+
+def is_running():
+    """True when both the web interface and the API answer."""
+    return answers(URL + "/") and (not API_HEALTH or answers(API_HEALTH))
+
+
+def sign_in_script(password):
+    """Signs the page in before its own scripts run (the app stores the password like the sign-in page does)."""
+    stored = json.dumps({"state": {"token": password, "isAuthenticated": True}, "version": 0})
+    return (
+        "(() => { try {"
+        " const key = 'auth-storage';"
+        f" const wanted = {json.dumps(password)};"
+        " const current = JSON.parse(localStorage.getItem(key) || 'null');"
+        " if (!current || !current.state || current.state.token !== wanted) {"
+        f"  const value = {stored}; value.state.lastAuthCheck = Date.now();"
+        "  localStorage.setItem(key, JSON.stringify(value));"
+        " }"
+        "} catch (e) {} })();"
+    )
+
+
+def script_pattern(url):
+    """WebKit match pattern for the app's pages (patterns can't contain a port)."""
+    parts = urllib.parse.urlsplit(url)
+    return f"{parts.scheme}://{parts.hostname}/*"
+
+
+def unique_path(folder, name):
+    name = Path(name).name or "download"
+    candidate = folder / name
+    stem, suffix = candidate.stem, candidate.suffix
+    number = 2
+    while candidate.exists():
+        candidate = folder / f"{stem} ({number}){suffix}"
+        number += 1
+    return candidate
+
+
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+SCHEME = "open-notebook"
+# Added to WebKit's user agent: the server uses it to tell this window from a browser.
+UA_APP, UA_VERSION = "EmberOpenNotebook", "1"
+
+
+def page_for(link):
+    """URL + path for an open-notebook:///path link (only paths of this app)."""
+    try:
+        parts = urllib.parse.urlsplit(link)
+    except ValueError:
+        return START_PAGE
+    if parts.scheme != SCHEME:
+        return START_PAGE
+    # open-notebook:///notebooks/x and open-notebook://notebooks/x both work.
+    path = "/" + "/".join(p for p in (parts.netloc, parts.path.lstrip("/")) if p)
+    if not path.startswith("/") or path.startswith("//") or "\\" in path:
+        return START_PAGE
+    return URL + (path if path != "/" else "/notebooks") + (f"?{parts.query}" if parts.query else "")
+
+
+def as_ours(uri):
+    """The app's own address for `uri`, or None if it belongs to another site.
+
+    http://localhost:8502/x and http://[::1]:8502/x are Open Notebook too (the
+    start script prints the localhost form); they become URL + /x so they open
+    in this window, signed in, and never in the browser.
+    """
+    if uri == URL or uri.startswith(URL + "/"):
+        return uri
+    try:
+        ours, other = urllib.parse.urlsplit(URL), urllib.parse.urlsplit(uri)
+        if (other.scheme == ours.scheme and other.port == ours.port
+                and other.hostname in LOOPBACK and ours.hostname in LOOPBACK):
+            return urllib.parse.urlunsplit(other._replace(netloc=ours.netloc))
+    except ValueError:
+        pass
+    return None
+
+
+def open_externally(uri):
+    try:
+        Gio.AppInfo.launch_default_for_uri(uri, None)
+    except GLib.Error as error:
+        print(f"Could not open {uri}: {error.message}", file=sys.stderr)
+
+
+class NotebookWindow(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title=TITLE)
+        self.app = app
+        self.pending_page = None  # a page to show once Open Notebook is up
+        self.set_icon_name("notebook-plus")
+        display = Gdk.Display.get_default()
+        monitor = display.get_primary_monitor() or display.get_monitor(0)
+        width, height = 1320, 880
+        if monitor:
+            area = monitor.get_workarea()
+            width, height = min(width, area.width - 48), min(height, area.height - 48)
+        self.set_default_size(max(width, 360), max(height, 480))
+
+        overlay = Gtk.Overlay()
+        self.add(overlay)
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
+        overlay.add(self.stack)
+
+        # Starting / error page
+        self.status = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                              halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+        self.status.get_style_context().add_class("panel-body")
+        self.spinner = Gtk.Spinner(width_request=32, height_request=32)
+        self.headline = Gtk.Label(label=f"Starting {TITLE}…", wrap=True, justify=Gtk.Justification.CENTER)
+        self.headline.get_style_context().add_class("section-heading")
+        self.detail = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, max_width_chars=56)
+        self.detail.get_style_context().add_class("dim-label")
+        self.retry = Gtk.Button.new_with_mnemonic("_Try Again")
+        self.retry.get_style_context().add_class("suggested-action")
+        self.retry.set_halign(Gtk.Align.CENTER)
+        self.retry.set_no_show_all(True)
+        self.retry.connect("clicked", lambda *_: self.app.start())
+        for widget in (self.spinner, self.headline, self.detail, self.retry):
+            self.status.pack_start(widget, False, False, 0)
+        self.stack.add_named(self.status, "status")
+
+        # The notebook itself
+        self.web = self.make_web_view()
+        self.stack.add_named(self.web, "web")
+
+        # Small notification for finished downloads
+        self.toast = Gtk.Revealer(halign=Gtk.Align.CENTER, valign=Gtk.Align.END,
+                                  transition_type=Gtk.RevealerTransitionType.SLIDE_UP)
+        toast_box = Gtk.Box(spacing=12, margin=16)
+        toast_box.get_style_context().add_class("app-notification")
+        self.toast_label = Gtk.Label(wrap=True, max_width_chars=60)
+        show = Gtk.Button.new_with_mnemonic("_Show in Folder")
+        show.connect("clicked", lambda *_: open_externally(DOWNLOADS.as_uri()))
+        toast_box.pack_start(self.toast_label, True, True, 0)
+        toast_box.pack_start(show, False, False, 0)
+        self.toast.add(toast_box)
+        overlay.add_overlay(self.toast)
+        self.toast_timer = 0
+
+        self.connect("key-press-event", self.on_key)
+        self.connect("delete-event", self.on_delete)
+        self.show_all()
+        self.stack.set_visible_child_name("status")
+        # Start WebKit's page process now, while Open Notebook starts.
+        self.web.load_uri("about:blank")
+
+    # --- web view -------------------------------------------------------------
+
+    def make_web_view(self):
+        DATA.mkdir(parents=True, exist_ok=True)
+        manager = WebKit2.WebsiteDataManager(
+            base_data_directory=str(DATA / "data"), base_cache_directory=str(DATA / "cache"))
+        context = WebKit2.WebContext.new_with_website_data_manager(manager)
+        context.connect("download-started", self.on_download)
+        content = WebKit2.UserContentManager()
+        password = env_value("OPEN_NOTEBOOK_PASSWORD")
+        if password:
+            content.add_script(WebKit2.UserScript.new(
+                sign_in_script(password),
+                WebKit2.UserContentInjectedFrames.TOP_FRAME,
+                WebKit2.UserScriptInjectionTime.START,
+                [script_pattern(URL)], None))
+        web = WebKit2.WebView(web_context=context, user_content_manager=content)
+        settings = web.get_settings()
+        settings.set_enable_developer_extras(bool(os.environ.get("EMBER_OPEN_NOTEBOOK_DEVTOOLS")))
+        settings.set_javascript_can_access_clipboard(True)
+        settings.set_enable_back_forward_navigation_gestures(True)
+        settings.set_user_agent_with_application_details(UA_APP, UA_VERSION)
+        web.connect("decide-policy", self.on_policy)
+        web.connect("create", self.on_create)
+        web.connect("load-failed", self.on_load_failed)
+        web.connect("notify::title", lambda view, _: self.set_title(
+            TITLE if not view.get_title() or view.get_title() == TITLE else f"{view.get_title()} – {TITLE}"))
+        return web
+
+    def show_notebook(self):
+        self.spinner.stop()
+        if self.pending_page:
+            self.web.load_uri(self.pending_page)
+            self.pending_page = None
+        elif self.web.get_uri() in (None, "", "about:blank"):
+            self.web.load_uri(START_PAGE)
+        self.stack.set_visible_child_name("web")
+        self.web.grab_focus()
+
+    def show_status(self, headline, detail="", error=False):
+        self.headline.set_text(headline)
+        self.detail.set_text(detail)
+        self.retry.set_visible(error)
+        (self.spinner.stop if error else self.spinner.start)()
+        self.spinner.set_visible(not error)
+        self.stack.set_visible_child_name("status")
+
+    def is_ours(self, uri):
+        return as_ours(uri) is not None or uri.startswith(("about:", "blob:", "data:"))
+
+    def on_policy(self, view, decision, decision_type):
+        if decision_type == WebKit2.PolicyDecisionType.NAVIGATION_ACTION:
+            uri = decision.get_navigation_action().get_request().get_uri()
+            if uri.startswith(SCHEME + ":"):  # a hand-off link inside the app: just go there
+                decision.ignore()
+                if page_for(uri) != view.get_uri():
+                    view.load_uri(page_for(uri))
+                return True
+            own = as_ours(uri)
+            if own and own != uri:  # localhost form: load the 127.0.0.1 address here
+                decision.ignore()
+                view.load_uri(own)
+                return True
+            if not self.is_ours(uri):
+                open_externally(uri)
+                decision.ignore()
+                return True
+        elif decision_type == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
+            uri = decision.get_navigation_action().get_request().get_uri()
+            if as_ours(uri):
+                view.load_uri(as_ours(uri))
+            elif uri and not uri.startswith("about:"):
+                open_externally(uri)
+            decision.ignore()
+            return True
+        return False
+
+    def on_create(self, view, action):
+        uri = action.get_request().get_uri()
+        if uri and not self.is_ours(uri):
+            open_externally(uri)
+        return None  # never a second window
+
+    def on_load_failed(self, view, event, uri, error):
+        # Only a network failure can mean the server is gone; a load that
+        # became a download or was replaced by another one is fine.
+        if error.domain != GLib.quark_to_string(WebKit2.NetworkError.quark()):
+            return False
+        if error.code == WebKit2.NetworkError.CANCELLED or not uri.startswith(URL):
+            return False
+
+        def check():
+            if not is_running():
+                GLib.idle_add(self.server_gone)
+
+        threading.Thread(target=check, daemon=True).start()
+        return False
+
+    def server_gone(self):
+        self.show_status(f"{TITLE} isn't answering",
+                         "It may have stopped. Try again to start it.", error=True)
+        self.app.server_lost()
+        return False
+
+    # --- downloads ------------------------------------------------------------
+
+    def on_download(self, context, download):
+        download.connect("decide-destination", self.on_destination)
+        download.connect("finished", self.on_download_finished)
+        download.connect("failed", lambda d, error: self.notify(f"Download failed: {error.message}"))
+
+    def on_destination(self, download, suggested):
+        DOWNLOADS.mkdir(parents=True, exist_ok=True)
+        path = unique_path(DOWNLOADS, suggested or "download")
+        download.set_allow_overwrite(False)
+        download.set_destination(str(path))
+        return True
+
+    def on_download_finished(self, download):
+        destination = download.get_destination() or ""
+        if destination.startswith("file://"):
+            destination = Gio.File.new_for_uri(destination).get_path()
+        if destination and os.path.exists(destination):
+            self.notify(f"Saved to {DOWNLOADS.name}: {Path(destination).name}")
+
+    def notify(self, message):
+        self.toast_label.set_text(message)
+        self.toast.set_reveal_child(True)
+        if self.toast_timer:
+            GLib.source_remove(self.toast_timer)
+        self.toast_timer = GLib.timeout_add_seconds(6, self.hide_toast)
+
+    def hide_toast(self):
+        self.toast.set_reveal_child(False)
+        self.toast_timer = 0
+        return False
+
+    # --- keys and closing -----------------------------------------------------
+
+    def on_key(self, widget, event):
+        control = event.state & Gdk.ModifierType.CONTROL_MASK
+        key = event.keyval
+        if control and key in (Gdk.KEY_q, Gdk.KEY_Q):
+            self.close()
+        elif key == Gdk.KEY_F5 or (control and key in (Gdk.KEY_r, Gdk.KEY_R)):
+            if self.stack.get_visible_child_name() == "web":
+                self.web.reload()
+        elif control and key in (Gdk.KEY_plus, Gdk.KEY_equal, Gdk.KEY_KP_Add):
+            self.web.set_zoom_level(min(self.web.get_zoom_level() + 0.1, 3.0))
+        elif control and key in (Gdk.KEY_minus, Gdk.KEY_KP_Subtract):
+            self.web.set_zoom_level(max(self.web.get_zoom_level() - 0.1, 0.5))
+        elif control and key in (Gdk.KEY_0, Gdk.KEY_KP_0):
+            self.web.set_zoom_level(1.0)
+        else:
+            return False
+        return True
+
+    def on_delete(self, *args):
+        self.hide()
+        self.app.stop_and_quit()
+        return True
+
+
+class NotebookApp(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
+        self.window = None
+        self.started_here = False
+        self.starting = False
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        install_style()
+
+    def do_activate(self):
+        if self.window is None:
+            self.window = NotebookWindow(self)
+            self.start()
+        self.window.present()
+
+    def do_open(self, files, n_files, hint):
+        """open-notebook:///path links (e.g. handed over by a browser): show that page."""
+        page = page_for(files[0].get_uri()) if files else START_PAGE
+        fresh = self.window is None
+        self.do_activate()
+        if fresh or self.starting or self.window.stack.get_visible_child_name() != "web":
+            self.window.pending_page = page
+        else:
+            self.window.web.load_uri(page)
+
+    def start(self):
+        if self.starting:
+            return
+        self.starting = True
+        self.window.show_status(f"Starting {TITLE}…")
+        threading.Thread(target=self._start, daemon=True).start()
+
+    def _start(self):
+        if is_running():
+            GLib.idle_add(self._started, True, "")
+            return
+        GLib.idle_add(self.window.show_status, f"Starting {TITLE}…",
+                      "The first start after an update also builds the interface; that can take a couple of minutes.")
+        try:
+            # Output goes to a file, not a pipe: a server the script leaves
+            # running could otherwise hold the pipe open and hang this wait.
+            with tempfile.TemporaryFile("w+") as output:
+                result = subprocess.run(
+                    [RUN, "start"], cwd=REPO, stdin=subprocess.DEVNULL, stdout=output,
+                    stderr=subprocess.STDOUT, timeout=START_TIMEOUT, start_new_session=True)
+                output.seek(0)
+                lines = [line for line in output.read().splitlines() if line.strip()]
+            ok = result.returncode == 0 and is_running()
+            message = lines[-1].strip() if lines else ""
+        except (OSError, subprocess.TimeoutExpired) as error:
+            ok, message = False, str(error)
+        if ok:
+            self.started_here = True
+        GLib.idle_add(self._started, ok, message)
+
+    def _started(self, ok, message):
+        self.starting = False
+        if ok:
+            self.window.show_notebook()
+        else:
+            self.window.show_status(
+                f"{TITLE} didn't start",
+                (message or "Unknown error.") + f"\nLogs are in {REPO / 'data/logs'}.", error=True)
+        return False
+
+    def server_lost(self):
+        self.started_here = False
+
+    def stop_and_quit(self):
+        if self.started_here:
+            try:
+                subprocess.run([RUN, "stop"], cwd=REPO, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               timeout=60, start_new_session=True)
+            except (OSError, subprocess.TimeoutExpired) as error:
+                print(f"Could not stop Open Notebook: {error}", file=sys.stderr)
+        self.quit()
+
+
+def main():
+    GLib.set_prgname(APP_ID)
+    GLib.set_application_name(TITLE)
+    return NotebookApp().run(sys.argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
