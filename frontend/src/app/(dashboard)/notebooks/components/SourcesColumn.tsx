@@ -7,7 +7,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Plus, FileText, Library, Loader2, EllipsisVertical } from 'lucide-react'
@@ -154,40 +153,36 @@ export function SourcesColumn({
         onToggle={toggleSources}
         collapsedIcon={FileText}
         collapsedLabel={t('navigation.sources')}
+        markerClass="bg-sage"
       >
         <Card className="h-full flex flex-col flex-1 gap-0 overflow-hidden py-0">
-          <PaneHeader title={t('navigation.sources')} markerClass="bg-sage">
+          <PaneHeader
+            title={t('navigation.sources')}
+            markerClass="bg-sage"
+            onCollapse={isDesktop ? toggleSources : undefined}
+            collapseLabel={t('notebooks.collapseColumn')}
+          >
             <HeaderButton label={t('sources.newSource')} icon={Plus} onClick={() => setAddDialogOpen(true)} />
             <HeaderButton
               label={t('sources.addExistingTitle')}
               icon={Library}
               onClick={() => setAddExistingDialogOpen(true)}
             />
-            {(isDesktop || (hasSources && onBulkContextModeChange)) && (
+            {hasSources && onBulkContextModeChange && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <HeaderButton label={t('common.moreActions')} icon={EllipsisVertical} />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60">
-                  {hasSources && onBulkContextModeChange && (
-                    <>
-                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('insights')}>
-                        {t('sources.includeAllInsights')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('full')}>
-                        {t('sources.includeAllFull')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('exclude')}>
-                        {t('sources.excludeAllFromContext')}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {isDesktop && (
-                    <>
-                      {hasSources && onBulkContextModeChange && <DropdownMenuSeparator />}
-                      <DropdownMenuItem onSelect={toggleSources}>{t('notebooks.collapseColumn')}</DropdownMenuItem>
-                    </>
-                  )}
+                  <DropdownMenuItem onSelect={() => onBulkContextModeChange('insights')}>
+                    {t('sources.includeAllInsights')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onBulkContextModeChange('full')}>
+                    {t('sources.includeAllFull')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onBulkContextModeChange('exclude')}>
+                    {t('sources.excludeAllFromContext')}
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}

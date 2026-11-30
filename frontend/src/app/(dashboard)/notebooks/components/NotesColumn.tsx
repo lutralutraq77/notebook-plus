@@ -8,7 +8,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Plus, StickyNote, Bot, User, EllipsisVertical, Sparkles, ChevronRight } from 'lucide-react'
@@ -206,33 +205,29 @@ export function NotesColumn({
         onToggle={toggleNotes}
         collapsedIcon={StickyNote}
         collapsedLabel={notesLabel}
+        markerClass="bg-gold"
       >
         <Card className="h-full flex flex-col flex-1 gap-0 overflow-hidden py-0">
-          <PaneHeader title={notesLabel} markerClass="bg-gold">
+          <PaneHeader
+            title={notesLabel}
+            markerClass="bg-gold"
+            onCollapse={isDesktop ? toggleNotes : undefined}
+            collapseLabel={t('notebooks.collapseColumn')}
+          >
             <HeaderButton label={t('common.writeNote')} icon={Plus} onClick={() => handleOpenEditor()} />
             <HeaderButton label={t('study.generateTitle')} icon={Sparkles} onClick={() => setGenerateOpen(true)} />
-            {(isDesktop || (hasNotes && onBulkContextModeChange)) && (
+            {hasNotes && onBulkContextModeChange && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <HeaderButton label={t('common.moreActions')} icon={EllipsisVertical} />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60">
-                  {hasNotes && onBulkContextModeChange && (
-                    <>
-                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('include')}>
-                        {t('sources.includeAllInContext')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('exclude')}>
-                        {t('sources.excludeAllFromContext')}
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                  {isDesktop && (
-                    <>
-                      {hasNotes && onBulkContextModeChange && <DropdownMenuSeparator />}
-                      <DropdownMenuItem onSelect={toggleNotes}>{t('notebooks.collapseColumn')}</DropdownMenuItem>
-                    </>
-                  )}
+                  <DropdownMenuItem onSelect={() => onBulkContextModeChange('include')}>
+                    {t('sources.includeAllInContext')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onBulkContextModeChange('exclude')}>
+                    {t('sources.excludeAllFromContext')}
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
