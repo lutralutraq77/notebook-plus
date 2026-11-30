@@ -88,6 +88,7 @@ Set `OPEN_NOTEBOOK_PASSWORD` for anything reachable beyond your own machine. Wit
 | [Environment Reference](environment-reference.md) | Every environment variable: default, which process reads it, what it does |
 | [AI Providers](ai-providers.md) | Supported providers, what each one offers, setup notes |
 | [Claude Code](claude-code.md) | Claude through your own Claude plan, no API key |
+| [Phone access](phone-access.md) | Use it on your phone over Tailscale and install it to the home screen |
 | [Ollama](ollama.md) | Local models with Ollama: networking, context window, timeouts |
 | [oMLX](omlx.md) | Apple Silicon MLX server |
 | [OpenAI-Compatible](openai-compatible.md) | LM Studio, vLLM, llama.cpp and other OpenAI-style servers |

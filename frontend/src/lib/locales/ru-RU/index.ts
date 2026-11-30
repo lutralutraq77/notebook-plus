@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const ruRU = {
   common: {
+    menu: "Menu",
     search: "Поиск...",
     create: "Создать",
     new: "Новый",

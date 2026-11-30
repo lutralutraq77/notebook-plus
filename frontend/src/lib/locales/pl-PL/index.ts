@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const plPL = {
   common: {
+    menu: "Menu",
     search: "Szukaj...",
     create: "Nowy",
     new: "Nowy",

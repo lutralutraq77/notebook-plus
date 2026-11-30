@@ -86,12 +86,16 @@ function LogoPebbles({ className }: { className?: string }) {
 
 type CreateTarget = 'source' | 'notebook' | 'podcast'
 
-export function AppSidebar() {
+export function AppSidebar({ mobile = false }: { mobile?: boolean } = {}) {
   const { t } = useTranslation()
   const navigation = getNavigation(t)
   const pathname = usePathname()
   const { logout } = useAuth()
-  const { isCollapsed, toggleCollapse } = useSidebarStore()
+  const { isCollapsed: storedCollapsed, toggleCollapse: toggleStoredCollapse, setMobileOpen } = useSidebarStore()
+  // In the phone drawer the sidebar is always expanded, and the collapse
+  // button closes the drawer instead.
+  const isCollapsed = mobile ? false : storedCollapsed
+  const toggleCollapse = mobile ? () => setMobileOpen(false) : toggleStoredCollapse
   const { openSourceDialog, openNotebookDialog, openPodcastDialog } = useCreateDialogs()
 
   // The active item is the longest href that prefixes the current path.

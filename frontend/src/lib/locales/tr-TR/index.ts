@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const trTR = {
   common: {
+    menu: "Menu",
     search: "Ara...",
     create: "Yeni",
     new: "Yeni",

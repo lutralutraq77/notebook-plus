@@ -5,6 +5,7 @@ import type { TranslationShape } from '../en-US';
 
 export const deDE = {
   common: {
+    menu: "Menu",
     search: "Suchen...",
     create: "Neu",
     new: "Neu",

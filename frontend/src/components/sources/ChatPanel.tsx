@@ -146,7 +146,9 @@ export function ChatPanel({
         </div>
       </CardHeader>
       <CardContent className="flex-1 flex flex-col min-h-0 p-0">
-        <ScrollArea className="flex-1 min-h-0 px-4" ref={scrollAreaRef}>
+        {/* Radix wraps content in a display:table div that grows to the widest
+            line; block keeps messages within the panel on narrow screens. */}
+        <ScrollArea className="flex-1 min-h-0 px-4 [&_[data-radix-scroll-area-viewport]>div]:!block" ref={scrollAreaRef}>
           <div className="space-y-4 py-4">
             {messages.length === 0 ? (
               <div className="text-center text-muted-foreground py-8">
@@ -360,9 +362,9 @@ const ChatMessage = memo(function ChatMessage({
           </div>
         </div>
       )}
-      <div className="flex flex-col gap-2 max-w-[80%] min-w-0">
+      <div className="flex flex-col gap-2 max-w-[85%] sm:max-w-[80%] min-w-0">
         <div
-          className={`rounded-lg px-4 py-2 border ${
+          className={`rounded-lg px-3 sm:px-4 py-2 border min-w-0 overflow-hidden ${
             message.type === 'human'
               ? 'bg-muted'
               : 'bg-card'

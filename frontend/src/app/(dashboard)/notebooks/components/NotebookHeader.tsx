@@ -72,16 +72,18 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
                 variant="outline"
                 size="sm"
                 onClick={handleArchiveToggle}
+                aria-label={notebook.archived ? t('notebooks.unarchive') : t('notebooks.archive')}
               >
+                {/* Labels hide on phones; the aria-label keeps the name. */}
                 {notebook.archived ? (
                   <>
-                    <ArchiveRestore className="h-4 w-4 mr-2" />
-                    {t('notebooks.unarchive')}
+                    <ArchiveRestore className="h-4 w-4 sm:mr-2" />
+                    <span className="hidden sm:inline">{t('notebooks.unarchive')}</span>
                   </>
                 ) : (
                   <>
-                    <Archive className="h-4 w-4 mr-2" />
-                    {t('notebooks.archive')}
+                    <Archive className="h-4 w-4 sm:mr-2" />
+                    <span className="hidden sm:inline">{t('notebooks.archive')}</span>
                   </>
                 )}
               </Button>
@@ -90,9 +92,10 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
                 size="sm"
                 onClick={() => setShowDeleteDialog(true)}
                 className="text-destructive hover:text-destructive"
+                aria-label={t('common.delete')}
               >
-                <Trash2 className="h-4 w-4 mr-2" />
-                {t('common.delete')}
+                <Trash2 className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">{t('common.delete')}</span>
               </Button>
             </div>
           </div>

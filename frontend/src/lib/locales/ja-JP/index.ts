@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const jaJP = {
   common: {
+    menu: "Menu",
     search: "検索...",
     create: "新規",
     new: "新規",

@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const bnIN = {
   common: {
+    menu: "Menu",
     search: "অনুসন্ধান...",
     create: "নতুন",
     new: "নতুন",

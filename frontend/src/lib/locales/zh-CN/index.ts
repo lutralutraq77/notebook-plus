@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const zhCN = {
   common: {
+    menu: "Menu",
     search: "搜索...",
     create: "新建",
     new: "新建",

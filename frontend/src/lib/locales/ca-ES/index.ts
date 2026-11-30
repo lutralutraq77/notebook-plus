@@ -2,6 +2,7 @@ import type { TranslationShape } from '../en-US';
 
 export const caES = {
   common: {
+    menu: "Menu",
     search: "Cerca...",
     create: "Nou",
     new: "Nou",

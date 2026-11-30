@@ -363,6 +363,17 @@ async def run_checks(api: Api, report: Report) -> None:
             else f"Chat model test failed: {result.get('message', '')}",
         )
 
+    settings = await api.get("/api/settings")
+    report.line(
+        INFO,
+        "Quoted citations: "
+        + (
+            "on"
+            if settings.get("quoted_citations")
+            else "off (Settings → Quoted citations)"
+        ),
+    )
+
     print("\nSlide export (PDF and PowerPoint)")
     from open_notebook.exceptions import ConfigurationError
     from open_notebook.study.slides import find_browser, find_marp

@@ -1,5 +1,6 @@
 export const enUS = {
   common: {
+    menu: "Menu",
     search: "Search...",
     create: "New",
     new: "New",
