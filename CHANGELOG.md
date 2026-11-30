@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Claude through your Claude plan.** A new **Claude Code (subscription)** provider runs Claude through Claude Code (the Claude Agent SDK), signed in with your Pro, Max or Team plan instead of an API key, for chat, Ask, transformations and every other language-model task. Install it with `uv sync --extra claude-code`; **Test Connection** shows the plan you're signed in with and **Discover Models** lists the models it offers. Calls are plain text generation with Claude Code's tools, MCP servers, skills, hooks, settings files, session files and telemetry turned off. Streaming is supported. Meant for your own instance. See [Claude Code](docs/5-CONFIGURATION/claude-code.md)
+- **Fallback model for plan limits.** **Default Model Assignments** has a **Fallback Model**: when Claude reports that a plan limit is reached, the call is retried once on it. Without one, the error says which limit was reached and when it resets
+- **Run without Docker.** `scripts/run-local.sh` starts SurrealDB (native binary), the API, the worker and the built web UI, all on `127.0.0.1` and only with a password set; `init` creates a `.env` with generated secrets
+- **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
+
+### Changed
+- **The embedding model is no longer flagged as required.** Manage → Models no longer warns when no embedding model is assigned: chat, transformations and keyword search work without one; search by meaning and Ask need it
+- **Typed errors keep their message.** Errors that already carry a user-facing message (such as a plan limit with its reset time) are no longer replaced by a generic one
+
 ## [1.16.0] - 2026-11-29
 
 ### Added

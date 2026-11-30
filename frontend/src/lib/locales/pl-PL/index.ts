@@ -909,6 +909,8 @@ export const plPL = {
     systemDefault: "Domyślny systemowy",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "Modele osadzania",
     tts: "Synteza mowy (TTS)",
     stt: "Rozpoznawanie mowy (STT)",
@@ -969,6 +971,8 @@ export const plPL = {
     addCustomModel: "Dodaj „{{name}}”",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "Modele",
     description: "Połącz swoich dostawców AI i bezpiecznie przechowuj ich poświadczenia.",
     encryptionRequired: "Klucz szyfrowania nie został skonfigurowany",

@@ -1,3 +1,5 @@
+from typing import cast
+
 from esperanto import LanguageModel
 from langchain_core.language_models.chat_models import BaseChatModel
 from loguru import logger
@@ -58,4 +60,50 @@ async def provision_langchain_model(
             f"Please check that the model configured for '{default_type}' is a language model, not an embedding or speech model."
         )
 
-    return model.to_langchain()
+    chat_model = model.to_langchain()
+    if model.provider == "claude_code":
+        return await _with_plan_limit_fallback(chat_model, model, **kwargs)
+    return chat_model
+
+
+async def _with_plan_limit_fallback(
+    chat_model: BaseChatModel, primary: LanguageModel, **kwargs
+) -> BaseChatModel:
+    """Retry on the Fallback Model when Claude reports a plan limit.
+
+    Only Claude Code models get this: plan limits are specific to it. The
+    fallback can be any language model, including another Claude Code model
+    (for example Sonnet when the weekly Opus limit is used up).
+    """
+    from open_notebook.ai.claude_code import ClaudePlanLimitError
+
+    defaults = await model_manager.get_defaults()
+    fallback_id = defaults.fallback_model
+    if not fallback_id:
+        return chat_model
+    try:
+        fallback = await model_manager.get_model(fallback_id, **kwargs)
+    except Exception as e:
+        logger.warning(f"Fallback model {fallback_id} could not be loaded: {e}")
+        return chat_model
+    if not isinstance(fallback, LanguageModel):
+        logger.warning(f"Fallback model {fallback_id} is not a language model")
+        return chat_model
+    if (
+        fallback.provider == primary.provider
+        and fallback.get_model_name() == primary.get_model_name()
+    ):
+        return chat_model
+    logger.debug(
+        f"Plan-limit fallback for {primary.get_model_name()}: "
+        f"{fallback.provider}/{fallback.get_model_name()}"
+    )
+    # RunnableWithFallbacks supports invoke/ainvoke/astream, which is all the
+    # graphs use; it is not a BaseChatModel subclass.
+    return cast(
+        BaseChatModel,
+        chat_model.with_fallbacks(
+            [fallback.to_langchain()],
+            exceptions_to_handle=(ClaudePlanLimitError,),
+        ),
+    )

@@ -909,6 +909,8 @@ export const caES = {
     systemDefault: "Valor per defecte del sistema",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "Models d'incrustació",
     tts: "Text a veu (TTS)",
     stt: "Veu a text (STT)",
@@ -969,6 +971,8 @@ export const caES = {
     addCustomModel: "Afegeix «{{name}}»",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "Models",
     description: "Connecta els teus proveïdors d'IA i emmagatzema les seves credencials de manera segura.",
     encryptionRequired: "Clau de xifratge no configurada",

@@ -172,6 +172,8 @@ class DefaultModels(RecordModel):
     # default_vision_model: Optional[str]
     default_embedding_model: Optional[str] = None
     default_tools_model: Optional[str] = None
+    # Language model to retry on when Claude Code reports a plan limit.
+    fallback_model: Optional[str] = None
 
     @classmethod
     async def get_instance(cls, force_reload: bool = False) -> "DefaultModels":
@@ -219,6 +221,17 @@ class ModelManager:
             "text_to_speech",
         ]:
             raise ConfigurationError(f"Invalid model type: {model.type}")
+
+        if model.provider == "claude_code":
+            # Claude Code uses its own plan login: there is no key or URL to
+            # provision, and it only offers language models.
+            if model.type != "language":
+                raise ConfigurationError(
+                    "Claude Code (subscription) only provides language models."
+                )
+            from open_notebook.ai.claude_code import ClaudeCodeLanguageModel
+
+            return ClaudeCodeLanguageModel(model_name=model.name)
 
         # Build config from credential if linked, otherwise fall back to env vars
         config: dict = {}

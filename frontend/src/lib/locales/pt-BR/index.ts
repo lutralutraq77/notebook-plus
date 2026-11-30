@@ -909,6 +909,8 @@ export const ptBR = {
     systemDefault: "Padrão do Sistema",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "Modelos de Embedding",
     tts: "Text to Speech (TTS)",
     stt: "Speech to Text (STT)",
@@ -969,6 +971,8 @@ export const ptBR = {
     addCustomModel: "Adicionar \"{{name}}\"",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "Modelos",
     description: "Conecte seus provedores de IA e armazene suas credenciais com segurança.",
     encryptionRequired: "Chave de criptografia não configurada",

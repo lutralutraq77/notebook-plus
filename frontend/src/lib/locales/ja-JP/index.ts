@@ -909,6 +909,8 @@ export const jaJP = {
     systemDefault: "システムデフォルト",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "Embeddingモデル",
     tts: "音声合成（TTS）",
     stt: "音声認識（STT）",
@@ -969,6 +971,8 @@ export const jaJP = {
     addCustomModel: "\"{{name}}\" を追加",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "モデル",
     description: "AIプロバイダーを接続し、認証情報を安全に保存します。",
     encryptionRequired: "暗号化キーが設定されていません",

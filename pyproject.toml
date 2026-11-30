@@ -48,6 +48,13 @@ dependencies = [
     "babel>=2.18.0",
 ]
 
+[project.optional-dependencies]
+# Claude through the owner's Claude plan (Claude Code), with no API key.
+# Optional because the wheel bundles a native Claude Code binary (~180 MB).
+claude-code = [
+    "claude-agent-sdk>=0.2.184,<0.3",
+]
+
 [tool.setuptools]
 package-dir = {"open_notebook" = "open_notebook"}
 

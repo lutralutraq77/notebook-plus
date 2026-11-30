@@ -910,6 +910,8 @@ export const bnIN = {
     systemDefault: "সিস্টেম ডিফল্ট",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "এমবেডিং মডেল",
     tts: "টেক্সট টু স্পিচ (TTS)",
     stt: "স্পিচ টু টেক্সট (STT)",
@@ -970,6 +972,8 @@ export const bnIN = {
     addCustomModel: "\"{{name}}\" যোগ করুন",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "মডেলগুলি",
     description: "আপনার AI প্রোভাইডারগুলিকে সংযুক্ত করুন এবং তাদের শংসাপত্র নিরাপদে সংরক্ষণ করুন।",
     encryptionRequired: "এনক্রিপশন কী কনফিগার করা হয়নি",

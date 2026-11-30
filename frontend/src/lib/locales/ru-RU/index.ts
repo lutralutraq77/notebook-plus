@@ -909,6 +909,8 @@ export const ruRU = {
     systemDefault: "Системная по умолчанию",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "Модели эмбеддинга",
     tts: "Озвучивание (TTS)",
     stt: "Распознавание речи (STT)",
@@ -969,6 +971,8 @@ export const ruRU = {
     addCustomModel: "Добавить \"{{name}}\"",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "Модели",
     description: "Подключите своих ИИ-провайдеров и безопасно храните их учётные данные.",
     encryptionRequired: "Ключ шифрования не настроен",

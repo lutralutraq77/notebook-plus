@@ -909,6 +909,8 @@ export const zhTW = {
     systemDefault: "系統預設",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "嵌入模型",
     tts: "文字轉語音",
     stt: "語音轉文字",
@@ -969,6 +971,8 @@ export const zhTW = {
     addCustomModel: "新增 \"{{name}}\"",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "模型",
     description: "連接您的 AI 服務商，並安全地儲存其憑證。",
     encryptionRequired: "未設定加密金鑰",

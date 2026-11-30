@@ -23,6 +23,7 @@ from open_notebook.ai.provider_registry import PROVIDERS
 KNOWN_GOOD_PROVIDERS = [
     "openai",
     "anthropic",
+    "claude_code",
     "google",
     "groq",
     "mistral",
@@ -70,9 +71,10 @@ class TestProviderRegistryIsTheSourceOfTruth:
             assert spec.name == name
             assert spec.display_name
             assert spec.modalities, f"{name} has no modalities"
-            assert spec.required_env or spec.required_any_env, (
-                f"{name} has no env var configuration"
-            )
+            # claude_code uses Claude Code's own plan login, not an env var.
+            assert (
+                spec.required_env or spec.required_any_env or name in ("claude_code",)
+            ), f"{name} has no env var configuration"
             if spec.openai_compat_discovery_url:
                 # The discovery table takes the API key from required_env[0]
                 assert len(spec.required_env) == 1, (

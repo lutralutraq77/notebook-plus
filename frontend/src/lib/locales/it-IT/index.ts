@@ -909,6 +909,8 @@ export const itIT = {
     systemDefault: "Predefinito di sistema",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "Modelli di embedding",
     tts: "Text to Speech (TTS)",
     stt: "Speech to Text (STT)",
@@ -969,6 +971,8 @@ export const itIT = {
     addCustomModel: "Aggiungi \"{{name}}\"",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "Modelli",
     description: "Connetti i tuoi provider IA e archivia in modo sicuro le loro credenziali.",
     encryptionRequired: "Chiave di crittografia non configurata",

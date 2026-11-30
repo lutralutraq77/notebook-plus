@@ -70,6 +70,7 @@ class TestOpenAICompatTable:
         assert set(PROVIDER_DISCOVERY_FUNCTIONS) == {
             "openai",
             "anthropic",
+            "claude_code",
             "google",
             "ollama",
             "omlx",

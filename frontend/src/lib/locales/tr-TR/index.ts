@@ -909,6 +909,8 @@ export const trTR = {
     systemDefault: "Sistem Varsayılanı",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "Gömme Modelleri",
     tts: "Metinden Sese (TTS)",
     stt: "Sesten Metne (STT)",
@@ -969,6 +971,8 @@ export const trTR = {
     addCustomModel: "\"{{name}}\" Ekle",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "Modeller",
     description: "Yapay zeka sağlayıcılarınızı bağlayın ve kimlik bilgilerini güvenle saklayın.",
     encryptionRequired: "Şifreleme anahtarı yapılandırılmadı",

@@ -106,6 +106,11 @@ def classify_error(exception: BaseException) -> tuple[type[OpenNotebookError], s
     Returns:
         Tuple of (exception_class, user_friendly_message)
     """
+    # Typed errors already carry a user-facing message (for example Claude's
+    # plan-limit reset time); re-classifying by keyword would replace it.
+    if isinstance(exception, OpenNotebookError):
+        return type(exception), str(exception)
+
     error_str = str(exception).lower()
     error_type_name = type(exception).__name__.lower()
     combined = f"{error_type_name}: {error_str}"

@@ -89,6 +89,7 @@ class ModelTestResponse(BaseModel):
 
 # Provider priority for auto-assignment (higher priority first)
 PROVIDER_PRIORITY = [
+    "claude_code",
     "openai",
     "anthropic",
     "google",
@@ -109,6 +110,7 @@ PROVIDER_PRIORITY = [
 # pattern that matches a registered model wins. Older families stay last
 # so providers that only expose legacy models keep a sensible default.
 MODEL_PREFERENCES = {
+    "claude_code": ["sonnet", "opus", "haiku"],
     "openai": ["gpt-5-mini", "gpt-5", "gpt-4.1", "gpt-4o", "gpt-4", "gpt-3.5-turbo"],
     "anthropic": [
         "claude-sonnet",
@@ -328,6 +330,7 @@ async def get_default_models():
             default_speech_to_text_model=defaults.default_speech_to_text_model,  # type: ignore[attr-defined]
             default_embedding_model=defaults.default_embedding_model,  # type: ignore[attr-defined]
             default_tools_model=defaults.default_tools_model,  # type: ignore[attr-defined]
+            fallback_model=defaults.fallback_model,  # type: ignore[attr-defined]
         )
     except HTTPException:
         raise
@@ -382,6 +385,7 @@ async def update_default_models(defaults_data: DefaultModelsResponse):
             default_speech_to_text_model=defaults.default_speech_to_text_model,  # type: ignore[attr-defined]
             default_embedding_model=defaults.default_embedding_model,  # type: ignore[attr-defined]
             default_tools_model=defaults.default_tools_model,  # type: ignore[attr-defined]
+            fallback_model=defaults.fallback_model,  # type: ignore[attr-defined]
         )
     except HTTPException:
         raise
@@ -459,6 +463,11 @@ async def get_provider_availability():
             or _check_openai_compatible_support("EMBEDDING")
             or _check_openai_compatible_support("STT")
             or _check_openai_compatible_support("TTS")
+        )
+        # Claude Code (subscription): a configuration in the database; it has
+        # no key or env var, since it uses Claude Code's own plan login.
+        provider_status["claude_code"] = await _check_provider_has_credential(
+            "claude_code"
         )
         provider_status["anthropic_compatible"] = await _check_provider_has_credential(
             "anthropic_compatible"

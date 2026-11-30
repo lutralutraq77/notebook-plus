@@ -912,6 +912,8 @@ export const deDE = {
     systemDefault: "Systemstandard",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "Embedding-Modelle",
     tts: "Text-to-Speech (TTS)",
     stt: "Speech-to-Text (STT)",
@@ -972,6 +974,8 @@ export const deDE = {
     addCustomModel: "\"{{name}}\" hinzufügen",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "Modelle",
     description: "Verbinde deine KI-Anbieter und speichere ihre Zugangsdaten sicher.",
     encryptionRequired: "Verschlüsselungsschlüssel nicht konfiguriert",

@@ -909,6 +909,8 @@ export const zhCN = {
     systemDefault: "系统默认",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "嵌入模型",
     tts: "文字转语音",
     stt: "语音转文字",
@@ -969,6 +971,8 @@ export const zhCN = {
     addCustomModel: "添加 \"{{name}}\"",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "模型",
     description: "连接您的 AI 服务商，并安全地存储其凭据。",
     encryptionRequired: "未配置加密密钥",

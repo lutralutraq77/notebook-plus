@@ -103,6 +103,14 @@ _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
         test_model="claude-haiku-4-5-20251001",
         docs_url="https://console.anthropic.com/settings/keys",
     ),
+    # Claude through the owner's Claude plan, via Claude Code (no API key).
+    # Needs the claude-code extra; see open_notebook/ai/claude_code.py.
+    ProviderSpec(
+        name="claude_code",
+        display_name="Claude Code (subscription)",
+        modalities=_LANGUAGE_ONLY,
+        docs_url="https://support.claude.com/en/articles/15036540",
+    ),
     ProviderSpec(
         name="google",
         display_name="Google AI",

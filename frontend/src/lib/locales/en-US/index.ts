@@ -909,6 +909,8 @@ export const enUS = {
     systemDefault: "System Default",
   },
   models: {
+    fallbackModelLabel: "Fallback Model",
+    fallbackModelDesc: "Used when Claude Code reports that a plan limit has been reached. Leave empty to show the error instead.",
     embedding: "Embedding Models",
     tts: "Text to Speech (TTS)",
     stt: "Speech to Text (STT)",
@@ -940,7 +942,7 @@ export const enUS = {
     largeContextModelLabel: "Large Context Model",
     largeContextModelDesc: "Used for processing large documents - Gemini recommended",
     embeddingModelLabel: "Embedding Model",
-    embeddingModelDesc: "Used for semantic search and vector embeddings",
+    embeddingModelDesc: "Used for search by meaning and Ask. Optional: chat, transformations and keyword search work without it",
     ttsModelLabel: "Text-to-Speech Model",
     ttsModelDesc: "Used for podcast generation",
     sttModelLabel: "Speech-to-Text Model",
@@ -969,6 +971,8 @@ export const enUS = {
     addCustomModel: "Add \"{{name}}\"",
   },
   apiKeys: {
+    claudeCodeHint: "Uses the Claude plan Claude Code is signed in with on this machine. No API key is needed. Test Connection checks the login.",
+    claudeCodeDocs: "About using Claude Code with your plan",
     title: "Models",
     description: "Connect your AI providers and securely store their credentials.",
     encryptionRequired: "Encryption key not configured",

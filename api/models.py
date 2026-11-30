@@ -126,6 +126,7 @@ class DefaultModelsResponse(BaseModel):
     default_speech_to_text_model: Optional[str] = None
     default_embedding_model: Optional[str] = None
     default_tools_model: Optional[str] = None
+    fallback_model: Optional[str] = None
 
 
 class ProviderAvailabilityResponse(BaseModel):
@@ -647,6 +648,7 @@ class MigrationResult(BaseModel):
 SupportedProvider = Literal[
     "openai",
     "anthropic",
+    "claude_code",
     "google",
     "groq",
     "mistral",

@@ -922,10 +922,27 @@ async def discover_omlx_models() -> List[DiscoveredModel]:
 # Main Discovery Functions
 # =============================================================================
 
+
 # Map provider names to their discovery functions
+async def discover_claude_code_models() -> List[DiscoveredModel]:
+    """Models the signed-in Claude plan offers, as reported by Claude Code."""
+    from open_notebook.ai.claude_code import list_models
+
+    return [
+        DiscoveredModel(
+            name=m["name"],
+            provider="claude_code",
+            model_type="language",
+            description=m.get("description") or None,
+        )
+        for m in await list_models()
+    ]
+
+
 PROVIDER_DISCOVERY_FUNCTIONS = {
     "openai": discover_openai_models,
     "anthropic": discover_anthropic_models,
+    "claude_code": discover_claude_code_models,
     "google": discover_google_models,
     "ollama": discover_ollama_models,
     "omlx": discover_omlx_models,

@@ -20,6 +20,22 @@ A source install runs four processes, each in its own terminal:
 - **Docker**, to run SurrealDB
 - **ffmpeg**, for audio and video sources and podcasts (`brew install ffmpeg`, `sudo apt install ffmpeg`, or `winget install Gyan.FFmpeg`)
 
+## Run without Docker
+
+To use Open Notebook on your own machine without Docker, `scripts/run-local.sh` runs all four processes for you. It needs the [`surreal`](https://surrealdb.com/docs/surrealdb/installation) binary (v2) on your `PATH` instead of Docker, plus uv and Node.js.
+
+```bash
+uv sync --extra claude-code       # the extra adds Claude through your Claude plan
+(cd frontend && npm ci)
+scripts/run-local.sh init         # creates .env with a generated password and key
+scripts/run-local.sh start        # builds the web UI on first run
+uv run python scripts/setup_check.py --configure
+```
+
+Then open http://localhost:8502 and sign in with `OPEN_NOTEBOOK_PASSWORD` from `.env`. Everything listens on `127.0.0.1` only, and the script refuses to start without a password. The database lives in `data/surreal` and logs in `data/logs`. `scripts/run-local.sh stop` stops everything; `status` shows what runs; `dev` starts the Next.js dev server on port 3000 instead of the built UI.
+
+`setup_check.py --configure` sets up [Claude through your Claude plan](../5-CONFIGURATION/claude-code.md); without `--configure` it only checks the setup. Run it whenever something doesn't work.
+
 ## 1. Clone the repository
 
 ```bash
