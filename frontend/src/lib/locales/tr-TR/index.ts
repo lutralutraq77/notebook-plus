@@ -457,6 +457,7 @@ export const trTR = {
     deleteSession: "Oturumu Sil",
     deleteSessionDesc: "Bu sohbet oturumunu silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.",
     sendPlaceholder: "Kaynaklarınız hakkında herhangi bir şey sorun...",
+    jumpToLatest: "En son mesaja git",
     findPassages: "Bu defterde bölümleri bul",
     passagesFor: "“{{query}}” için bölümler",
     send: "Mesajı gönder",

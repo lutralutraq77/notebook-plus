@@ -39,6 +39,7 @@ export function ModalProvider() {
         }}
         notebookId="" // Will need to be fetched or handled in Phase 9
         note={modalId ? { id: modalId, title: null, content: null } : undefined}
+        highlightQuote={modalQuote}
       />
 
       {/* Source Insight Modal */}

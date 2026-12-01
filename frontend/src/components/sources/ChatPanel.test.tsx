@@ -291,7 +291,8 @@ describe('ChatPanel long conversations', () => {
 
     expect(screen.getByText('message 11')).toBeInTheDocument()
     expect(screen.queryByText('message 0')).not.toBeInTheDocument()
-    expect(await screen.findByText('message 0')).toBeInTheDocument()
+    // Older messages arrive a few at a time (slower under coverage).
+    expect(await screen.findByText('message 0', {}, { timeout: 5000 })).toBeInTheDocument()
   })
 
   it('shows a loading state, not the empty state, while the conversation loads', () => {
@@ -299,6 +300,43 @@ describe('ChatPanel long conversations', () => {
 
     expect(screen.getByRole('status', { name: 'common.loading' })).toBeInTheDocument()
     expect(screen.queryByText('chat.startConversationSource')).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatPanel jump to the latest message', () => {
+  const conversation = [
+    { id: 'q', type: 'human' as const, content: 'question' },
+    { id: 'a', type: 'ai' as const, content: 'a long answer' },
+  ]
+  const rect = (bottom: number) => ({ bottom, top: 0, left: 0, right: 0, width: 0, height: bottom, x: 0, y: 0, toJSON() {} })
+
+  it('appears only once the end of the last message is out of view, and goes to the end', async () => {
+    const { container } = render(
+      <ChatPanel messages={conversation} isStreaming={false} contextIndicators={null} onSendMessage={vi.fn()} />
+    )
+    const viewport = container.querySelector('[data-radix-scroll-area-viewport]') as HTMLElement
+    const texts = container.querySelectorAll('[data-chat-text]')
+    const lastText = texts[texts.length - 1] as HTMLElement
+    let top = 0
+    Object.defineProperty(viewport, 'scrollTop', { configurable: true, get: () => top, set: (v) => { top = v } })
+    Object.defineProperty(viewport, 'scrollHeight', { configurable: true, value: 2000 })
+    Object.defineProperty(viewport, 'clientHeight', { configurable: true, value: 500 })
+    viewport.getBoundingClientRect = () => rect(500)
+
+    // The last message ends inside the view: no button.
+    lastText.getBoundingClientRect = () => rect(480)
+    fireEvent.scroll(viewport)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.queryByRole('button', { name: 'chat.jumpToLatest' })).not.toBeInTheDocument()
+
+    // Scrolled up so its end is below the view: the button shows.
+    lastText.getBoundingClientRect = () => rect(900)
+    fireEvent.scroll(viewport)
+    fireEvent.click(await screen.findByRole('button', { name: 'chat.jumpToLatest' }))
+
+    // It glides to the end, then follows new text again.
+    await waitFor(() => expect(top).toBe(2000))
+    expect(screen.queryByRole('button', { name: 'chat.jumpToLatest' })).not.toBeInTheDocument()
   })
 })
 

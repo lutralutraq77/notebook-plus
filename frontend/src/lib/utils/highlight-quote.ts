@@ -43,6 +43,9 @@ function normalize(text: string, dropPunctuation: boolean): { value: string; map
   return { value, map }
 }
 
+// LaTeX maths in a quote: $…$, $$…$$, \(…\) and \[…\].
+const MATH = /\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]/g
+
 /** Character offsets of `quote` in `text`, or null. */
 export function findQuoteOffsets(text: string, quote: string): [number, number] | null {
   for (const loose of [false, true]) {
@@ -52,7 +55,36 @@ export function findQuoteOffsets(text: string, quote: string): [number, number] 
     const at = hay.value.indexOf(needle)
     if (at !== -1) return [hay.map[at], hay.map[at + needle.length - 1] + 1]
   }
-  return null
+  return findAroundMaths(text, quote)
+}
+
+/**
+ * Typeset maths reads differently from its LaTeX ("$|a_n| \\le M$" shows as
+ * ∣aₙ∣ ≤ M), so a quote with formulas is matched by the text around them:
+ * every piece of ordinary text, in order, close together. The match runs from
+ * the first piece to the last, taking in the formulas between them.
+ */
+function findAroundMaths(text: string, quote: string): [number, number] | null {
+  if (!quote.match(MATH) && !quote.includes('$')) return null
+  const pieces = quote
+    .split(MATH)
+    .map((piece) => piece.split('$')[0]) // a formula cut off at the end of a passage
+    .map((piece) => normalize(piece, true).value)
+    .filter((piece) => piece.length >= 3)
+  if (!pieces.length) return null
+  const hay = normalize(text, true)
+  let from = 0
+  let start = -1
+  let end = -1
+  for (const piece of pieces) {
+    const at = hay.value.indexOf(piece, from)
+    // Each piece must follow the previous one closely (only a formula between).
+    if (at === -1 || (start !== -1 && at - end > 120)) return null
+    if (start === -1) start = at
+    end = at + piece.length
+    from = end
+  }
+  return [hay.map[start], hay.map[end - 1] + 1]
 }
 
 function textPositions(container: Node): { text: string; positions: Position[] } {
@@ -74,8 +106,9 @@ function textPositions(container: Node): { text: string; positions: Position[] }
 
 const HIGHLIGHT_NAME = 'citation-quote'
 
-/** Highlight `quote` inside `container` and scroll it into view. Returns whether it was found. */
-export function highlightQuote(container: HTMLElement, quote: string): boolean {
+/** Highlight `quote` inside `container` and (unless `scroll` is false) scroll
+ * it into view. Returns whether it was found. */
+export function highlightQuote(container: HTMLElement, quote: string, { scroll = true } = {}): boolean {
   const { text, positions } = textPositions(container)
   const offsets = findQuoteOffsets(text, quote)
   if (!offsets) return false
@@ -91,9 +124,30 @@ export function highlightQuote(container: HTMLElement, quote: string): boolean {
   if (css?.highlights && HighlightCtor) {
     css.highlights.set(HIGHLIGHT_NAME, new HighlightCtor(range))
   }
-  const target = start.node.parentElement
-  target?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  if (scroll) scrollToRange(container, range)
   return true
+}
+
+/** Bring the start of the passage near the top third of the scrolling view.
+ * (Centring the element it starts in fails for a long paragraph: the passage
+ * can start well above the centre of a PDF's one big paragraph.) */
+function scrollToRange(container: HTMLElement, range: Range): void {
+  // The nearest ancestor that really scrolls vertically (an element that only
+  // scrolls sideways also reports overflow-y: auto).
+  let scroller: HTMLElement | null = container
+  while (
+    scroller &&
+    !(/(auto|scroll)/.test(getComputedStyle(scroller).overflowY) && scroller.scrollHeight > scroller.clientHeight)
+  ) {
+    scroller = scroller.parentElement
+  }
+  const first = typeof range.getClientRects === 'function' ? range.getClientRects()[0] : undefined
+  if (!scroller || !first) {
+    range.startContainer.parentElement?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    return
+  }
+  const view = scroller.getBoundingClientRect()
+  scroller.scrollTo?.({ top: scroller.scrollTop + first.top - view.top - view.height / 4, behavior: 'smooth' })
 }
 
 export function clearQuoteHighlight(): void {

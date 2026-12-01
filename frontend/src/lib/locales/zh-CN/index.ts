@@ -457,6 +457,7 @@ export const zhCN = {
     deleteSession: "删除会话",
     deleteSessionDesc: "确定要删除此聊天会话吗？此操作无法撤销。",
     sendPlaceholder: "向您的来源提问...",
+    jumpToLatest: "跳到最新消息",
     findPassages: "在此笔记本中查找段落",
     passagesFor: "“{{query}}”的相关段落",
     send: "发送消息",

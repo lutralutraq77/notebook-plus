@@ -457,6 +457,7 @@ export const caES = {
     deleteSession: "Suprimeix la sessió",
     deleteSessionDesc: "Segur que vols suprimir aquesta sessió de xat? Aquesta acció no es pot desfer.",
     sendPlaceholder: "Pregunta qualsevol cosa sobre les teves fonts...",
+    jumpToLatest: "Ves a l'últim missatge",
     findPassages: "Troba passatges en aquesta llibreta",
     passagesFor: "Passatges per a «{{query}}»",
     send: "Envia el missatge",

@@ -457,6 +457,7 @@ export const plPL = {
     deleteSession: "Usuń sesję",
     deleteSessionDesc: "Czy na pewno chcesz usunąć tę sesję czatu? Tej operacji nie można cofnąć.",
     sendPlaceholder: "Zapytaj o cokolwiek dotyczące swoich źródeł...",
+    jumpToLatest: "Przejdź do najnowszej wiadomości",
     findPassages: "Znajdź fragmenty w tym notatniku",
     passagesFor: "Fragmenty dla „{{query}}”",
     send: "Wyślij wiadomość",

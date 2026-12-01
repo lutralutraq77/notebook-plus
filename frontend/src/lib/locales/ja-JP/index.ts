@@ -457,6 +457,7 @@ export const jaJP = {
     deleteSession: "セッションを削除",
     deleteSessionDesc: "このチャットセッションを削除しますか？この操作は元に戻せません。",
     sendPlaceholder: "ソースについて何でも質問してください...",
+    jumpToLatest: "最新のメッセージへ移動",
     findPassages: "このノートブックから該当箇所を探す",
     passagesFor: "「{{query}}」の該当箇所",
     send: "メッセージを送信",

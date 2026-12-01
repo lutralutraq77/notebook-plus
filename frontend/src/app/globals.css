@@ -149,6 +149,10 @@
   --gold: #a97b12;
   --gold-deep: #7c5a05;
   --gold-tint: #f3ead3;
+  /* A found or cited passage, marked in the text (::highlight): a light
+     highlighter yellow, nearly opaque, with dark text in both themes. */
+  --mark: rgba(255, 240, 150, 0.9);
+  --mark-ink: #1d1b16;
 
   --teal: #0e7268;
   --teal-deep: #095a51;
@@ -311,6 +315,8 @@
   --gold: #cfa13e;
   --gold-deep: #ddb55f;
   --gold-tint: #322b1b;
+  --mark: rgba(255, 240, 150, 0.9);
+  --mark-ink: #1d1b16;
   --teal: #3fb3a5;
   --teal-deep: #64c5b9;
   --teal-tint: #16302c;
@@ -450,11 +456,11 @@
   }
 }
 
-/* A cited passage in the source viewer (quoted citations, QuoteFinder). */
+/* A cited or found passage in the source viewer (QuoteFinder): a marker-pen
+   colour that stands out in both themes, like a <mark>. */
 ::highlight(citation-quote) {
-  background-color: var(--gold-tint);
-  text-decoration: underline 2px var(--gold);
-  text-underline-offset: 3px;
+  background-color: var(--mark);
+  color: var(--mark-ink);
 }
 
 /* Wide display maths scrolls sideways instead of widening the page (phones). */

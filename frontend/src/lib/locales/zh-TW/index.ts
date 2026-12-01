@@ -457,6 +457,7 @@ export const zhTW = {
     deleteSession: "刪除對話",
     deleteSessionDesc: "確定要刪除此聊天會話嗎？此操作無法撤銷。",
     sendPlaceholder: "向您的來源提問...",
+    jumpToLatest: "跳到最新訊息",
     findPassages: "在此筆記本中尋找段落",
     passagesFor: "「{{query}}」的相關段落",
     send: "傳送訊息",

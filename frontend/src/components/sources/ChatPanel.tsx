@@ -9,7 +9,8 @@ import { PaneHeader } from '@/components/notebooks/CollapsibleColumn'
 import { HeaderButton } from '@/components/layout/HeaderBar'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { Bot, User, Send, Loader2, FileText, Lightbulb, StickyNote, Clock, Search, X } from 'lucide-react'
+import { ArrowDown, Bot, User, Send, Loader2, FileText, Lightbulb, StickyNote, Clock, Search, X } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer'
 import {
   SourceChatMessage,
@@ -44,6 +45,24 @@ const FIRST_MESSAGES = 4
 const MORE_MESSAGES = 2
 // Within this distance of the end, the conversation follows new text.
 const FOLLOW_DISTANCE = 80
+// How long "Jump to the latest message" glides.
+const JUMP_MS = 320
+
+/** Bottom of the last line of text in `el`: the rectangle of its last text
+ * node only, so it stays cheap on a long answer or a full passages card. */
+function lastLineBottom(el: Element): number {
+  let end: Node = el
+  while (end.lastChild) end = end.lastChild
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+  walker.currentNode = end
+  let text: Node | null = end.nodeType === Node.TEXT_NODE ? end : walker.previousNode()
+  while (text && !text.textContent?.trim()) text = walker.previousNode()
+  if (!text) return el.getBoundingClientRect().bottom
+  const range = document.createRange()
+  range.selectNodeContents(text)
+  const lines = typeof range.getClientRects === 'function' ? Array.from(range.getClientRects()) : []
+  return lines.length ? Math.max(...lines.map((line) => line.bottom)) : el.getBoundingClientRect().bottom
+}
 
 interface ChatPanelProps {
   messages: SourceChatMessage[]
@@ -138,6 +157,14 @@ export function ChatPanel({
   // follows new text only while the reader is at the end.
   const followRef = useRef(true)
   const fromBottomRef = useRef(0)
+  // "Jump to the latest message" shows once the end of the last message (or
+  // of the passages card) is out of view.
+  const [showJump, setShowJump] = useState(false)
+  // Whether the found-passages card is open (read by the scroll handlers).
+  const passagesOpenRef = useRef(false)
+  // The jump's glide: its animation frame, and whether it is running.
+  const jumpFrameRef = useRef(0)
+  const jumpingRef = useRef(false)
   const viewport = useCallback(
     () => scrollAreaRef.current?.querySelector<HTMLDivElement>('[data-radix-scroll-area-viewport]') ?? null,
     []
@@ -146,22 +173,85 @@ export function ChatPanel({
     const el = viewport()
     const content = contentRef.current
     if (!el || !content) return
+    // Whether the last line of the last message (or passages card) is cut off.
+    const lastTextHidden = () => {
+      if (el.scrollHeight - el.scrollTop - el.clientHeight < 8) return false // at the end
+      const texts = content.querySelectorAll('[data-chat-text]')
+      const last = texts[texts.length - 1]
+      if (!last) return false
+      return lastLineBottom(last) > el.getBoundingClientRect().bottom + 2
+    }
     const remember = () => {
       fromBottomRef.current = el.scrollHeight - el.scrollTop
-      followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_DISTANCE
+      if (jumpingRef.current) return // the glide to the end decides when it is done
+      // Not while found passages are open: opening their lists grows the card,
+      // which must not pull the view down past what is being read.
+      followRef.current =
+        !passagesOpenRef.current && el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_DISTANCE
+      setShowJump(lastTextHidden())
     }
-    el.addEventListener('scroll', remember, { passive: true })
+    // At most once per frame: scroll events can come several times a frame.
+    let frame = 0
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; remember() })
+    }
+    // Scrolling by hand stops a glide to the end.
+    const stopJump = () => {
+      if (!jumpingRef.current) return
+      cancelAnimationFrame(jumpFrameRef.current)
+      jumpingRef.current = false
+      remember()
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    el.addEventListener('wheel', stopJump, { passive: true })
+    el.addEventListener('touchstart', stopJump, { passive: true })
+    el.addEventListener('pointerdown', stopJump, { passive: true })
     // Content grows as replies stream in, maths fonts load and older messages
     // are drawn: keep the end in view while following.
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       if (followRef.current) el.scrollTop = el.scrollHeight
       fromBottomRef.current = el.scrollHeight - el.scrollTop
+      setShowJump(lastTextHidden())
     })
     observer?.observe(content)
     return () => {
-      el.removeEventListener('scroll', remember)
+      cancelAnimationFrame(frame)
+      el.removeEventListener('scroll', onScroll)
+      el.removeEventListener('wheel', stopJump)
+      el.removeEventListener('touchstart', stopJump)
+      el.removeEventListener('pointerdown', stopJump)
       observer?.disconnect()
     }
+  }, [viewport])
+  // A short glide to the end (about a third of a second, easing out). From far
+  // up it starts two screens above the end, so it never crawls through a long
+  // conversation; with reduced motion it jumps.
+  const jumpToLatest = useCallback(() => {
+    const el = viewport()
+    if (!el) return
+    setShowJump(false)
+    cancelAnimationFrame(jumpFrameRef.current)
+    const end = () => el.scrollHeight - el.clientHeight
+    const finish = () => {
+      jumpingRef.current = false
+      followRef.current = true
+      el.scrollTop = el.scrollHeight
+    }
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      finish()
+      return
+    }
+    if (end() - el.scrollTop > el.clientHeight * 2) el.scrollTop = end() - el.clientHeight * 2
+    const from = el.scrollTop
+    const started = performance.now()
+    jumpingRef.current = true
+    const step = () => {
+      const t = Math.min(1, Math.max(0, (performance.now() - started) / JUMP_MS))
+      el.scrollTop = from + (end() - from) * (1 - (1 - t) ** 3)
+      if (t < 1 && jumpingRef.current) jumpFrameRef.current = requestAnimationFrame(step)
+      else if (jumpingRef.current) finish()
+    }
+    jumpFrameRef.current = requestAnimationFrame(step)
   }, [viewport])
   // A newly opened conversation starts at its end.
   useLayoutEffect(() => {
@@ -184,14 +274,17 @@ export function ChatPanel({
     el.scrollTop = followRef.current ? el.scrollHeight : el.scrollHeight - fromBottomRef.current
   }, [from, viewport])
 
-  // A notebook chat also finds passages (the magnifier or Alt+Enter in the
-  // composer): they show as a card at the end of the conversation and are
+  // A notebook chat also finds passages (the magnifier or Ctrl+Shift+Enter in
+  // the composer): they show as a card at the end of the conversation and are
   // never saved to it.
   const canSearch = contextType === 'notebook' && !!notebookId
   const { mutate: runSearch, reset: resetSearch, data: searchData, isPending: searching } = useSearch()
   const { data: modelDefaults } = useModelDefaults()
   const searchByMeaning = !!modelDefaults?.default_embedding_model
   const [passagesQuery, setPassagesQuery] = useState<string | null>(null)
+  useEffect(() => {
+    passagesOpenRef.current = passagesQuery !== null
+  }, [passagesQuery])
   const handleSearch = useCallback(
     (query: string) => {
       if (!notebookId) return
@@ -255,7 +348,8 @@ export function ChatPanel({
       <CardContent className="flex-1 flex flex-col min-h-0 p-0">
         {/* Radix wraps content in a display:table div that grows to the widest
             line; block keeps messages within the panel on narrow screens. */}
-        <ScrollArea className="flex-1 min-h-0 px-4 [&_[data-radix-scroll-area-viewport]>div]:!block" ref={scrollAreaRef}>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+        <ScrollArea className="flex-1 min-h-0 px-4 [&_[data-radix-scroll-area-viewport]]:overscroll-contain [&_[data-radix-scroll-area-viewport]>div]:!block" ref={scrollAreaRef}>
           <div ref={contentRef} className="space-y-4 py-4">
             {messages.length === 0 && loadingMessages ? (
               <div className="flex justify-center py-8 text-muted-foreground" role="status" aria-label={t('common.loading')}>
@@ -293,7 +387,7 @@ export function ChatPanel({
               </div>
             )}
             {passagesQuery && (
-              <div ref={passagesRef} data-testid="chat-passages" className="rounded-lg border bg-card p-3">
+              <div ref={passagesRef} data-testid="chat-passages" data-chat-text className="rounded-lg border bg-card p-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <span className="truncate text-sm font-medium">{t('chat.passagesFor', { query: passagesQuery })}</span>
                   <Button
@@ -319,6 +413,22 @@ export function ChatPanel({
             )}
           </div>
         </ScrollArea>
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={jumpToLatest}
+          aria-label={t('chat.jumpToLatest')}
+          title={t('chat.jumpToLatest')}
+          aria-hidden={!showJump}
+          tabIndex={showJump ? 0 : -1}
+          className={cn(
+            'absolute bottom-3 right-4 size-9 rounded-full bg-card shadow-lift transition-opacity duration-150',
+            showJump ? 'opacity-100' : 'pointer-events-none opacity-0'
+          )}
+        >
+          <ArrowDown className="h-4 w-4" />
+        </Button>
+        </div>
 
         {/* Context Indicators */}
         {contextIndicators && (
@@ -517,6 +627,7 @@ const ChatMessage = memo(function ChatMessage({
       )}
       <div className="flex flex-col gap-2 max-w-[85%] sm:max-w-[80%] min-w-0">
         <div
+          data-chat-text
           className={`rounded-lg px-3 sm:px-4 py-2 border min-w-0 overflow-hidden ${
             message.type === 'human'
               ? 'bg-muted'

@@ -457,6 +457,7 @@ export const bnIN = {
     deleteSession: "সেশন মুছে ফেলুন",
     deleteSessionDesc: "আপনি কি নিশ্চিত এই চ্যাট সেশন মুছে ফেলতে চান? এই কাজটি পুনরায় করা যাবে না।",
     sendPlaceholder: "আপনার উৎসগুলি সম্পর্কে যেকোন কিছু জিজ্ঞাসা করুন...",
+    jumpToLatest: "সর্বশেষ বার্তায় যান",
     findPassages: "এই নোটবুকে অংশ খুঁজুন",
     passagesFor: "“{{query}}”-এর অংশ",
     send: "বার্তা পাঠান",

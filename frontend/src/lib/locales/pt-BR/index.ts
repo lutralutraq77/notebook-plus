@@ -457,6 +457,7 @@ export const ptBR = {
     deleteSession: "Excluir Sessão",
     deleteSessionDesc: "Tem certeza que deseja excluir esta sessão de chat? Esta ação não pode ser desfeita.",
     sendPlaceholder: "Pergunte qualquer coisa sobre suas fontes...",
+    jumpToLatest: "Ir para a última mensagem",
     findPassages: "Encontrar trechos neste caderno",
     passagesFor: "Trechos para “{{query}}”",
     send: "Enviar mensagem",

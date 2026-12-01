@@ -457,6 +457,7 @@ export const esES = {
     deleteSession: "Eliminar sesión",
     deleteSessionDesc: "¿Estás seguro de que quieres eliminar esta sesión de chat? Esta acción no se puede deshacer.",
     sendPlaceholder: "Pregunta cualquier cosa sobre tus fuentes...",
+    jumpToLatest: "Ir al último mensaje",
     findPassages: "Buscar pasajes en este cuaderno",
     passagesFor: "Pasajes para «{{query}}»",
     send: "Enviar mensaje",

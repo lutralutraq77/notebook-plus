@@ -460,6 +460,7 @@ export const deDE = {
     deleteSession: "Sitzung löschen",
     deleteSessionDesc: "Möchtest du diese Chat-Sitzung wirklich löschen? Diese Aktion kann nicht rückgängig gemacht werden.",
     sendPlaceholder: "Frage etwas zu deinen Quellen...",
+    jumpToLatest: "Zur neuesten Nachricht springen",
     findPassages: "Passagen in diesem Notizbuch finden",
     passagesFor: "Passagen zu „{{query}}“",
     send: "Nachricht senden",

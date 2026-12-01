@@ -83,7 +83,7 @@ On desktop the Notes and Sources columns can be collapsed by clicking the colour
 
 ### Chat column
 
-Notebook chat with the sources and notes in context. **Sessions** opens your saved chat sessions, the model button picks a model for the session, and the panel shows how much content is in context. Send with **Ctrl+Enter** (**⌘+Enter** on Mac). See [Chat Effectively](chat-effectively.md).
+Notebook chat with the sources and notes in context. **Sessions** opens your saved chat sessions, the model button picks a model for the session, and the panel shows how much content is in context. Send with **Ctrl+Enter** (**⌘+Enter** on Mac). The conversation follows new text while you are at its end; once you scroll up far enough that the last message's end is out of view, a round **↓** button (Jump to the latest message) appears at the bottom right and glides back to the end. See [Chat Effectively](chat-effectively.md).
 
 ---
 

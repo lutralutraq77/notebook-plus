@@ -1,7 +1,7 @@
 'use client'
 
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { ContentUnavailable } from '@/components/common/ContentUnavailable'
 import { isNotFoundError } from '@/lib/utils/error-handler'
+import { clearQuoteHighlight, highlightQuote as markPassage } from '@/lib/utils/highlight-quote'
 
 const createNoteSchema = z.object({
   title: z.string().optional(),
@@ -28,9 +29,11 @@ interface NoteEditorDialogProps {
   onOpenChange: (open: boolean) => void
   notebookId: string
   note?: { id: string; title: string | null; content: string | null }
+  /** A passage to highlight in the preview (opened from a search result). */
+  highlightQuote?: string | null
 }
 
-export function NoteEditorDialog({ open, onOpenChange, notebookId, note }: NoteEditorDialogProps) {
+export function NoteEditorDialog({ open, onOpenChange, notebookId, note, highlightQuote }: NoteEditorDialogProps) {
   const { t } = useTranslation()
   const createNote = useCreateNote()
   const updateNote = useUpdateNote()
@@ -68,6 +71,38 @@ export function NoteEditorDialog({ open, onOpenChange, notebookId, note }: NoteE
   })
   const watchTitle = useWatch({ control, name: 'title' })
   const [isEditorFullscreen, setIsEditorFullscreen] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+
+  // Opened from search: mark the passage that matched in the live preview and
+  // scroll to it. The editor loads on demand and its preview re-draws itself
+  // (after opening, and as you type), which drops the mark: re-mark whenever
+  // the mark is gone and the passage is still there. Only the first mark scrolls.
+  useEffect(() => {
+    const root = formRef.current
+    if (!open || !highlightQuote || !fetchedNote || !root) return
+    let scrolled = false
+    let frame = 0
+    const marked = () => {
+      const current = (globalThis as { CSS?: { highlights?: Map<string, Iterable<Range>> } }).CSS?.highlights?.get('citation-quote')
+      return !!current && [...current].some((range) => range.startContainer.isConnected && !range.collapsed)
+    }
+    const mark = () => {
+      frame = 0
+      if (scrolled && marked()) return
+      const preview = root.querySelector<HTMLElement>('.w-md-editor-preview .wmde-markdown')
+      if (preview?.textContent?.trim() && markPassage(preview, highlightQuote, { scroll: !scrolled })) scrolled = true
+    }
+    const observer = new MutationObserver(() => {
+      if (!frame) frame = requestAnimationFrame(mark)
+    })
+    observer.observe(root, { childList: true, subtree: true, characterData: true })
+    mark()
+    return () => {
+      observer.disconnect()
+      cancelAnimationFrame(frame)
+      clearQuoteHighlight()
+    }
+  }, [open, highlightQuote, fetchedNote])
 
   useEffect(() => {
     if (!open) {
@@ -143,7 +178,7 @@ export function NoteEditorDialog({ open, onOpenChange, notebookId, note }: NoteE
             onClose={handleClose}
           />
         ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-1 min-h-0 flex-col min-w-0">
+        <form ref={formRef} onSubmit={handleSubmit(onSubmit)} className="flex flex-1 min-h-0 flex-col min-w-0">
           {isEditing && noteLoading ? (
             <div className="flex-1 flex items-center justify-center py-10">
               <span className="text-sm text-muted-foreground">{t('common.loading')}</span>

@@ -7,11 +7,13 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import type { SearchResponse } from '@/lib/types/search'
+import { bestPassage } from '@/lib/utils/best-passage'
 
 /**
- * Search hits, shared by the Ask and Search page and a notebook's search bar.
- * A title opens the item that matched; a passage of a source opens the source
- * with that passage highlighted.
+ * Search hits, shared by the Ask and Search page and a notebook's chat box.
+ * A title opens the item that matched; a passage of a source or a note opens
+ * it with that passage highlighted. A note matches as a whole, so it shows the
+ * part with the most of the search's words.
  */
 export function SearchResults({ data, query }: { data: SearchResponse; query: string }) {
   const { t } = useTranslation()
@@ -62,22 +64,23 @@ export function SearchResults({ data, query }: { data: SearchResponse; query: st
                       </CollapsibleTrigger>
                       {/* Passages stay short here: a note's match is the whole note */}
                       <CollapsibleContent className="mt-2 space-y-1">
-                        {result.matches.map((match, i) =>
-                          modalType === 'source' ? (
+                        {result.matches.map((match, i) => {
+                          const passage = modalType === 'note' ? bestPassage(match, query) : match
+                          return modalType === 'source' || (modalType === 'note' && passage) ? (
                             <button
                               key={i}
-                              onClick={() => openModal('source', id, { quote: match })}
+                              onClick={() => openModal(modalType, id, { quote: passage ?? undefined })}
                               title={t('searchPage.openAtPassage')}
                               className="block w-full text-left text-sm pl-6 py-1 border-l-2 border-muted line-clamp-4 hover:border-primary hover:text-foreground"
                             >
-                              {match}
+                              {passage}
                             </button>
                           ) : (
                             <div key={i} className="text-sm pl-6 py-1 border-l-2 border-muted line-clamp-4">
                               {match}
                             </div>
                           )
-                        )}
+                        })}
                       </CollapsibleContent>
                     </Collapsible>
                   )}

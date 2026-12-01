@@ -457,6 +457,7 @@ export const itIT = {
     deleteSession: "Elimina sessione",
     deleteSessionDesc: "Sei sicuro di voler eliminare questa sessione chat? Questa azione non può essere annullata.",
     sendPlaceholder: "Chiedi qualsiasi cosa sulle tue fonti...",
+    jumpToLatest: "Vai all'ultimo messaggio",
     findPassages: "Trova passaggi in questo taccuino",
     passagesFor: "Passaggi per «{{query}}»",
     send: "Invia messaggio",

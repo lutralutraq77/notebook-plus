@@ -457,6 +457,7 @@ export const frFR = {
     deleteSession: "Supprimer la session",
     deleteSessionDesc: "Êtes-vous sûr de vouloir supprimer cette session de chat ? Cette action est irréversible.",
     sendPlaceholder: "Posez n'importe quelle question sur vos sources...",
+    jumpToLatest: "Aller au dernier message",
     findPassages: "Trouver des passages dans ce carnet",
     passagesFor: "Passages pour « {{query}} »",
     send: "Envoyer le message",

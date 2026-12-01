@@ -26,7 +26,7 @@ How both work under the hood is explained in [AI Context & RAG](../2-CORE-CONCEP
    - **Notebooks**: pick notebooks to limit the search, or leave all unchecked to search everything.
    - **Options → Search In**: **Search Sources** and/or **Search Notes**.
 
-Results show how many were found; click a result to open the source, note or insight. Where available, a result also lists its **Matches** (the matching passages).
+Results show how many were found; click a result to open the source, note or insight. Where available, a result also lists its **Matches** (the matching passages); click a passage of a source to open the source scrolled to that passage, marked in yellow. A note matches as a whole, so its result shows the paragraph or item with the most of your search words; clicking it opens the note with that part marked in the preview.
 
 ### Exact words vs. by meaning
 
@@ -50,7 +50,7 @@ A notebook's chat box also finds passages. Type what you are looking for and cli
 
 - It searches that notebook's sources and notes: by meaning when an Embedding Model is set, otherwise by exact words.
 - The results appear as a card at the end of the conversation. They are not saved to the chat, and **✕** puts them away. Your text stays in the box, so you can still send it as a question.
-- Click a passage of a source to open the source at that passage.
+- Click a passage of a source to open the source scrolled to that passage, marked in yellow.
 
 ---
 

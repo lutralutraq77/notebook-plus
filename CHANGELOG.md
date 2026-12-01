@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Jump to the latest message** in a chat: a round ↓ button appears at the bottom right once you scroll up far enough that the last line of the last message is cut off, and glides back to the end (about a third of a second; instant with reduced motion). Chat scrolling no longer carries over to the page behind it.
 - **Readable maths from PDFs, with any model.** Settings → Content Processing → **Transcribe PDF maths with** sends each PDF page as an image to a language model you choose, which writes it out with LaTeX maths, so subscripts no longer land on their own lines in sources, search and quoted citations. New PDFs are transcribed when added; existing ones from the source's ⋮ menu (**Transcribe maths**), which also re-embeds them. A page whose transcription doesn't match its plain text keeps the plain text. Claude Code models now accept images.
 - **Run your transformations from Generate study material.** The notebook's **Generate** dialog lists every transformation you made after the study outputs, live from the Transformations page.
   - One runs over all the selected sources together, with clickable citations, and is saved as a note in a new **Transformations** group.
@@ -97,6 +98,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Typed errors keep their message.** Errors that already carry a user-facing message (such as a plan limit with its reset time) are no longer replaced by a generic one
 
 ### Fixed
+- **Opening a result's Matches in the chat's passages card no longer pulls the chat to the bottom**: the chat stops following new text while found passages are open, and the check for the jump button measures only the last line of text, so the lists open at once and stay in place.
+- **A passage opened from search or a citation is clearly marked**: the highlight was a faint tint that was nearly invisible in the dark theme; it is now a light highlighter yellow (nearly opaque, with dark text) in both themes, passages containing maths are found by the text around the formulas, and the source scrolls to where the passage starts (it used to centre the passage's whole paragraph, which in a long PDF paragraph could leave the start off screen).
+- **Notes found by search show and open at the part that matched**: a note matches as a whole, so the result now shows its paragraph or item with the most of the search's words; clicking it opens the note with that part marked in the preview (kept marked when the editor re-draws). Speaker notes in slide decks, which are never shown, are not picked. A note that matched by meaning only (none of the words) still opens normally.
 - **Rebuilding embeddings no longer marks every note and insight as just edited** (migration 32): re-indexing kept moving their "updated" time; edits still do.
 - **Rebuild embeddings can't be started twice by a second click**: the button stays disabled from the click until the rebuild ends (it used to come back for the 5 seconds before the first progress check), and progress shows at once.
 - **Opening a notebook no longer flashes "Start a conversation"** and then slides through the whole chat to the end: the conversation opens at its newest message, and follows new text only while you are at the end.
