@@ -812,6 +812,7 @@ export const deDE = {
     transcriptionModel: "PDF-Mathematik transkribieren mit",
     transcriptionModelHelp: "Ein Modell, das Bilder liest, wandelt jede PDF-Seite in Text mit korrekter Mathematik (LaTeX) um. Neue PDFs werden beim Hinzufügen transkribiert, vorhandene über ihr ⋮-Menü (Mathematik transkribieren). Verbraucht Kontingent oder Kosten des Modells, etwa eine Chatnachricht pro paar Seiten.",
     transcriptionOff: "Aus",
+    transcriptionDefault: "Standardmodell",
     formulasEnabled: "Formeln extrahieren",
     formulasHelp: "Extrahiert mathematische Formeln als strukturiertes Markup bei Verwendung der Docling-Engine. Erhöht die Verarbeitungszeit.",
     visionEnabled: "Bilder und Diagramme beschreiben",

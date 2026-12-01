@@ -809,6 +809,7 @@ export const itIT = {
     transcriptionModel: "Trascrivi la matematica dei PDF con",
     transcriptionModelHelp: "Un modello che legge le immagini trasforma ogni pagina PDF in testo con matematica corretta (LaTeX). I nuovi PDF vengono trascritti quando li aggiungi; quelli esistenti dal loro menu ⋮ (Trascrivi matematica). Consuma l'uso o il costo del modello, circa un messaggio di chat ogni poche pagine.",
     transcriptionOff: "Disattivato",
+    transcriptionDefault: "Modello predefinito",
     formulasEnabled: "Estrai formule",
     formulasHelp: "Estrae le formule matematiche come markup strutturato quando si usa il motore Docling. Aumenta il tempo di elaborazione.",
     visionEnabled: "Descrivi immagini e grafici",

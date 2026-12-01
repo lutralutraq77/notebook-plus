@@ -1365,8 +1365,10 @@ async def transcribe_source(source_id: str):
             "This source's PDF is no longer on disk (it may have been deleted "
             "after processing), so it can't be transcribed. Add the PDF again."
         )
+    from open_notebook.ai.pdf_transcription import transcription_model_id
+
     settings = await ContentSettings.get_instance(force_reload=True)
-    if not getattr(settings, "pdf_transcription_model", None):
+    if not await transcription_model_id(settings):
         raise ConfigurationError(
             "Choose a model to transcribe PDFs with in Settings → Content Processing."
         )

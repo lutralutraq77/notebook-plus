@@ -7,6 +7,13 @@ image (pypdfium2, no PyTorch) and sent to the transcription model chosen in
 Settings → Content Processing, which returns Markdown with LaTeX. A page is
 only used when its words match the page's plain extracted text; otherwise the
 plain text is kept for that page, so a misread can't replace the source.
+
+Scanned and handwritten pages (a picture or pen strokes, with no text or only
+an invisible OCR layer) have no trustworthy text to check against, so any
+reply is used for them.
+
+The setting is on by default ("default": the default transformation model);
+Off (unset) transcribes nothing.
 """
 
 import asyncio
@@ -39,6 +46,9 @@ CONCURRENCY = 3
 MIN_COVERAGE = 0.85
 MAX_ADDED = 0.25
 _RENDER_SCALE = 2.0  # 144 dpi: small text and subscripts stay legible
+# PDF text render modes that draw nothing: 3 = invisible (the OCR layer over a
+# scan), 7 = clip only.
+_INVISIBLE_TEXT = (3, 7)
 
 
 @dataclass
@@ -68,14 +78,40 @@ def page_matches(plain: str, transcribed: str) -> bool:
     return coverage >= MIN_COVERAGE and added <= MAX_ADDED
 
 
-def load_pages(path: str) -> List[tuple[str, bytes]]:
-    """Each page's plain text and a PNG image of it."""
+@dataclass
+class Page:
+    plain: str  # the page's extracted text (a scan's OCR layer, if any)
+    png: bytes
+    scanned: bool = False  # drawn, with no visible text
+
+
+def is_scanned(page: Any) -> bool:
+    """Whether a page is drawn (a scan, a photo, pen strokes) with no visible
+    text. Its extracted text is then empty or an OCR guess, so the text can't
+    be trusted."""
+    import pypdfium2.raw as pdfium_c
+
+    drawn = False
+    for obj in page.get_objects():
+        if obj.type != pdfium_c.FPDF_PAGEOBJ_TEXT:
+            drawn = True
+        elif pdfium_c.FPDFTextObj_GetTextRenderMode(obj.raw) not in _INVISIBLE_TEXT:
+            return False
+    return drawn
+
+
+def _open(path: str) -> Any:
     import pypdfium2 as pdfium
 
     try:
-        pdf = pdfium.PdfDocument(path)
+        return pdfium.PdfDocument(path)
     except Exception as e:
         raise InvalidInputError(f"This PDF can't be read: {e}") from e
+
+
+def load_pages(path: str) -> List[Page]:
+    """Each page's plain text, a PNG image of it, and whether it is scanned."""
+    pdf = _open(path)
     try:
         if len(pdf) > MAX_PAGES:
             raise InvalidInputError(
@@ -87,7 +123,7 @@ def load_pages(path: str) -> List[tuple[str, bytes]]:
             image = page.render(scale=_RENDER_SCALE).to_pil()
             buffer = io.BytesIO()
             image.save(buffer, format="PNG", optimize=True)
-            pages.append((text, buffer.getvalue()))
+            pages.append(Page(text, buffer.getvalue(), is_scanned(page)))
         return pages
     finally:
         pdf.close()
@@ -129,11 +165,14 @@ async def transcribe_pdf(path: str, model_id: str) -> TranscriptionResult:
         raise InvalidInputError("This PDF has no pages.")
     limit = asyncio.Semaphore(CONCURRENCY)
 
-    async def transcribe(number: int, plain: str, png: bytes) -> tuple[str, bool]:
+    async def transcribe(number: int, page: Page) -> tuple[str, bool]:
         async with limit:
             try:
                 response = await chat.ainvoke(
-                    [SystemMessage(content=system), page_message(number, total, png)]
+                    [
+                        SystemMessage(content=system),
+                        page_message(number, total, page.png),
+                    ]
                 )
             except OpenNotebookError:
                 raise
@@ -141,15 +180,16 @@ async def transcribe_pdf(path: str, model_id: str) -> TranscriptionResult:
                 error_class, message = classify_error(e)
                 raise error_class(message) from e
         text = _clean(response.content)
-        if page_matches(plain, text):
+        # A scan's own text is empty or an OCR guess: nothing to check against.
+        if page_matches("" if page.scanned else page.plain, text):
             return text, False
         logger.info(
             f"Transcribed page {number} doesn't match its text; keeping the plain text"
         )
-        return plain.strip(), True
+        return page.plain.strip(), True
 
     results = await asyncio.gather(
-        *(transcribe(i + 1, plain, png) for i, (plain, png) in enumerate(pages))
+        *(transcribe(i + 1, page) for i, page in enumerate(pages))
     )
     return TranscriptionResult(
         text="\n\n".join(text for text, _ in results if text),
@@ -159,6 +199,21 @@ async def transcribe_pdf(path: str, model_id: str) -> TranscriptionResult:
     )
 
 
-def transcription_model_id(settings: Any) -> Optional[str]:
+# The setting's value for "the default transformation model" (its default).
+DEFAULT_MODEL = "default"
+
+
+async def transcription_model_id(settings: Any) -> Optional[str]:
+    """The model that transcribes PDFs: the one chosen in Settings → Content
+    Processing, the default transformation (then chat) model for "default",
+    or None when transcription is Off."""
+    from open_notebook.ai.models import model_manager
+
     value = getattr(settings, "pdf_transcription_model", None)
-    return str(value) if value else None
+    if not value:
+        return None
+    if value != DEFAULT_MODEL:
+        return str(value)
+    defaults = await model_manager.get_defaults()
+    model_id = defaults.default_transformation_model or defaults.default_chat_model
+    return str(model_id) if model_id else None

@@ -809,6 +809,7 @@ export const enUS = {
     transcriptionModel: "Transcribe PDF maths with",
     transcriptionModelHelp: "A model that reads images turns each PDF page into text with proper maths (LaTeX). New PDFs are transcribed when added; existing ones from their ⋮ menu (Transcribe maths). Uses the model's usage or cost, about one chat message per few pages.",
     transcriptionOff: "Off",
+    transcriptionDefault: "Default model",
     formulasEnabled: "Extract formulas",
     formulasHelp: "Extract mathematical formulas as structured markup when using the Docling engine. Adds processing time.",
     visionEnabled: "Describe images and charts",

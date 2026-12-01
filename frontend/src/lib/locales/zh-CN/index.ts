@@ -809,6 +809,7 @@ export const zhCN = {
     transcriptionModel: "用此模型转写 PDF 数学",
     transcriptionModelHelp: "能读取图像的模型会把每页 PDF 转成带正确数学公式（LaTeX）的文本。新 PDF 在添加时转写；已有 PDF 可在其 ⋮ 菜单中选择“转写数学”。会消耗模型的额度或费用，大约每几页相当于一条聊天消息。",
     transcriptionOff: "关闭",
+    transcriptionDefault: "默认模型",
     formulasEnabled: "提取公式",
     formulasHelp: "使用 Docling 引擎时，将数学公式提取为结构化标记。会增加处理时间。",
     visionEnabled: "描述图片和图表",

@@ -809,6 +809,7 @@ export const caES = {
     transcriptionModel: "Transcriu les matemàtiques dels PDF amb",
     transcriptionModelHelp: "Un model que llegeix imatges converteix cada pàgina PDF en text amb matemàtiques correctes (LaTeX). Els PDF nous es transcriuen en afegir-los; els existents des del seu menú ⋮ (Transcriu les matemàtiques). Consumeix l'ús o el cost del model, aproximadament un missatge de xat per cada poques pàgines.",
     transcriptionOff: "Desactivat",
+    transcriptionDefault: "Model per defecte",
     formulasEnabled: "Extreu fórmules",
     formulasHelp: "Extreu fórmules matemàtiques com a marcatge estructurat quan s'utilitza el motor Docling. Augmenta el temps de processament.",
     visionEnabled: "Descriu imatges i gràfics",

@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -8,6 +9,7 @@ import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import type { SearchResponse } from '@/lib/types/search'
 import { bestPassage } from '@/lib/utils/best-passage'
+import { preloadMarkdownEditor } from '@/components/ui/markdown-editor'
 
 /**
  * Search hits, shared by the Ask and Search page and a notebook's chat box.
@@ -18,6 +20,11 @@ import { bestPassage } from '@/lib/utils/best-passage'
 export function SearchResults({ data, query }: { data: SearchResponse; query: string }) {
   const { t } = useTranslation()
   const { openModal } = useModalManager()
+  // A note opens in the editor: have its code ready before the first click.
+  const opensNotes = data.results.some((result) => result.id.startsWith('note:'))
+  useEffect(() => {
+    if (opensNotes) preloadMarkdownEditor()
+  }, [opensNotes])
 
   return (
     <div className="space-y-3">

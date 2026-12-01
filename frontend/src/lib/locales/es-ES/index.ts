@@ -810,6 +810,7 @@ export const esES = {
     transcriptionModel: "Transcribir matemáticas de PDF con",
     transcriptionModelHelp: "Un modelo que lee imágenes convierte cada página PDF en texto con matemáticas correctas (LaTeX). Los PDF nuevos se transcriben al añadirlos; los existentes desde su menú ⋮ (Transcribir matemáticas). Consume uso o coste del modelo, aproximadamente un mensaje de chat por cada pocas páginas.",
     transcriptionOff: "Desactivado",
+    transcriptionDefault: "Modelo predeterminado",
     formulasEnabled: "Extraer fórmulas",
     formulasHelp: "Extrae fórmulas matemáticas como marcado estructurado al usar el motor Docling. Aumenta el tiempo de procesamiento.",
     visionEnabled: "Describir imágenes y gráficos",

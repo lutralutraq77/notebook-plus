@@ -401,7 +401,7 @@ async def transcribe_source_command(
     if not path or not path.lower().endswith(".pdf") or not os.path.exists(path):
         raise InvalidInputError("This source has no PDF file on disk to transcribe.")
     settings = await ContentSettings.get_instance(force_reload=True)
-    model_id = transcription_model_id(settings)
+    model_id = await transcription_model_id(settings)
     if not model_id:
         raise ConfigurationError(
             "Choose a model to transcribe PDFs with in Settings → Content Processing."

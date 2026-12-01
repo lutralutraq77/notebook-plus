@@ -809,6 +809,7 @@ export const plPL = {
     transcriptionModel: "Transkrybuj matematykę z PDF za pomocą",
     transcriptionModelHelp: "Model czytający obrazy zamienia każdą stronę PDF na tekst z poprawną matematyką (LaTeX). Nowe pliki PDF są transkrybowane przy dodawaniu, istniejące z menu ⋮ (Transkrybuj matematykę). Zużywa limit lub koszt modelu, około jednej wiadomości czatu na kilka stron.",
     transcriptionOff: "Wyłączone",
+    transcriptionDefault: "Model domyślny",
     formulasEnabled: "Wyodrębnij wzory",
     formulasHelp: "Wyodrębnia wzory matematyczne jako ustrukturyzowany zapis przy użyciu silnika Docling. Wydłuża czas przetwarzania.",
     visionEnabled: "Opisuj obrazy i wykresy",

@@ -75,10 +75,11 @@ class ContentSettings(RecordModel):
         ),
     )
     pdf_transcription_model: Optional[str] = Field(
-        None,
+        "default",
         description=(
-            "Language model that reads images, used by a source's Transcribe "
-            "maths action to turn PDF pages into Markdown with LaTeX. Unset: off."
+            "Language model that reads images, used to turn PDF pages into "
+            "Markdown with LaTeX (new PDFs and a source's Transcribe maths "
+            'action). "default": the default transformation model. Unset: off.'
         ),
     )
     youtube_preferred_languages: Optional[List[str]] = Field(

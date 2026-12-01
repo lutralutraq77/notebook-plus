@@ -809,6 +809,7 @@ export const jaJP = {
     transcriptionModel: "PDF の数式を文字起こしするモデル",
     transcriptionModelHelp: "画像を読めるモデルが PDF の各ページを正しい数式（LaTeX）付きのテキストに変換します。新しい PDF は追加時に、既存の PDF は ⋮ メニュー（数式を文字起こし）から変換します。モデルの利用枠または費用を消費します（数ページでチャット 1 回分程度）。",
     transcriptionOff: "オフ",
+    transcriptionDefault: "既定のモデル",
     formulasEnabled: "数式を抽出する",
     formulasHelp: "Doclingエンジン使用時に、数式を構造化されたマークアップとして抽出します。処理時間が増加します。",
     visionEnabled: "画像とグラフを説明する",

@@ -47,6 +47,25 @@ function DialogOverlay({
   )
 }
 
+/**
+ * The dim layer behind a dialog: a plain element, not Radix's Overlay. Radix's
+ * one locks page scrolling by adding a style sheet to the page on open and
+ * removing it on close, which makes the browser re-style every element - on a
+ * long chat full of maths, most of a second each way. The app's page never
+ * scrolls as a whole (the shell is h-dvh, overflow hidden), so the lock does
+ * nothing here. This layer still covers and blocks the page, and a click on it
+ * still closes the dialog (it is outside the content).
+ */
+export function DialogBackdrop({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden
+      data-slot="dialog-overlay"
+      className={cn('animate-in fade-in-0 duration-150 fixed inset-0 z-50 bg-black/35', className)}
+    />
+  )
+}
+
 const DialogContent = ({
   className,
   children,
@@ -58,7 +77,7 @@ const DialogContent = ({
   const { t } = useTranslation()
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogBackdrop />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         aria-describedby={undefined}

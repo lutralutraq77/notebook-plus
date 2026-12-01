@@ -5,6 +5,7 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
+import { DialogBackdrop } from '@/components/ui/dialog'
 
 function AlertDialog({
   ...props
@@ -50,7 +51,9 @@ function AlertDialogContent({
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
   return (
     <AlertDialogPortal>
-      <AlertDialogOverlay />
+      {/* A plain layer, not Radix's Overlay: see DialogBackdrop (no page-wide
+          re-style on every open and close). */}
+      <DialogBackdrop className="bg-black/50" />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"
         className={cn(

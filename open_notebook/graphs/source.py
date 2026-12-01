@@ -321,19 +321,37 @@ async def content_process(state: SourceState) -> dict:
         logger.warning(f"content-core extraction failed ({type(e).__name__}): {e}")
         raise _extraction_error(e, url) from e
 
+    # A scanned or handwritten PDF extracts as nothing (or OCR noise), so
+    # transcription runs before the emptiness check below.
+    file_path = content_state.get("file_path")
+    reading_error: Optional[Exception] = None
+    if file_path and str(file_path).lower().endswith(".pdf"):
+        processed, reading_error = await _transcribe_if_enabled(
+            str(file_path), processed
+        )
+
     # Since content-core 2.2, empty content means the source was genuinely
     # empty; extraction failures raise (handled above).
     if not processed.content or not processed.content.strip():
         if url and _is_youtube_url(url):
             raise ValueError(_YOUTUBE_NO_TRANSCRIPT_MESSAGE)
+        if reading_error is not None:
+            raise ValueError(
+                "This PDF has no text to extract (it may be scanned or "
+                f"handwritten), and transcribing its pages failed: {reading_error}. "
+                "Check the PDF transcription model in Settings → Content "
+                "Processing, then retry."
+            )
+        if file_path and str(file_path).lower().endswith(".pdf"):
+            raise ValueError(
+                "This PDF has no text to extract; it may be scanned or "
+                "handwritten. Turn on PDF transcription in Settings → Content "
+                "Processing, then retry."
+            )
         raise ValueError(
             "Could not extract any text content from this source. "
             "The content may be empty, inaccessible, or in an unsupported format."
         )
-
-    file_path = content_state.get("file_path")
-    if file_path and str(file_path).lower().endswith(".pdf"):
-        processed = await _transcribe_if_enabled(str(file_path), processed)
 
     # content-core 2.x no longer deletes the uploaded source file after
     # extraction (the delete_source flag it used to honor is gone). Preserve the
@@ -350,10 +368,15 @@ async def content_process(state: SourceState) -> dict:
     return {"extraction": processed}
 
 
-async def _transcribe_if_enabled(file_path: str, processed: Any) -> Any:
-    """With a transcription model set (Settings → Content Processing), use the
-    model's Markdown + LaTeX for a PDF instead of the plain extraction. Runs
-    before an auto-delete removes the file; a failure keeps the plain text."""
+async def _transcribe_if_enabled(
+    file_path: str, processed: Any
+) -> tuple[Any, Optional[Exception]]:
+    """With PDF transcription on (Settings → Content Processing; on by
+    default), use the model's Markdown + LaTeX for a PDF instead of the plain
+    extraction. Runs before an auto-delete removes the file, and before the
+    emptiness check, since a scanned or handwritten PDF extracts as nothing.
+    A failure keeps the plain text and is returned for the error message when
+    nothing is left."""
     from open_notebook.ai.pdf_transcription import (
         transcribe_pdf,
         transcription_model_id,
@@ -361,20 +384,20 @@ async def _transcribe_if_enabled(file_path: str, processed: Any) -> Any:
 
     try:
         settings = await ContentSettings.get_instance(force_reload=True)
-        model_id = transcription_model_id(settings)
+        model_id = await transcription_model_id(settings)
         if not model_id:
-            return processed
+            return processed, None
         result = await transcribe_pdf(file_path, model_id)
     except Exception as e:
         logger.warning(f"PDF transcription failed; keeping the extracted text: {e}")
-        return processed
+        return processed, e
     if not result.text.strip():
-        return processed
+        return processed, None
     logger.info(
         f"Transcribed {result.pages} PDF pages in {result.seconds:.0f}s "
         f"(plain text kept for pages {result.plain_pages or 'none'})"
     )
-    return processed.model_copy(update={"content": result.text})
+    return processed.model_copy(update={"content": result.text}), None
 
 
 async def save_source(state: SourceState) -> dict:

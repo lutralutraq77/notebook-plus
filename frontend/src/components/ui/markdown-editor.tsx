@@ -11,10 +11,14 @@ import type { PluggableList } from 'unified'
 import { useTheme } from '@/lib/stores/theme-store'
 import { KATEX_OPTIONS } from '@/lib/utils/katex-options'
 
-const MDEditor = dynamic(
-  () => import('@uiw/react-md-editor').then((mod) => mod.default),
-  { ssr: false }
-)
+const loadEditor = () => import('@uiw/react-md-editor').then((mod) => mod.default)
+const MDEditor = dynamic(loadEditor, { ssr: false })
+
+/** Fetch the editor's code ahead of time (it is large and loaded on demand),
+ * e.g. while search results that open notes are on screen. */
+export function preloadMarkdownEditor(): void {
+  void loadEditor().catch(() => {})
+}
 
 // Render `$...$` / `$$...$$` math in the live preview. @uiw/react-md-editor
 // concatenates these with its defaults (gfm, prism, raw), so syntax

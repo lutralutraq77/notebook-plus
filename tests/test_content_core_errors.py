@@ -157,3 +157,50 @@ def test_value_error_is_permanent_for_process_source():
     command = registry.get_command("open_notebook", "process_source")
     assert command is not None
     assert ValueError in command.retry_config.stop_on
+
+
+@pytest.mark.asyncio
+async def test_a_handwritten_pdf_is_read_before_the_empty_check(tmp_path):
+    """iPad notes are pen strokes with no text: content-core returns nothing,
+    so the pages are read with a model instead of failing the source."""
+    empty = SimpleNamespace(
+        title="Lecture", content="", model_copy=lambda update: SimpleNamespace(**update)
+    )
+    read = SimpleNamespace(title="Lecture", content="## Eigenvectors")
+    with patch.object(
+        source_graph,
+        "_transcribe_if_enabled",
+        new=AsyncMock(return_value=(read, None)),
+    ):
+        result = await _run(
+            {"file_path": "/tmp/notes.pdf"}, AsyncMock(return_value=empty)
+        )
+    assert result["extraction"].content == "## Eigenvectors"
+
+
+@pytest.mark.asyncio
+async def test_a_handwritten_pdf_that_cant_be_read_says_why():
+    empty = SimpleNamespace(title="Lecture", content="")
+    with (
+        patch.object(
+            source_graph,
+            "_transcribe_if_enabled",
+            new=AsyncMock(return_value=(empty, RuntimeError("usage limit reached"))),
+        ),
+        pytest.raises(ValueError, match="handwritten.*usage limit reached"),
+    ):
+        await _run({"file_path": "/tmp/notes.pdf"}, AsyncMock(return_value=empty))
+
+
+@pytest.mark.asyncio
+async def test_an_empty_pdf_with_transcription_off_points_to_the_setting():
+    empty = SimpleNamespace(title="Lecture", content="")
+    with (
+        patch.object(
+            source_graph,
+            "_transcribe_if_enabled",
+            new=AsyncMock(return_value=(empty, None)),
+        ),
+        pytest.raises(ValueError, match="Turn on PDF transcription"),
+    ):
+        await _run({"file_path": "/tmp/notes.pdf"}, AsyncMock(return_value=empty))

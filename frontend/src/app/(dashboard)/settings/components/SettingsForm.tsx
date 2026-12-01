@@ -269,6 +269,7 @@ export function SettingsForm() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value="default">{t('settings.transcriptionDefault')}</SelectItem>
                     <SelectItem value="off">
                       <span className="text-muted-foreground">{t('settings.transcriptionOff')}</span>
                     </SelectItem>

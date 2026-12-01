@@ -456,6 +456,16 @@
   }
 }
 
+/* Radix modal layers (dialogs, selects) set pointer-events: none on <body>
+   while open so the page behind ignores clicks. pointer-events is inherited,
+   so that re-styles every element on the page each time a dialog opens or
+   closes: on a long chat full of maths, about 0.7 s of freeze each way. Every
+   dialog here has an overlay that already blocks the page (and menus are
+   non-modal), so body keeps auto. */
+body {
+  pointer-events: auto !important;
+}
+
 /* A cited or found passage in the source viewer (QuoteFinder): a marker-pen
    colour that stands out in both themes, like a <mark>. */
 ::highlight(citation-quote) {

@@ -809,6 +809,7 @@ export const zhTW = {
     transcriptionModel: "用此模型轉寫 PDF 數學",
     transcriptionModelHelp: "能讀取影像的模型會把每頁 PDF 轉成帶正確數學公式（LaTeX）的文字。新 PDF 在加入時轉寫；既有 PDF 可在其 ⋮ 選單中選擇「轉寫數學」。會消耗模型的額度或費用，大約每幾頁相當於一則聊天訊息。",
     transcriptionOff: "關閉",
+    transcriptionDefault: "預設模型",
     formulasEnabled: "擷取公式",
     formulasHelp: "使用 Docling 引擎時，將數學公式擷取為結構化標記。會增加處理時間。",
     visionEnabled: "描述圖片和圖表",

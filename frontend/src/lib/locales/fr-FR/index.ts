@@ -809,6 +809,7 @@ export const frFR = {
     transcriptionModel: "Transcrire les maths des PDF avec",
     transcriptionModelHelp: "Un modèle qui lit les images transforme chaque page PDF en texte avec des maths correctes (LaTeX). Les nouveaux PDF sont transcrits à l'ajout ; les existants depuis leur menu ⋮ (Transcrire les maths). Consomme l'usage ou le coût du modèle, environ un message de chat pour quelques pages.",
     transcriptionOff: "Désactivé",
+    transcriptionDefault: "Modèle par défaut",
     formulasEnabled: "Extraire les formules",
     formulasHelp: "Extrait les formules mathématiques sous forme de balisage structuré avec le moteur Docling. Augmente le temps de traitement.",
     visionEnabled: "Décrire les images et les graphiques",

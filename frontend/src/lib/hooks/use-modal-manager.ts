@@ -1,48 +1,56 @@
 'use client'
 
 import { useCallback } from 'react'
-import { useRouter, useSearchParams, usePathname } from 'next/navigation'
+import { useSearchParams } from 'next/navigation'
 
 export type ModalType = 'source' | 'note' | 'insight'
 
+/**
+ * Put the modal state in the address with the browser's own history, which
+ * Next.js keeps in sync with useSearchParams: no router navigation, so no
+ * server round trip and no transition. Reads the current address when called,
+ * so the functions below never change identity.
+ */
+function pushModalParams(update: (params: URLSearchParams) => void) {
+  const params = new URLSearchParams(window.location.search)
+  update(params)
+  const query = params.toString()
+  window.history.pushState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}`)
+}
+
 export function useModalManager() {
-  const router = useRouter()
   const searchParams = useSearchParams()
-  const pathname = usePathname()
 
   // Read current modal state from URL params
   const modalType = searchParams?.get('modal') as ModalType | null
   const modalId = searchParams?.get('id')
-  // A citation's quote to highlight in the opened source (quoted citations).
+  // A citation's or search result's passage to highlight in the opened item.
   const modalQuote = searchParams?.get('q') ?? null
 
   /**
-   * Open a modal by updating URL params without navigation
-   * @param type - Type of modal to open (source, note, insight)
-   * @param id - ID of the content to display
+   * Open a modal (source, note, insight), optionally at a passage.
+   *
+   * Stable on purpose: chat messages receive handlers built on it, and a new
+   * function on every address change made opening or closing any dialog
+   * redraw the whole conversation (Markdown and maths) - seconds on a long one.
    */
-  // Memoized so consumers can safely use it as a dependency (e.g. useCallback /
-  // React.memo props) without re-creating handlers on every render.
   const openModal = useCallback((type: ModalType, id: string, options?: { quote?: string }) => {
-    const params = new URLSearchParams(searchParams?.toString() || '')
-    params.set('modal', type)
-    params.set('id', id)
-    if (options?.quote) params.set('q', options.quote)
-    else params.delete('q')
-    // Use scroll: false to prevent page from scrolling when modal state changes
-    router.push(`${pathname}?${params.toString()}`, { scroll: false })
-  }, [router, searchParams, pathname])
+    pushModalParams((params) => {
+      params.set('modal', type)
+      params.set('id', id)
+      if (options?.quote) params.set('q', options.quote)
+      else params.delete('q')
+    })
+  }, [])
 
-  /**
-   * Close the currently open modal by removing modal params from URL
-   */
+  /** Close the currently open modal by removing its params from the address. */
   const closeModal = useCallback(() => {
-    const params = new URLSearchParams(searchParams?.toString() || '')
-    params.delete('modal')
-    params.delete('id')
-    params.delete('q')
-    router.push(`${pathname}?${params.toString()}`, { scroll: false })
-  }, [router, searchParams, pathname])
+    pushModalParams((params) => {
+      params.delete('modal')
+      params.delete('id')
+      params.delete('q')
+    })
+  }, [])
 
   return {
     modalType,

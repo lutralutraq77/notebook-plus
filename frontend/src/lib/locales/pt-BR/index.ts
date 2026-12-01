@@ -809,6 +809,7 @@ export const ptBR = {
     transcriptionModel: "Transcrever matemática de PDF com",
     transcriptionModelHelp: "Um modelo que lê imagens transforma cada página do PDF em texto com matemática correta (LaTeX). PDFs novos são transcritos ao serem adicionados; os existentes pelo menu ⋮ (Transcrever matemática). Usa o consumo ou custo do modelo, cerca de uma mensagem de chat a cada poucas páginas.",
     transcriptionOff: "Desativado",
+    transcriptionDefault: "Modelo padrão",
     formulasEnabled: "Extrair fórmulas",
     formulasHelp: "Extrai fórmulas matemáticas como marcação estruturada ao usar o mecanismo Docling. Aumenta o tempo de processamento.",
     visionEnabled: "Descrever imagens e gráficos",

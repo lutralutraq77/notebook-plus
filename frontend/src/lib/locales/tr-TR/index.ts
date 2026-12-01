@@ -809,6 +809,7 @@ export const trTR = {
     transcriptionModel: "PDF matematiğini şununla yazıya dök",
     transcriptionModelHelp: "Görselleri okuyan bir model her PDF sayfasını doğru matematikle (LaTeX) metne dönüştürür. Yeni PDF'ler eklenirken, mevcut olanlar ⋮ menüsünden (Matematiği yazıya dök) işlenir. Modelin kullanımını veya maliyetini harcar, birkaç sayfa başına yaklaşık bir sohbet mesajı.",
     transcriptionOff: "Kapalı",
+    transcriptionDefault: "Varsayılan model",
     formulasEnabled: "Formülleri çıkar",
     formulasHelp: "Docling motoru kullanılırken matematiksel formülleri yapılandırılmış biçimde çıkarır. İşleme süresini artırır.",
     visionEnabled: "Görüntüleri ve grafikleri açıkla",

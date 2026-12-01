@@ -257,18 +257,36 @@ describe('SettingsForm PDF transcription model', () => {
     mockCapabilities({ docling_available: true, crawl4ai_available: true })
   })
 
-  it('offers Off and the language models, and saves the chosen one', async () => {
+  it('offers the default model, Off and the language models, and saves the chosen one', async () => {
     const mutateAsync = vi.fn()
     ;(useUpdateSettings as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
     render(<SettingsForm />)
 
     const picker = screen.getByRole('combobox', { name: 'transcription model' })
-    expect([...picker.querySelectorAll('option')].map((o) => o.value)).toEqual(['off', 'model:claude'])
+    expect([...picker.querySelectorAll('option')].map((o) => o.value)).toEqual(['default', 'off', 'model:claude'])
     fireEvent.change(picker, { target: { value: 'model:claude' } })
     fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
     expect(mutateAsync.mock.calls[0][0]).toEqual(expect.objectContaining({ pdf_transcription_model: 'model:claude' }))
+  })
+
+  it('starts on the default model and saves Off as an empty value', async () => {
+    const mutateAsync = vi.fn()
+    ;(useUpdateSettings as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    ;(useSettings as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: { ...settingsData, pdf_transcription_model: 'default' },
+      isLoading: false,
+      error: null,
+    })
+    render(<SettingsForm />)
+
+    expect(screen.getByRole('combobox', { name: 'transcription model' })).toHaveValue('default')
+    fireEvent.change(screen.getByRole('combobox', { name: 'transcription model' }), { target: { value: 'off' } })
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    expect(mutateAsync.mock.calls[0][0]).toEqual(expect.objectContaining({ pdf_transcription_model: '' }))
   })
 })
 
