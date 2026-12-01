@@ -291,6 +291,12 @@ async def test_credential(credential_id: str) -> dict:
             success, message = await check_codex_login()
             return {"provider": provider, "success": success, "message": message}
 
+        if provider == "local":
+            from open_notebook.ai.local_embedding import check_ready
+
+            success, message = await check_ready()
+            return {"provider": provider, "success": success, "message": message}
+
         if provider == "ollama":
             base_url = config.get("base_url", "http://localhost:11434")
             success, message = await _test_ollama_connection(base_url)
@@ -448,6 +454,19 @@ async def discover_with_config(provider: str, config: dict) -> List[dict]:
         return [
             {"name": m["name"], "provider": "codex", "model_type": "language"}
             for m in await list_codex_models()
+        ]
+
+    if provider == "local":
+        from open_notebook.ai.local_embedding import list_models as list_local_models
+
+        return [
+            {
+                "name": m["name"],
+                "provider": "local",
+                "model_type": "embedding",
+                "description": m["description"],
+            }
+            for m in list_local_models()
         ]
 
     # Static model lists for providers without a listing API

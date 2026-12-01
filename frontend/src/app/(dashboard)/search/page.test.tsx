@@ -79,17 +79,45 @@ const mockUseSearchParams = vi.mocked(useSearchParams)
 const mockUseAsk = vi.mocked(useAsk)
 const openModal = vi.fn()
 const sendAsk = vi.fn()
+const reset = vi.fn()
+const mutate = vi.fn()
 
-function mockModelDefaults(defaults: { default_chat_model: string; default_tools_model?: string | null }) {
+function mockModelDefaults(defaults: {
+  default_chat_model: string
+  default_tools_model?: string | null
+  default_embedding_model?: string | null
+}) {
   mockUseModelDefaults.mockReturnValue({
     data: { default_embedding_model: 'model:embedding', ...defaults },
     isLoading: false,
   } as unknown as ReturnType<typeof useModelDefaults>)
 }
 
+function mockAnswer(finalAnswer: string | null) {
+  mockUseAsk.mockReturnValue({
+    sendAsk,
+    isStreaming: false,
+    strategy: null,
+    answers: [],
+    finalAnswer,
+    error: null,
+    reset,
+  })
+}
+
+function typeQuery(value = 'What is new?') {
+  const box = screen.getByRole('textbox', { name: 'common.accessibility.searchKB' })
+  fireEvent.change(box, { target: { value } })
+  return box
+}
+
 function askQuestion() {
-  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'What is new?' } })
+  typeQuery()
   fireEvent.click(screen.getByRole('button', { name: 'searchPage.ask' }))
+}
+
+function openOptions() {
+  fireEvent.click(screen.getByRole('button', { name: 'searchPage.options' }))
 }
 
 describe('SearchPage', () => {
@@ -102,15 +130,7 @@ describe('SearchPage', () => {
       data: undefined,
       isLoading: false,
     } as ReturnType<typeof useModelDefaults>)
-    mockUseAsk.mockReturnValue({
-      sendAsk,
-      isStreaming: false,
-      strategy: null,
-      answers: [],
-      finalAnswer: null,
-      error: null,
-      reset: vi.fn(),
-    })
+    mockAnswer(null)
     mockUseSearch.mockReturnValue({
       data: {
         results: [{
@@ -125,7 +145,7 @@ describe('SearchPage', () => {
         search_type: 'text',
       },
       isPending: false,
-      mutate: vi.fn(),
+      mutate,
     } as unknown as ReturnType<typeof useSearch>)
     mockUseModalManager.mockReturnValue({ openModal } as unknown as ReturnType<typeof useModalManager>)
   })
@@ -138,56 +158,106 @@ describe('SearchPage', () => {
     expect(openModal).toHaveBeenCalledWith('insight', 'matched-insight')
   })
 
-  it.each([undefined, null, 'model:embedding'])(
-    'keeps Ask usable without an embedding model and says it uses keyword search (%s)',
-    (embeddingModel) => {
-      mockUseSearchParams.mockReturnValue(
-        new URLSearchParams('mode=ask') as ReturnType<typeof useSearchParams>,
-      )
-      mockUseModelDefaults.mockReturnValue({
-        data: {
-          default_chat_model: 'model:chat',
-          default_embedding_model: embeddingModel,
-        },
-        isLoading: false,
-      } as ReturnType<typeof useModelDefaults>)
+  it('has one box for both, with no Ask/Search tabs', () => {
+    mockModelDefaults({ default_chat_model: 'model:chat' })
+    render(<SearchPage />)
 
+    expect(screen.getAllByRole('textbox')).toHaveLength(1)
+    expect(screen.queryByRole('tab')).not.toBeInTheDocument()
+    expect(screen.getByText('searchPage.keysHint')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'searchPage.ask' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'common.accessibility.searchKBBtn' })).toBeInTheDocument()
+  })
+
+  it.each([undefined, null, 'model:embedding'])(
+    'says Ask and search match words when there is no embedding model (%s)',
+    (embeddingModel) => {
+      mockModelDefaults({ default_chat_model: 'model:chat', default_embedding_model: embeddingModel })
       render(<SearchPage />)
 
-      expect(screen.getByText('searchPage.pressToSubmit')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'searchPage.ask' })).toBeInTheDocument()
       if (embeddingModel) {
         expect(screen.queryByText('searchPage.noEmbeddingModel')).not.toBeInTheDocument()
+        expect(screen.getByRole('radiogroup', { name: 'searchPage.searchMode' })).toBeInTheDocument()
       } else {
         expect(screen.getByText('searchPage.noEmbeddingModel')).toBeInTheDocument()
+        expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
       }
     },
   )
+
+  it('Enter searches by meaning when an embedding model is set, without asking', () => {
+    mockModelDefaults({ default_chat_model: 'model:chat' })
+    render(<SearchPage />)
+
+    fireEvent.keyDown(typeQuery('limits of sequences'), { key: 'Enter' })
+
+    expect(mutate).toHaveBeenCalledTimes(1)
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ query: 'limits of sequences', type: 'vector' }))
+    expect(sendAsk).not.toHaveBeenCalled()
+  })
+
+  it('searches exact words when chosen, or when there is no embedding model', () => {
+    mockModelDefaults({ default_chat_model: 'model:chat' })
+    const { unmount } = render(<SearchPage />)
+    fireEvent.click(screen.getByRole('radio', { name: 'searchPage.exactWords' }))
+    fireEvent.keyDown(typeQuery(), { key: 'Enter' })
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'text' }))
+    unmount()
+
+    mockModelDefaults({ default_chat_model: 'model:chat', default_embedding_model: null })
+    render(<SearchPage />)
+    fireEvent.keyDown(typeQuery(), { key: 'Enter' })
+    expect(mutate).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'text' }))
+  })
+
+  it('Shift+Enter adds a line instead of searching or asking', () => {
+    mockModelDefaults({ default_chat_model: 'model:chat' })
+    render(<SearchPage />)
+
+    fireEvent.keyDown(typeQuery(), { key: 'Enter', shiftKey: true })
+
+    expect(mutate).not.toHaveBeenCalled()
+    expect(sendAsk).not.toHaveBeenCalled()
+  })
+
+  it('a new search clears the answer to an earlier question', () => {
+    mockModelDefaults({ default_chat_model: 'model:chat' })
+    mockAnswer('An earlier answer')
+    render(<SearchPage />)
+
+    fireEvent.keyDown(typeQuery('something else'), { key: 'Enter' })
+
+    expect(reset).toHaveBeenCalledTimes(1)
+    expect(mutate).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['search', 1, 0],
+    ['ask', 1, 1],
+  ])('opening with ?mode=%s runs it (search calls %i, ask calls %i)', (mode, searches, asks) => {
+    mockUseSearchParams.mockReturnValue(
+      new URLSearchParams(`q=limits&mode=${mode}`) as ReturnType<typeof useSearchParams>,
+    )
+    mockModelDefaults({ default_chat_model: 'model:chat' })
+    render(<SearchPage />)
+
+    expect(screen.getByRole('textbox')).toHaveValue('limits')
+    expect(mutate).toHaveBeenCalledTimes(searches)
+    expect(sendAsk).toHaveBeenCalledTimes(asks)
+  })
 
   describe.each([
     { name: 'Ctrl+Enter', modifiers: { ctrlKey: true } },
     { name: 'Cmd+Enter', modifiers: { metaKey: true } },
   ])('$name', ({ modifiers }) => {
     it.each([undefined, null, '', 'model:embedding'])(
-      'submits with or without an embedding model (%s)',
+      'asks, and searches for the passages below the answer (%s)',
       (embeddingModel) => {
-        mockUseSearchParams.mockReturnValue(
-          new URLSearchParams('mode=ask') as ReturnType<typeof useSearchParams>,
-        )
-        mockUseModelDefaults.mockReturnValue({
-          data: {
-            default_chat_model: 'model:chat',
-            default_embedding_model: embeddingModel,
-          },
-          isLoading: false,
-        } as ReturnType<typeof useModelDefaults>)
-
+        mockModelDefaults({ default_chat_model: 'model:chat', default_embedding_model: embeddingModel })
         render(<SearchPage />)
 
         const question = 'What is in this notebook?'
-        const input = screen.getByRole('textbox', { name: 'common.accessibility.enterQuestion' })
-        fireEvent.change(input, { target: { value: question } })
-        fireEvent.keyDown(input, { key: 'Enter', ...modifiers })
+        fireEvent.keyDown(typeQuery(question), { key: 'Enter', ...modifiers })
 
         expect(sendAsk).toHaveBeenCalledTimes(1)
         expect(sendAsk).toHaveBeenCalledWith(
@@ -195,22 +265,21 @@ describe('SearchPage', () => {
           { strategy: 'model:chat', answer: 'model:chat', finalAnswer: 'model:chat' },
           { notebookIds: [] },
         )
+        expect(mutate).toHaveBeenCalledWith(expect.objectContaining({
+          query: question,
+          type: embeddingModel ? 'vector' : 'text',
+        }))
       },
     )
   })
 
   describe('Ask default models', () => {
-    beforeEach(() => {
-      mockUseSearchParams.mockReturnValue(
-        new URLSearchParams('mode=ask') as ReturnType<typeof useSearchParams>,
-      )
-    })
-
     it('uses the tools model for every stage when one is set', () => {
       mockModelDefaults({ default_chat_model: 'model:chat', default_tools_model: 'model:tools' })
       render(<SearchPage />)
 
       askQuestion()
+      openOptions()
 
       expect(sendAsk).toHaveBeenCalledWith(
         'What is new?',
@@ -232,6 +301,7 @@ describe('SearchPage', () => {
       render(<SearchPage />)
 
       askQuestion()
+      openOptions()
 
       expect(sendAsk).toHaveBeenCalledWith(
         'What is new?',

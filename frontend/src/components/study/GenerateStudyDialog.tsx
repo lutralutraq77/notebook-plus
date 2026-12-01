@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { BookOpen, Brain, FileText, HelpCircle, Layers, ListChecks, Loader2, Network, Presentation, type LucideIcon } from 'lucide-react'
+import { BookOpen, Brain, FileText, HelpCircle, Layers, ListChecks, Loader2, Network, Presentation, Shuffle, type LucideIcon } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import {
   Dialog,
   DialogContent,
@@ -15,6 +16,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { useGenerateStudyOutput } from '@/lib/hooks/use-study'
+import { useTransformations } from '@/lib/hooks/use-transformations'
 import type { NoteResponse, SourceListResponse } from '@/lib/types/api'
 import { STUDY_KINDS, type StudyKind } from '@/lib/types/study'
 import { STUDY_KIND_DESCRIPTION_KEYS, STUDY_KIND_LABEL_KEYS } from '@/lib/study/labels'
@@ -29,7 +31,7 @@ const ICONS: Record<StudyKind, LucideIcon> = {
   slides: Presentation,
 }
 
-export const STUDY_KIND_ICONS: Partial<Record<string, LucideIcon>> = ICONS
+export const STUDY_KIND_ICONS: Partial<Record<string, LucideIcon>> = { ...ICONS, transformation: Shuffle }
 
 interface GenerateStudyDialogProps {
   open: boolean
@@ -47,8 +49,13 @@ export function GenerateStudyDialog({
   onCreated,
 }: GenerateStudyDialogProps) {
   const { t } = useTranslation()
+  const router = useRouter()
   const generate = useGenerateStudyOutput(notebookId)
-  const [kind, setKind] = useState<StudyKind>('study_guide')
+  // A study kind, or the id of one of the user's transformations ("transformation:…")
+  const [choice, setChoice] = useState<string>('study_guide')
+  const { data: transformations = [] } = useTransformations()
+  // The built-in study transformations are the kinds above; list only the user's own.
+  const ownTransformations = useMemo(() => transformations.filter(tr => !tr.output_kind), [transformations])
   const ready = useMemo(
     () => sources.filter(s => !s.status || s.status === 'completed'),
     [sources]
@@ -67,8 +74,10 @@ export function GenerateStudyDialog({
   }
 
   const submit = () => {
+    const source_ids = ready.filter(s => selected.has(s.id)).map(s => s.id)
+    const isKind = (STUDY_KINDS as readonly string[]).includes(choice)
     generate.mutate(
-      { kind, source_ids: ready.filter(s => selected.has(s.id)).map(s => s.id) },
+      isKind ? { kind: choice as StudyKind, source_ids } : { transformation_id: choice, source_ids },
       {
         onSuccess: note => {
           onOpenChange(false)
@@ -88,30 +97,49 @@ export function GenerateStudyDialog({
 
         <fieldset className="space-y-2" disabled={generate.isPending}>
           <legend className="text-sm font-medium mb-2">{t('study.whatToMake')}</legend>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="radiogroup">
-            {STUDY_KINDS.map(k => {
-              const Icon = ICONS[k]
-              const active = kind === k
-              return (
-                <button
+          {/* One choice across both lists: a study output or one of the user's transformations */}
+          <div className="space-y-3" role="radiogroup" aria-label={t('study.whatToMake')}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {STUDY_KINDS.map(k => (
+                <ChoiceButton
                   key={k}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setKind(k)}
-                  className={cn(
-                    'flex items-start gap-3 rounded-md border p-3 text-left transition-colors',
-                    active ? 'border-fern bg-fern-tint' : 'hover:bg-accent/50'
-                  )}
-                >
-                  <Icon className={cn('h-5 w-5 mt-0.5 shrink-0', active ? 'text-fern' : 'text-muted-foreground')} />
-                  <span>
-                    <span className="block text-sm font-medium">{t(STUDY_KIND_LABEL_KEYS[k])}</span>
-                    <span className="block text-xs text-muted-foreground">{t(STUDY_KIND_DESCRIPTION_KEYS[k])}</span>
-                  </span>
-                </button>
-              )
-            })}
+                  icon={ICONS[k]}
+                  label={t(STUDY_KIND_LABEL_KEYS[k])}
+                  description={t(STUDY_KIND_DESCRIPTION_KEYS[k])}
+                  active={choice === k}
+                  onSelect={() => setChoice(k)}
+                />
+              ))}
+            </div>
+            <div className="flex items-center justify-between pt-1">
+              <span className="text-sm font-medium">{t('study.yourTransformations')}</span>
+              <button
+                type="button"
+                className="text-xs text-primary hover:underline"
+                onClick={() => {
+                  onOpenChange(false)
+                  router.push('/transformations')
+                }}
+              >
+                {t('study.manageTransformations')}
+              </button>
+            </div>
+            {ownTransformations.length === 0 ? (
+              <p className="text-xs text-muted-foreground">{t('study.noTransformationsHint')}</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {ownTransformations.map(tr => (
+                  <ChoiceButton
+                    key={tr.id}
+                    icon={Shuffle}
+                    label={tr.title || tr.name}
+                    description={tr.description}
+                    active={choice === tr.id}
+                    onSelect={() => setChoice(tr.id)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </fieldset>
 
@@ -167,5 +195,38 @@ export function GenerateStudyDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function ChoiceButton({
+  icon: Icon,
+  label,
+  description,
+  active,
+  onSelect,
+}: {
+  icon: LucideIcon
+  label: string
+  description?: string
+  active: boolean
+  onSelect: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      onClick={onSelect}
+      className={cn(
+        'flex items-start gap-3 rounded-md border p-3 text-left transition-colors',
+        active ? 'border-fern bg-fern-tint' : 'hover:bg-accent/50'
+      )}
+    >
+      <Icon className={cn('h-5 w-5 mt-0.5 shrink-0', active ? 'text-fern' : 'text-muted-foreground')} />
+      <span className="min-w-0">
+        <span className="block text-sm font-medium">{label}</span>
+        {description && <span className="block text-xs text-muted-foreground line-clamp-2">{description}</span>}
+      </span>
+    </button>
   )
 }

@@ -1,0 +1,3 @@
+-- Restore migrations 1 and 19: updated recomputed on every note/insight write.
+DEFINE FIELD OVERWRITE updated ON TABLE note DEFAULT time::now() VALUE time::now();
+DEFINE FIELD OVERWRITE updated ON TABLE source_insight DEFAULT time::now() VALUE time::now();

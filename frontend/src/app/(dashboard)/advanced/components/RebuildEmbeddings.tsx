@@ -49,21 +49,24 @@ export function RebuildEmbeddings() {
       clearInterval(pollingInterval)
     }
 
-    const interval = setInterval(async () => {
+    const check = async () => {
       try {
         const statusData = await embeddingApi.getRebuildStatus(cmdId)
         setStatus(statusData)
 
         // Stop polling if completed or failed
         if (statusData.status === 'completed' || statusData.status === 'failed') {
-          stopPolling()
+          clearInterval(interval)
+          setPollingInterval(null)
         }
       } catch (error) {
         console.error('Failed to fetch rebuild status:', error)
       }
-    }, 5000) // Poll every 5 seconds
-
+    }
+    const interval = setInterval(check, 5000) // Poll every 5 seconds
     setPollingInterval(interval)
+    // First check at once, so the progress shows without a 5 s wait
+    void check()
   }
 
   // Stop polling
@@ -101,6 +104,9 @@ export function RebuildEmbeddings() {
 
   const isAnyTypeSelected = includeSources || includeNotes || includeInsights
   const isRebuildActive = commandId && status && (status.status === 'queued' || status.status === 'running')
+  // From the click until the rebuild ends (also before its first status
+  // arrives), so a second click can't start it twice.
+  const rebuildStarted = !!commandId && status?.status !== 'completed' && status?.status !== 'failed'
 
   const progressData = status?.progress
   const stats = status?.stats
@@ -198,10 +204,10 @@ export function RebuildEmbeddings() {
 
             <Button
               onClick={handleStartRebuild}
-              disabled={!isAnyTypeSelected || rebuildMutation.isPending}
+              disabled={!isAnyTypeSelected || rebuildMutation.isPending || rebuildStarted}
               className="w-full"
             >
-              {rebuildMutation.isPending ? (
+              {rebuildMutation.isPending || rebuildStarted ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   {t('advanced.rebuild.starting')}

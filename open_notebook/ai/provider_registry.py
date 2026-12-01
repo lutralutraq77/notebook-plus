@@ -119,6 +119,14 @@ _PROVIDER_SPECS: Tuple[ProviderSpec, ...] = (
         modalities=_LANGUAGE_ONLY,
         docs_url="https://developers.openai.com/codex/auth",
     ),
+    # Embeddings computed on this computer (fastembed/ONNX, CPU), no key and
+    # offline after a one-time model download: see open_notebook/ai/local_embedding.py.
+    ProviderSpec(
+        name="local",
+        display_name="Local (built-in)",
+        modalities=("embedding",),
+        docs_url="https://github.com/lutralutraq77/notebook-plus/blob/main/docs/5-CONFIGURATION/local-embeddings.md",
+    ),
     ProviderSpec(
         name="google",
         display_name="Google AI",

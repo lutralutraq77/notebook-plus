@@ -9,6 +9,8 @@ export interface NotebookResponse {
   updated: string
   source_count: number
   note_count: number
+  /** When it was added to the sidebar's Quick access; null when it isn't there. */
+  quick_access_at?: string | null
 }
 
 export interface NoteResponse {
@@ -69,6 +71,8 @@ export interface SettingsResponse {
   docling_vision_url?: string | null
   docling_vision_model?: string | null
   docling_vision_prompt?: string | null
+  /** Model that transcribes PDF pages (Markdown + LaTeX); null = off. */
+  pdf_transcription_model?: string | null
   youtube_preferred_languages?: string[]
   quoted_citations?: boolean
 }
@@ -88,6 +92,8 @@ export interface UpdateNotebookRequest {
   name?: string
   description?: string
   archived?: boolean
+  /** Add to (true) or remove from (false) the sidebar's Quick access. */
+  quick_access?: boolean
 }
 
 export interface NotebookDeletePreview {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import { Check, ChevronLeft, ChevronRight, Menu } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,8 +34,9 @@ const SWATCH: Record<Theme, string> = {
 }
 
 /**
- * GNOME main menu (top of the sidebar): the style switcher, Language (slides
- * to its list inside the same menu), Keyboard Shortcuts and Sign Out.
+ * GNOME main menu (top of the sidebar): the style switcher, the app's
+ * preferences pages (Models, Settings, Advanced), Language (slides to its list
+ * inside the same menu), Keyboard Shortcuts and Sign Out.
  */
 export function MainMenu() {
   const { t, language, setLanguage } = useTranslation()
@@ -96,6 +98,16 @@ export function MainMenu() {
                   </DropdownMenuItem>
                 ))}
               </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href="/settings/models">{t('navigation.models')}</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/settings">{t('navigation.settings')}</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href="/advanced">{t('navigation.advanced')}</Link>
+              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={(e) => {

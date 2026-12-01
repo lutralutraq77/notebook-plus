@@ -267,4 +267,49 @@ describe('useNotebookChat', () => {
     expect(toast.error).toHaveBeenCalled()
     expect(result.current.messages).toEqual([])
   })
+
+  it('builds the context once the sources, notes and selections settle, not on every change', async () => {
+    vi.mocked(chatApi.listSessions).mockResolvedValue([])
+    const source = { id: 'source:1', title: 'Lecture' } as never
+    const note = { id: 'note:1', title: 'Summary' } as never
+    const { rerender } = renderHook((props: typeof params) => useNotebookChat(props), {
+      wrapper,
+      initialProps: params,
+    })
+    // What opening a notebook does: sources arrive, then notes, then selections.
+    rerender({ ...params, sources: [source] })
+    rerender({ ...params, sources: [source], notes: [note] })
+    rerender({
+      ...params,
+      sources: [source],
+      notes: [note],
+      contextSelections: { sources: { 'source:1': 'insights' }, notes: { 'note:1': 'full' } },
+    })
+
+    await waitFor(() => expect(chatApi.buildContext).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect(chatApi.buildContext).toHaveBeenCalledTimes(1)
+    expect(chatApi.buildContext).toHaveBeenCalledWith({
+      notebook_id: 'notebook:1',
+      context_config: { sources: { 'source:1': 'insights' }, notes: { 'note:1': 'full content' } },
+    })
+  })
+
+  it('reports the open conversation as loading until its messages are in', async () => {
+    vi.mocked(chatApi.listSessions).mockResolvedValue([session] as never)
+    let deliver: (value: unknown) => void = () => {}
+    vi.mocked(chatApi.getSession).mockReturnValue(new Promise((resolve) => { deliver = resolve }) as never)
+    const { result } = renderHook(() => useNotebookChat(params), { wrapper })
+
+    expect(result.current.loadingMessages).toBe(true)
+    await waitFor(() => expect(chatApi.getSession).toHaveBeenCalled())
+    expect(result.current.loadingMessages).toBe(true)
+
+    await act(async () => {
+      deliver({ ...session, messages: [{ id: 'm1', type: 'human', content: 'hi' }] })
+    })
+    await waitFor(() => expect(result.current.messages).toHaveLength(1))
+    expect(result.current.loadingMessages).toBe(false)
+  })
 })
+

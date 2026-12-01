@@ -4,7 +4,7 @@ import { QUERY_KEYS } from '@/lib/api/query-client'
 import { useToast } from '@/lib/hooks/use-toast'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getApiErrorKey } from '@/lib/utils/error-handler'
-import { CreateNotebookRequest, UpdateNotebookRequest } from '@/lib/types/api'
+import { CreateNotebookRequest, NotebookResponse, UpdateNotebookRequest } from '@/lib/types/api'
 
 export function useNotebooks(archived?: boolean) {
   return useQuery({
@@ -14,10 +14,20 @@ export function useNotebooks(archived?: boolean) {
 }
 
 export function useNotebook(id: string) {
+  const queryClient = useQueryClient()
   return useQuery({
     queryKey: QUERY_KEYS.notebook(id),
     queryFn: () => notebooksApi.get(id),
     enabled: !!id,
+    // Opened from a list that is already loaded: show its name at once
+    // instead of a blank page while the notebook itself loads.
+    placeholderData: () => {
+      for (const [, data] of queryClient.getQueriesData<NotebookResponse[]>({ queryKey: QUERY_KEYS.notebooks })) {
+        const found = Array.isArray(data) ? data.find((notebook) => notebook.id === id) : undefined
+        if (found) return found
+      }
+      return undefined
+    },
   })
 }
 

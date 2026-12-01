@@ -212,3 +212,26 @@ def test_pdf_subscript_lines_are_skipped_but_kept_in_the_excerpt():
     assert excerpt == "there exists N such n that |a - L| < epsilon"
     # Real words are never skipped.
     assert find_quote("there exists N such that it converges", pdf_text) is None
+
+
+@pytest.mark.parametrize(
+    "template,data",
+    [
+        ("chat/system", {"context": "x"}),
+        ("source_chat/system", {"context": "x"}),
+        ("ask/final_answer", {"question": "q", "answers": []}),
+        ("study/generate", {"instructions": "x", "kind": "study_guide"}),
+    ],
+)
+def test_quote_prompts_say_citations_must_not_stand_in_for_words(template, data):
+    """Quotes show as small numbers, so a sentence must read fully without them."""
+    from ai_prompter import Prompter
+
+    on = Prompter(prompt_template=template).render(
+        data={**data, "quote_citations": True}
+    )
+    off = Prompter(prompt_template=template).render(
+        data={**data, "quote_citations": False}
+    )
+    assert "small number" in on
+    assert "small number" not in off

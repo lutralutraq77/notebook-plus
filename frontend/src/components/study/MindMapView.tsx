@@ -9,6 +9,7 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { safeFileName } from '@/lib/study/anki'
 import {
   downloadBlob,
+  mindMapMath,
   type OutlineNode,
   protectMath,
   restoreMath,
@@ -38,7 +39,7 @@ export function MindMapView({ markdown, title }: { markdown: string; title: stri
         const { text, formulas } = protectMath(markdown)
         const { root } = new Transformer().transform(text)
         restoreMath(root as OutlineNode, formulas, (tex, display) =>
-          katex.default.renderToString(tex, { output: 'mathml', displayMode: display, throwOnError: false })
+          mindMapMath(katex.default.renderToString(tex, { output: 'mathml', displayMode: display, throwOnError: false }))
         )
         rootRef.current = root as OutlineNode
         mapRef.current?.destroy()

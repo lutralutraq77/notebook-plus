@@ -23,6 +23,7 @@ import { useUpdateNotebook } from '@/lib/hooks/use-notebooks'
 import { getDateLocale } from '@/lib/utils/date-locale'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { NotebookDeleteDialog } from './NotebookDeleteDialog'
+import { QuickAccessMenuItem } from './QuickAccessMenuItem'
 
 interface NotebookDetailsDialogProps {
   notebook: NotebookResponse
@@ -103,7 +104,7 @@ export function NotebookDetailsDialog({ notebook, open, onOpenChange }: Notebook
   )
 }
 
-/** The notebook page's ⋮ menu: edit details, archive, delete. */
+/** The notebook page's ⋮ menu: edit details, Quick access, archive, delete. */
 export function NotebookMenu({ notebook }: { notebook: NotebookResponse }) {
   const { t } = useTranslation()
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -117,6 +118,7 @@ export function NotebookMenu({ notebook }: { notebook: NotebookResponse }) {
           <Pencil className="h-4 w-4" />
           {t('notebooks.editDetails')}
         </DropdownMenuItem>
+        <QuickAccessMenuItem notebook={notebook} />
         <DropdownMenuItem
           onSelect={() => updateNotebook.mutate({ id: notebook.id, data: { archived: !notebook.archived } })}
           className="gap-2"

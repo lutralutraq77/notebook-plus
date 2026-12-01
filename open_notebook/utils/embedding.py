@@ -43,6 +43,26 @@ def _get_embedding_batch_size() -> int:
 
 
 EMBEDDING_BATCH_SIZE = _get_embedding_batch_size()
+
+
+async def embedding_chunk_size(embedding_model: Optional[object] = None) -> int:
+    """
+    Chunk size for the current embedding model: CHUNK_SIZE, or less when the
+    model reads fewer tokens per text (e.g. 256-token local models). Text past a
+    model's limit is silently ignored, so chunks must fit. Changing the
+    embedding model and rebuilding embeddings re-chunks sources to match.
+    """
+    if embedding_model is None:
+        from open_notebook.ai.models import model_manager
+
+        embedding_model = await model_manager.get_embedding_model()
+    budget = getattr(embedding_model, "max_chunk_tokens", None)
+    value = budget() if callable(budget) else None
+    if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+        return CHUNK_SIZE
+    return min(CHUNK_SIZE, value)
+
+
 EMBEDDING_MAX_RETRIES = 3
 EMBEDDING_RETRY_DELAY = 2  # seconds
 
@@ -212,10 +232,10 @@ async def generate_embedding(
     """
     Generate a single embedding for text, handling large content via chunking and mean pooling.
 
-    For short text (<= CHUNK_SIZE tokens):
+    For short text (<= the embedding model's chunk size, see embedding_chunk_size()):
         - Embeds directly and returns the embedding
 
-    For long text (> CHUNK_SIZE tokens):
+    For long text (> that chunk size):
         - Chunks the text using appropriate splitter for content type
         - Embeds all chunks in batches
         - Combines embeddings via mean pooling
@@ -238,9 +258,10 @@ async def generate_embedding(
 
     text = text.strip()
     text_tokens = token_count(text)
+    chunk_size = await embedding_chunk_size()
 
     # Check if chunking is needed
-    if text_tokens <= CHUNK_SIZE:
+    if text_tokens <= chunk_size:
         # Short text - embed directly
         logger.debug(f"Embedding short text ({text_tokens} tokens) directly")
         embeddings = await generate_embeddings([text], command_id=command_id)
@@ -249,7 +270,9 @@ async def generate_embedding(
     # Long text - chunk and mean pool
     logger.debug(f"Text exceeds chunk size ({text_tokens} tokens), chunking...")
 
-    chunks = chunk_text(text, content_type=content_type, file_path=file_path)
+    chunks = chunk_text(
+        text, content_type=content_type, file_path=file_path, chunk_size=chunk_size
+    )
 
     if not chunks:
         raise ValueError("Text chunking produced no chunks")

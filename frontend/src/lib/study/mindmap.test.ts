@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { protectMath, restoreMath, setFolding, type OutlineNode } from './mindmap'
+import katex from 'katex'
+import { mindMapMath, protectMath, restoreMath, setFolding, type OutlineNode } from './mindmap'
 
 describe('protectMath / restoreMath', () => {
   it('keeps maths away from Markdown parsing and puts it back rendered', () => {
@@ -15,6 +16,17 @@ describe('protectMath / restoreMath', () => {
     expect(node.content).toContain('<m i>a_n \\to L</m>')
     expect(node.children?.[0].content).toContain('<m d>\\sum x_i</m>')
     expect(node.content).toContain('costs $5')
+  })
+})
+
+describe('mindMapMath', () => {
+  it.each([false, true])('keeps the MathML but none of KaTeX\'s stylesheet classes (display %s)', (display) => {
+    const html = mindMapMath(
+      katex.renderToString('|a_n - L| < \\varepsilon', { output: 'mathml', displayMode: display, throwOnError: false })
+    )
+    expect(html).toContain('<math')
+    expect(html).toContain('mindmap-math')
+    expect(html).not.toMatch(/class="katex/)
   })
 })
 

@@ -25,6 +25,7 @@ KNOWN_GOOD_PROVIDERS = [
     "anthropic",
     "claude_code",
     "codex",
+    "local",
     "google",
     "groq",
     "mistral",
@@ -72,11 +73,12 @@ class TestProviderRegistryIsTheSourceOfTruth:
             assert spec.name == name
             assert spec.display_name
             assert spec.modalities, f"{name} has no modalities"
-            # claude_code and codex use their own plan sign-in, not an env var.
+            # claude_code and codex use their own plan sign-in, and local runs
+            # on this computer: none of them has an env var.
             assert (
                 spec.required_env
                 or spec.required_any_env
-                or name in ("claude_code", "codex")
+                or name in ("claude_code", "codex", "local")
             ), f"{name} has no env var configuration"
             if spec.openai_compat_discovery_url:
                 # The discovery table takes the API key from required_env[0]

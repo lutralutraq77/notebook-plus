@@ -19,6 +19,27 @@ vi.mock('@/lib/hooks/use-settings', () => ({
   useUpdateSettings: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }))
 
+const models = vi.hoisted(() => ({
+  current: [
+    { id: 'model:claude', name: 'sonnet', provider: 'claude_code', type: 'language' },
+    { id: 'model:minilm', name: 'all-MiniLM-L6-v2', provider: 'local', type: 'embedding' },
+  ],
+}))
+vi.mock('@/lib/hooks/use-models', () => ({ useModels: () => ({ data: models.current }) }))
+
+// A native <select> stands in for the Radix one (the transcription model picker).
+vi.mock('@/components/ui/select', () => ({
+  Select: ({ children, onValueChange, value }: React.PropsWithChildren<{ onValueChange: (v: string) => void; value?: string }>) => (
+    <select aria-label="transcription model" value={value} onChange={(event) => onValueChange(event.target.value)}>
+      {children}
+    </select>
+  ),
+  SelectTrigger: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  SelectValue: () => null,
+  SelectContent: ({ children }: React.PropsWithChildren) => <>{children}</>,
+  SelectItem: ({ children, value }: React.PropsWithChildren<{ value: string }>) => <option value={value}>{children}</option>,
+}))
+
 vi.mock('@/lib/hooks/use-capabilities', () => ({
   useCapabilities: vi.fn(),
 }))
@@ -228,3 +249,26 @@ describe('SettingsForm vision endpoint fields', () => {
     )
   })
 })
+
+describe('SettingsForm PDF transcription model', () => {
+  beforeEach(() => {
+    authState.authRequired = false
+    vi.clearAllMocks()
+    mockCapabilities({ docling_available: true, crawl4ai_available: true })
+  })
+
+  it('offers Off and the language models, and saves the chosen one', async () => {
+    const mutateAsync = vi.fn()
+    ;(useUpdateSettings as unknown as ReturnType<typeof vi.fn>).mockReturnValue({ mutateAsync, isPending: false })
+    render(<SettingsForm />)
+
+    const picker = screen.getByRole('combobox', { name: 'transcription model' })
+    expect([...picker.querySelectorAll('option')].map((o) => o.value)).toEqual(['off', 'model:claude'])
+    fireEvent.change(picker, { target: { value: 'model:claude' } })
+    fireEvent.click(screen.getByRole('button', { name: 'common.save' }))
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1))
+    expect(mutateAsync.mock.calls[0][0]).toEqual(expect.objectContaining({ pdf_transcription_model: 'model:claude' }))
+  })
+})
+

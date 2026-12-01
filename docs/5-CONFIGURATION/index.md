@@ -89,6 +89,7 @@ Set `OPEN_NOTEBOOK_PASSWORD` for anything reachable beyond your own machine. Wit
 | [AI Providers](ai-providers.md) | Supported providers, what each one offers, setup notes |
 | [Claude Code](claude-code.md) | Claude through your own Claude plan, no API key |
 | [Codex](codex.md) | OpenAI models through your own ChatGPT plan, no API key |
+| [Local embeddings](local-embeddings.md) | Built-in embeddings on your own CPU, offline, with any chat model |
 | [Phone access](phone-access.md) | Use it on your phone over Tailscale and install it to the home screen |
 | [Ollama](ollama.md) | Local models with Ollama: networking, context window, timeouts |
 | [oMLX](omlx.md) | Apple Silicon MLX server |

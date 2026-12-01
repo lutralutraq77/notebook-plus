@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { PaneHeader } from './CollapsibleColumn'
+import { CollapsibleColumn, PaneHeader } from './CollapsibleColumn'
+import { FileText } from 'lucide-react'
 
 describe('PaneHeader', () => {
   it('collapses the pane when its coloured marker is clicked', () => {
@@ -15,3 +16,29 @@ describe('PaneHeader', () => {
     expect(screen.queryByTestId('pane-collapse')).toBeNull()
   })
 })
+
+describe('CollapsibleColumn', () => {
+  it('collapses to a small rail button with the item count, which opens the pane', () => {
+    const onToggle = vi.fn()
+    render(
+      <CollapsibleColumn isCollapsed onToggle={onToggle} collapsedIcon={FileText} collapsedLabel="Sources" count="3+">
+        <div>pane content</div>
+      </CollapsibleColumn>
+    )
+    expect(screen.queryByText('pane content')).toBeNull()
+    const button = screen.getByRole('button', { name: 'Sources' })
+    expect(button).toHaveTextContent('3+')
+    fireEvent.click(button)
+    expect(onToggle).toHaveBeenCalledOnce()
+  })
+
+  it('shows the pane when open', () => {
+    render(
+      <CollapsibleColumn isCollapsed={false} onToggle={vi.fn()} collapsedIcon={FileText} collapsedLabel="Sources">
+        <div>pane content</div>
+      </CollapsibleColumn>
+    )
+    expect(screen.getByText('pane content')).toBeInTheDocument()
+  })
+})
+

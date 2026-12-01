@@ -243,6 +243,16 @@ class ModelManager:
 
             return CodexLanguageModel(model_name=model.name)
 
+        if model.provider == "local":
+            # Runs on this computer: nothing to provision, embeddings only.
+            if model.type != "embedding":
+                raise ConfigurationError(
+                    "Local (built-in) only provides embedding models."
+                )
+            from open_notebook.ai.local_embedding import LocalEmbeddingModel
+
+            return LocalEmbeddingModel(model_name=model.name)
+
         # Build config from credential if linked, otherwise fall back to env vars
         config: dict = {}
         if model.credential:

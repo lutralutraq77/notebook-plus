@@ -36,7 +36,7 @@ Don't call blocking I/O from async code; wrap unavoidable sync calls in `asyncio
 - Pass values as bind parameters (`$id`), never by f-string interpolation ([security.md](security.md#database-queries-surrealql-injection)). Convert IDs with `ensure_record_id()`.
 - Record IDs are `table:id` strings (`source:abc123`). `ObjectModel.get()` picks the subclass from the table prefix.
 - Relationships are graph edges, not foreign-key columns: `reference` (source → notebook), `artifact` (note → notebook), `refers_to` (chat session → notebook or source). Query them as `SELECT in AS source FROM reference WHERE out = $id`.
-- There is no connection pool. Each `repo_*` call opens and closes a connection (`db_connection()`).
+- Connections are pooled per event loop ([ADR-017](decisions/ADR-017-pooled-database-connections.md)): `db_connection()` lends a signed-in connection for the block and takes it back afterwards. A block that raises gives up its connection.
 
 ### Errors in the domain and graphs
 

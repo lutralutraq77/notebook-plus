@@ -52,7 +52,9 @@ export function CredentialFormDialog({
   // Claude Code and Codex use their own plan sign-in (Claude / ChatGPT): no key and no URL.
   const isClaudeCode = provider === 'claude_code'
   const isCodex = provider === 'codex'
-  const isSubscription = isClaudeCode || isCodex
+  // Local (built-in) embeddings run on this computer: no key and no URL either.
+  const isLocal = provider === 'local'
+  const isSubscription = isClaudeCode || isCodex || isLocal
   // oMLX is a local no-auth endpoint by default (optional --api-key).
   const requiresApiKey = !isVertex && !isOllama && !isOmlx && !isOpenAICompatible && !isSubscription
 
@@ -209,10 +211,10 @@ export function CredentialFormDialog({
             </>
           ) : isSubscription ? (
             <div className="space-y-1 text-sm text-muted-foreground">
-              <p>{isCodex ? t('apiKeys.codexHint') : t('apiKeys.claudeCodeHint')}</p>
+              <p>{isLocal ? t('apiKeys.localHint') : isCodex ? t('apiKeys.codexHint') : t('apiKeys.claudeCodeHint')}</p>
               {docsUrl && (
                 <a href={docsUrl} target="_blank" rel="noopener noreferrer" className="text-xs text-primary hover:underline">
-                  {isCodex ? t('apiKeys.codexDocs') : t('apiKeys.claudeCodeDocs')} &rarr;
+                  {isLocal ? t('apiKeys.localDocs') : isCodex ? t('apiKeys.codexDocs') : t('apiKeys.claudeCodeDocs')} &rarr;
                 </a>
               )}
             </div>

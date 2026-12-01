@@ -10,6 +10,7 @@ Notebook+ runs on your own computer: your sources, notes and chats stay with you
 - **Quoted citations:** answers quote the passage they rely on; each quote is checked against the source and can be opened, highlighted, in place.
 - **Models through your own plan, no API key:** Claude through your Claude plan ([Claude Code](docs/5-CONFIGURATION/claude-code.md)) and OpenAI's models through your ChatGPT plan ([Codex](docs/5-CONFIGURATION/codex.md)). Both are for your own personal use under your plan's terms. All of Open Notebook's API-key and local providers still work.
 - **A GNOME-style interface:** one header bar per page, no duplicate buttons, notes grouped in categories, keyboard navigation, light and dark themes, phone layout and an installable web app.
+- **Built-in local embeddings:** search by meaning on your own CPU, offline, with any chat model, including Claude Code and Codex, which can't embed ([Local embeddings](docs/5-CONFIGURATION/local-embeddings.md)).
 - **Fast local start without Docker,** with Ask working even without an embedding model (keyword search).
 - **Download-and-run bundles** for Windows and Linux.
 

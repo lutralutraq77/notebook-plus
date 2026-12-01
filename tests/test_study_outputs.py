@@ -452,3 +452,142 @@ def test_marp_and_browser_lookup_honour_environment(monkeypatch):
     monkeypatch.setenv("MARP_BROWSER_PATH", "/opt/browser")
     assert slides.find_marp() == "/opt/marp"
     assert slides.find_browser() == "/opt/browser"
+
+
+# ---------------------------------------------------------------------------
+# The user's own transformations, run over several sources as a note
+# ---------------------------------------------------------------------------
+
+
+def _transformation_patches(model, default_instructions="Be precise.", quotes=False):
+    defaults = MagicMock(transformation_instructions=default_instructions)
+    return (
+        patch(
+            "open_notebook.domain.transformation.DefaultPrompts.get_instance",
+            AsyncMock(return_value=defaults),
+        ),
+        patch.object(gen, "provision_langchain_model", AsyncMock(return_value=model)),
+        patch.object(gen, "quoted_citations_enabled", AsyncMock(return_value=quotes)),
+    )
+
+
+@pytest.mark.asyncio
+async def test_transformation_runs_over_all_sources_as_a_note():
+    model = FakeModel(["```markdown\n- One key point [source:abc]\n```"])
+    sources = SOURCES + [
+        gen.SourceText(id="source:def", title="Lecture 5", text="Series...")
+    ]
+    p1, p2, p3 = _transformation_patches(model)
+    with p1, p2, p3:
+        result = await gen.generate_transformation_note(
+            "Key points", "List the key points. {{ 7*7 }}", sources
+        )
+    # Short free-form output is fine; only the code fence is removed.
+    assert result.content == "- One key point [source:abc]"
+    assert result.kind == "transformation" and result.data is None
+    assert result.title == "Key points: Lecture 4 + 1 more"
+    assert result.source_ids == ["source:abc", "source:def"]
+    system, human = model.calls[0][0].content, model.calls[0][1].content
+    assert "Be precise.\n\nList the key points." in system
+    # The prompt is user text: passed as data, never compiled as a template.
+    assert "{{ 7*7 }}" in system and "49" not in system
+    assert "[source:abc] Lecture 4" in human and "[source:def] Lecture 5" in human
+
+
+@pytest.mark.asyncio
+async def test_transformation_with_an_empty_reply_is_a_clear_error():
+    model = FakeModel(["   "])
+    p1, p2, p3 = _transformation_patches(model, default_instructions=None)
+    with p1, p2, p3, pytest.raises(IncompleteGenerationError, match="Key points"):
+        await gen.generate_transformation_note("Key points", "List them.", SOURCES)
+
+
+def _saved_note_client_call(client, payload, transformation, **patches):
+    source = MagicMock(id="source:a", title="Lecture", full_text="text")
+    saved = {}
+
+    async def fake_save(self):
+        saved["note"] = self
+        self.id = "note:new"
+        return None
+
+    with (
+        patch(
+            "api.routers.study.Transformation.get",
+            AsyncMock(return_value=transformation),
+        ),
+        patch(
+            "api.routers.study.Notebook.get",
+            AsyncMock(return_value=_notebook(["source:a"])),
+        ),
+        patch("api.routers.study.Source.get", AsyncMock(return_value=source)),
+        patch("api.routers.study.Note.save", fake_save),
+        patch("api.routers.study.Note.add_to_notebook", AsyncMock()),
+        patch("api.routers.study.generate_transformation_note", patches["note"]),
+        patch("api.routers.study.generate_study_output", patches["study"]),
+    ):
+        response = client.post("/api/notebooks/notebook:n/study-outputs", json=payload)
+    return response, saved
+
+
+def test_a_users_transformation_is_saved_as_a_transformation_note(client):
+    transformation = MagicMock(
+        title="Key points",
+        name="key",
+        prompt="List them.",
+        model_id="model:t",
+        output_kind=None,
+    )
+    result = gen.StudyResult(
+        kind="transformation",
+        title="Key points: Lecture",
+        content="- point",
+        data=None,
+        source_ids=["source:a"],
+    )
+    note, study = AsyncMock(return_value=result), AsyncMock()
+    response, saved = _saved_note_client_call(
+        client,
+        {"transformation_id": "transformation:k", "source_ids": ["source:a"]},
+        transformation,
+        note=note,
+        study=study,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["kind"] == "transformation"
+    assert saved["note"].title == "Key points: Lecture"
+    args, kwargs = note.call_args
+    assert args[:2] == ("Key points", "List them.") and kwargs["model_id"] == "model:t"
+    study.assert_not_awaited()
+
+
+def test_a_built_in_study_transformation_runs_as_its_kind(client):
+    transformation = MagicMock(
+        title="FAQ", name="faq", prompt="x", model_id=None, output_kind="faq"
+    )
+    result = gen.StudyResult(
+        kind="faq",
+        title="FAQ: Lecture",
+        content="### Q",
+        data=None,
+        source_ids=["source:a"],
+    )
+    note, study = AsyncMock(), AsyncMock(return_value=result)
+    response, _ = _saved_note_client_call(
+        client,
+        {"transformation_id": "transformation:faq", "source_ids": ["source:a"]},
+        transformation,
+        note=note,
+        study=study,
+    )
+    assert response.status_code == 200, response.text
+    assert study.call_args.args[0] == "faq"
+    note.assert_not_awaited()
+
+
+def test_nothing_chosen_is_refused(client):
+    response = client.post(
+        "/api/notebooks/notebook:n/study-outputs", json={"source_ids": ["source:a"]}
+    )
+    assert response.status_code == 400
+    assert "Choose what to make" in response.json()["detail"]

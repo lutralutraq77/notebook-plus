@@ -1,0 +1,3 @@
+-- Migration 31 rollback: remove the Quick access field
+
+REMOVE FIELD IF EXISTS quick_access_at ON TABLE notebook;

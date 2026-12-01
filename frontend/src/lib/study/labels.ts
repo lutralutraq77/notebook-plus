@@ -22,5 +22,6 @@ export const STUDY_KIND_DESCRIPTION_KEYS: Record<StudyKind, string> = {
 }
 
 export function studyKindLabelKey(kind: string | null | undefined): string | null {
+  if (kind === 'transformation') return 'study.kindTransformation'
   return kind && kind in STUDY_KIND_LABEL_KEYS ? STUDY_KIND_LABEL_KEYS[kind as StudyKind] : null
 }

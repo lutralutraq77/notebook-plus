@@ -36,10 +36,12 @@ from api.models import (
     SourceResponse,
     SourceStatusResponse,
     SourceUpdate,
+    TranscriptionStartResponse,
 )
 from commands.source_commands import SourceProcessingInput
 from open_notebook.config import UPLOADS_FOLDER
 from open_notebook.database.repository import ensure_record_id, repo_query
+from open_notebook.domain.content_settings import ContentSettings
 from open_notebook.domain.notebook import (
     PLACEHOLDER_SOURCE_TITLE,
     Asset,
@@ -48,6 +50,7 @@ from open_notebook.domain.notebook import (
 )
 from open_notebook.domain.transformation import Transformation
 from open_notebook.exceptions import (
+    ConfigurationError,
     InvalidInputError,
     NotFoundError,
     OpenNotebookError,
@@ -998,10 +1001,10 @@ async def get_source(source_id: str):
         processing_info = None
         if source.command:
             try:
-                status = await source.get_status()
-                processing_info = _with_truncated_error(
-                    await source.get_processing_progress()
-                )
+                # One job lookup gives both (each opens its own connection).
+                progress = await source.get_processing_progress()
+                status = progress["status"] if progress else "unknown"
+                processing_info = _with_truncated_error(progress)
             except Exception as e:
                 logger.warning(f"Failed to get status for source {source_id}: {e}")
                 status = "unknown"
@@ -1093,10 +1096,10 @@ async def get_source_status(source_id: str):
 
         # Get command status and processing info
         try:
-            status = await source.get_status()
-            processing_info = _with_truncated_error(
-                await source.get_processing_progress()
-            )
+            # One job lookup gives both (each opens its own connection).
+            progress = await source.get_processing_progress()
+            status = progress["status"] if progress else "unknown"
+            processing_info = _with_truncated_error(progress)
 
             # Generate descriptive message based on status
             if status == "completed":
@@ -1340,6 +1343,37 @@ async def get_source_insights(source_id: str):
     except Exception as e:
         logger.error(f"Error fetching insights for source {source_id}: {str(e)}")
         raise HTTPException(status_code=500, detail="Error fetching insights")
+
+
+@router.post(
+    "/sources/{source_id}/transcribe",
+    response_model=TranscriptionStartResponse,
+    status_code=202,
+)
+async def transcribe_source(source_id: str):
+    """Re-read a PDF source with the transcription model, in the background.
+
+    Poll GET /commands/jobs/{command_id}; when it completes the source's text
+    is the model's Markdown + LaTeX and its embeddings are rebuilt.
+    """
+    source = await Source.get(source_id)
+    path = source.asset.file_path if source.asset else None
+    if not path or not path.lower().endswith(".pdf"):
+        raise InvalidInputError("Only PDF sources can be transcribed.")
+    if not os.path.exists(path):
+        raise InvalidInputError(
+            "This source's PDF is no longer on disk (it may have been deleted "
+            "after processing), so it can't be transcribed. Add the PDF again."
+        )
+    settings = await ContentSettings.get_instance(force_reload=True)
+    if not getattr(settings, "pdf_transcription_model", None):
+        raise ConfigurationError(
+            "Choose a model to transcribe PDFs with in Settings → Content Processing."
+        )
+    command_id = submit_command(
+        "open_notebook", "transcribe_source", {"source_id": source_id}
+    )
+    return TranscriptionStartResponse(command_id=str(command_id))
 
 
 @router.post(

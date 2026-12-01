@@ -1,0 +1,7 @@
+-- Migration 32: re-indexing must not move note/insight updated.
+-- VALUE time::now() is recomputed on every write, so rebuilding embeddings
+-- (UPDATE ... SET embedding) marked every note as just edited. Edits already
+-- set updated in repo_create / repo_update, as for notebooks and sources in
+-- migration 27. OVERWRITE is required; IF NOT EXISTS is a no-op.
+DEFINE FIELD OVERWRITE updated ON TABLE note DEFAULT time::now();
+DEFINE FIELD OVERWRITE updated ON TABLE source_insight DEFAULT time::now();

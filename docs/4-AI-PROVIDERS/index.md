@@ -104,6 +104,7 @@ Open Notebook supports 24 providers. The table lists the model types each provid
 | Deepgram | | | ✅ | ✅ | |
 | Ollama (local) | ✅ | ✅ | | | [guide](../5-CONFIGURATION/ollama.md) |
 | oMLX (local, Apple Silicon) | ✅ | ✅ | | | [guide](../5-CONFIGURATION/omlx.md) |
+| Local (built-in) | | ✅ | | | [guide](../5-CONFIGURATION/local-embeddings.md) |
 | Azure OpenAI | ✅ | ✅ | ✅ | ✅ | [guide](../5-CONFIGURATION/ai-providers.md#azure-openai) |
 | Google Vertex AI | ✅ | ✅ | | ✅ | |
 | OpenAI Compatible | ✅ | ✅ | ✅ | ✅ | [guide](../5-CONFIGURATION/openai-compatible.md) |
@@ -119,7 +120,7 @@ Open Notebook needs at least a **language** model (for chat). An **embedding** m
 
 **One provider for everything.** OpenAI, Google AI, Mistral AI, OpenRouter, PayPerQ and Azure OpenAI offer all four model types under one key. This is the simplest setup.
 
-**Language-only providers need a partner.** Anthropic, DeepSeek, DashScope, Novita, SiliconFlow, Z.ai and Anthropic Compatible offer only language models. Add a second provider for embeddings (and for text-to-speech if you want podcasts), for example OpenAI, Google AI, Mistral AI, Voyage AI or a local Ollama.
+**Language-only providers need a partner.** Anthropic, DeepSeek, DashScope, Novita, SiliconFlow, Z.ai and Anthropic Compatible offer only language models. Add a second provider for embeddings (and for text-to-speech if you want podcasts), for example OpenAI, Google AI, Mistral AI, Voyage AI, a local Ollama, or the built-in [Local](../5-CONFIGURATION/local-embeddings.md) provider, which needs no server or key.
 
 **Fully local.** Ollama and oMLX provide language and embedding models on your own hardware. For podcasts and transcription without the cloud, add a local speech server through OpenAI Compatible ([local TTS](../5-CONFIGURATION/local-tts.md), [local STT](../5-CONFIGURATION/local-stt.md)). Local models are slower on CPU; a GPU or Apple Silicon helps.
 

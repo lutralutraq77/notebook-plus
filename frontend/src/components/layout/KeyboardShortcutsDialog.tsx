@@ -13,14 +13,17 @@ export function KeyboardShortcutsDialog({ open, onOpenChange }: { open: boolean;
     {
       title: t('common.shortcutsGeneral'),
       rows: [
-        [[mod, 'K'], t('common.quickActions')],
+        [[mod, 'D'], t('common.quickActions')],
         [[mod, 'F'], t('common.search')],
         [['Esc'], t('common.shortcutCloseDialog')],
       ],
     },
     {
       title: t('common.chat'),
-      rows: [[[mod, 'Enter'], t('common.shortcutSend')]],
+      rows: [
+        [[mod, 'Enter'], t('common.shortcutSend')],
+        [[mod, 'Shift', 'Enter'], t('chat.findPassages')],
+      ],
     },
     {
       title: t('common.shortcutsStudy'),

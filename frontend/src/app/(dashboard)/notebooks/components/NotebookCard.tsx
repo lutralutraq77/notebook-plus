@@ -18,6 +18,7 @@ import { NotebookDeleteDialog } from './NotebookDeleteDialog'
 import { useState } from 'react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getDateLocale } from '@/lib/utils/date-locale'
+import { QuickAccessMenuItem } from './QuickAccessMenuItem'
 interface NotebookCardProps {
   notebook: NotebookResponse
 }
@@ -76,6 +77,7 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                  <QuickAccessMenuItem notebook={notebook} />
                   <DropdownMenuItem onClick={handleArchiveToggle}>
                     {notebook.archived ? (
                       <>

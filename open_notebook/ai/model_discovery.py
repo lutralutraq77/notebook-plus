@@ -961,11 +961,27 @@ async def discover_codex_models() -> List[DiscoveredModel]:
     ]
 
 
+async def discover_local_models() -> List[DiscoveredModel]:
+    """The built-in local embedding models (no network needed to list them)."""
+    from open_notebook.ai.local_embedding import list_models
+
+    return [
+        DiscoveredModel(
+            name=m["name"],
+            provider="local",
+            model_type="embedding",
+            description=m["description"],
+        )
+        for m in list_models()
+    ]
+
+
 PROVIDER_DISCOVERY_FUNCTIONS = {
     "openai": discover_openai_models,
     "anthropic": discover_anthropic_models,
     "claude_code": discover_claude_code_models,
     "codex": discover_codex_models,
+    "local": discover_local_models,
     "google": discover_google_models,
     "ollama": discover_ollama_models,
     "omlx": discover_omlx_models,

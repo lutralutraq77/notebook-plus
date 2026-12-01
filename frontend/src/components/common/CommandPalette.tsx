@@ -78,7 +78,7 @@ export function CommandPalette() {
     enabled: open,
   })
 
-  // Global keyboard listener for ⌘K / Ctrl+K
+  // Global keyboard listener for ⌘D / Ctrl+D
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       // Skip if focus is inside editable elements
@@ -91,7 +91,7 @@ export function CommandPalette() {
         return
       }
 
-      if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
+      if (e.key.toLowerCase() === 'd' && (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey) {
         e.preventDefault()
         e.stopPropagation()
         setOpen((open) => !open)

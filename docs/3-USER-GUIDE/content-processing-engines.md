@@ -20,6 +20,7 @@ Settings → Content Processing:
   - URL Processing Engine        (web links)
   - Enable OCR                   (scanned PDFs and images, Docling only)
   - Extract formulas             (Docling only)
+  - Transcribe PDF maths with    (any language model that reads images)
   - Describe images and charts   (Docling only)
 ```
 
@@ -103,6 +104,23 @@ Two more Docling options in **Settings → Content Processing**, both off by def
 - **Describe images and charts** — uses a vision model to describe images and pull data out of charts, so that content becomes searchable text. Significantly slower, and may call a vision model.
 
 Like OCR, both only take effect when Docling handles the document.
+
+### Transcribing PDF maths with a model
+
+Plain PDF extraction breaks maths apart: subscripts and superscripts land on their own lines and symbols go missing, so `|a_n| < |L| + 1` can come out as `|a | < |L| + 1` with a stray `n` below. **Transcribe PDF maths with** fixes this without Docling. Choose a language model that can read images (Claude, GPT-4o, Gemini, a local vision model and so on); **Off** keeps plain extraction.
+
+- **New PDFs** are transcribed while they are processed.
+- **PDFs you already added**: open the source and choose **Transcribe maths** in its ⋮ menu. The text is replaced and the source is embedded again, so search, chat and quoted citations use the new text. It runs in the background; a few pages take about a minute.
+
+Each page is rendered as an image and sent to the model, which writes it out as Markdown with LaTeX maths (`$...$`, `$$...$$`). Every page is then checked against the page's plain text: if the transcription is missing many of the page's words, or adds many the page doesn't have, that page keeps its plain text. A page with no plain text at all (scanned, or formulas only) takes the transcription as it is.
+
+Things to know:
+
+- **Cost**: one model call per page, a few pages at a time. On a subscription (Claude Code) this counts against your usage; on an API key it is billed. PDFs over 200 pages are refused.
+- **Privacy**: the page images go to the chosen model's provider. Pick a local model to keep documents on your computer.
+- **Deleted files**: with **Auto Delete Files** on, an existing PDF is gone from disk and can't be transcribed; add it again (new PDFs are transcribed before the file is deleted).
+- **Undo**: re-adding the PDF with transcription Off brings back the plain text.
+- If transcription fails while a new PDF is processed (model unavailable, usage limit), the source keeps its plain text and nothing else changes.
 
 By default, image descriptions come from Docling's small built-in model, which is fast but often too weak for real charts and figures. To use a stronger vision model you already run (Qwen2.5-VL, Pixtral, Gemma vision and similar, served by vLLM, Ollama, LM Studio or a hosted API), enter its OpenAI-compatible endpoint under **Describe images and charts**: **Vision endpoint URL**, **Vision model** and an optional **Image description prompt** appear while the option is on. A field left empty falls back to the worker's `CCORE_DOCLING_VISION_URL`, `CCORE_DOCLING_VISION_MODEL` or `CCORE_DOCLING_VISION_PROMPT`. The API key is not a setting: set it in `CCORE_DOCLING_VISION_API_KEY`, because settings are stored unencrypted. A hosted endpoint receives every described image, so use a model running on your own hardware to keep documents local ([Environment Reference](../5-CONFIGURATION/environment-reference.md#content-extraction)). Chart data extraction keeps using Docling's own model.
 

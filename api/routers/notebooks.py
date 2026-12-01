@@ -23,6 +23,11 @@ from open_notebook.exceptions import (
 router = APIRouter()
 
 
+def _quick_access_at(row: dict) -> Optional[str]:
+    value = row.get("quick_access_at")
+    return str(value) if value else None
+
+
 def _last_viewed_sort_key(item: RecentlyViewedResponse) -> str:
     return item.last_viewed_at
 
@@ -112,6 +117,7 @@ async def get_notebooks(
                 updated=str(nb.get("updated", "")),
                 source_count=nb.get("source_count", 0),
                 note_count=nb.get("note_count", 0),
+                quick_access_at=_quick_access_at(nb),
             )
             for nb in result
         ]
@@ -292,6 +298,7 @@ async def get_notebook(notebook_id: str):
             updated=str(nb.get("updated", "")),
             source_count=nb.get("source_count", 0),
             note_count=nb.get("note_count", 0),
+            quick_access_at=_quick_access_at(nb),
         )
     except HTTPException:
         raise
@@ -320,7 +327,17 @@ async def update_notebook(notebook_id: str, notebook_update: NotebookUpdate):
         if notebook_update.archived is not None:
             notebook.archived = notebook_update.archived
 
-        await notebook.save()
+        if notebook_update.model_fields_set - {"quick_access"}:
+            await notebook.save()
+        if notebook_update.quick_access is not None:
+            # Only an explicit add or remove changes Quick access; nothing is
+            # ever added automatically.
+            await repo_query(
+                "UPDATE $notebook_id SET quick_access_at = time::now();"
+                if notebook_update.quick_access
+                else "UPDATE $notebook_id SET quick_access_at = NONE;",
+                {"notebook_id": ensure_record_id(notebook_id)},
+            )
 
         # Query with counts after update
         query = """
@@ -342,6 +359,7 @@ async def update_notebook(notebook_id: str, notebook_update: NotebookUpdate):
                 updated=str(nb.get("updated", "")),
                 source_count=nb.get("source_count", 0),
                 note_count=nb.get("note_count", 0),
+                quick_access_at=_quick_access_at(nb),
             )
 
         # Fallback if query fails

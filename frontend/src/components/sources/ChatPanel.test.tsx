@@ -21,6 +21,12 @@ vi.mock('@/components/sources/MessageActions', () => ({
   MessageActions: () => null,
 }))
 
+const search = vi.hoisted(() => ({ mutate: vi.fn(), reset: vi.fn(), data: undefined as unknown, isPending: false }))
+vi.mock('@/lib/hooks/use-search', () => ({ useSearch: () => search }))
+vi.mock('@/components/search/SearchResults', () => ({
+  SearchResults: ({ query }: { query: string }) => <div data-testid="results">{query}</div>,
+}))
+
 describe('ChatPanel composer', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -218,3 +224,81 @@ describe('ChatPanel sessions button', () => {
     expect(sessionsButton).toBeDisabled()
   })
 })
+
+describe('ChatPanel passages search', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.HTMLElement.prototype.scrollIntoView = vi.fn()
+    modelDefaults.current = { default_chat_model: 'model:chat' }
+    search.data = { results: [], total_count: 0, search_type: 'vector' }
+  })
+
+  const renderNotebookChat = (onSendMessage = vi.fn().mockResolvedValue(true)) =>
+    render(
+      <ChatPanel
+        messages={[]}
+        isStreaming={false}
+        contextIndicators={null}
+        onSendMessage={onSendMessage}
+        contextType="notebook"
+        notebookId="notebook:abc"
+      />
+    )
+
+  it('finds passages in this notebook from the chat box, keeping the text there', () => {
+    renderNotebookChat()
+    const box = screen.getByRole('textbox') as HTMLTextAreaElement
+    fireEvent.change(box, { target: { value: 'cauchy sequences' } })
+    fireEvent.click(screen.getByRole('button', { name: 'chat.findPassages' }))
+
+    expect(search.mutate).toHaveBeenCalledWith(
+      expect.objectContaining({ query: 'cauchy sequences', notebook_ids: ['notebook:abc'] })
+    )
+    expect(screen.getByTestId('chat-passages')).toHaveTextContent('chat.passagesFor')
+    expect(box.value).toBe('cauchy sequences')
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.close' }))
+    expect(screen.queryByTestId('chat-passages')).not.toBeInTheDocument()
+    expect(search.reset).toHaveBeenCalled()
+  })
+
+  it('Ctrl+Shift+Enter finds passages; it does not send the message', () => {
+    const onSendMessage = vi.fn().mockResolvedValue(true)
+    renderNotebookChat(onSendMessage)
+    const box = screen.getByRole('textbox')
+    fireEvent.change(box, { target: { value: 'limits' } })
+    fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, shiftKey: true })
+    expect(onSendMessage).not.toHaveBeenCalled()
+    expect(search.mutate).toHaveBeenCalledWith(expect.objectContaining({ query: 'limits' }))
+    expect(screen.getByTestId('results')).toHaveTextContent('limits')
+  })
+
+  it('is only offered in notebook chats', () => {
+    render(<ChatPanel messages={[]} isStreaming={false} contextIndicators={null} onSendMessage={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'chat.findPassages' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ChatPanel long conversations', () => {
+  const conversation = Array.from({ length: 12 }, (_, i) => ({
+    id: `m${i}`,
+    type: (i % 2 ? 'ai' : 'human') as 'ai' | 'human',
+    content: `message ${i}`,
+  }))
+
+  it('draws the newest messages first and the older ones right after', async () => {
+    render(<ChatPanel messages={conversation} isStreaming={false} contextIndicators={null} onSendMessage={vi.fn()} />)
+
+    expect(screen.getByText('message 11')).toBeInTheDocument()
+    expect(screen.queryByText('message 0')).not.toBeInTheDocument()
+    expect(await screen.findByText('message 0')).toBeInTheDocument()
+  })
+
+  it('shows a loading state, not the empty state, while the conversation loads', () => {
+    render(<ChatPanel messages={[]} isStreaming={false} contextIndicators={null} onSendMessage={vi.fn()} loadingMessages />)
+
+    expect(screen.getByRole('status', { name: 'common.loading' })).toBeInTheDocument()
+    expect(screen.queryByText('chat.startConversationSource')).not.toBeInTheDocument()
+  })
+})
+

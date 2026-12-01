@@ -45,7 +45,7 @@ The Docker image runs the API, worker and frontend under supervisord (`superviso
 | `open_notebook/ai/` | `provider_registry.py` (provider metadata), `models.py` (`Model`, `DefaultModels`, `ModelManager`), `provision.py`, `key_provider.py`, `model_discovery.py`, `connection_tester.py` |
 | `open_notebook/graphs/` | LangGraph workflows (below) |
 | `open_notebook/podcasts/` | `EpisodeProfile`, `SpeakerProfile`, `PodcastEpisode` |
-| `open_notebook/database/` | `repository.py` (`repo_query`, `repo_create`, …; one connection per call, no pool) and migrations |
+| `open_notebook/database/` | `repository.py` (`repo_query`, `repo_create`, …; connections pooled per event loop, [ADR-017](decisions/ADR-017-pooled-database-connections.md)) and migrations |
 | `open_notebook/utils/` | Chunking, embedding, context building, encryption, error classification, URL validation |
 | `commands/` | Background commands: `process_source`, `run_transformation`, `embed_note`, `embed_insight`, `embed_source`, `create_insight`, `rebuild_embeddings`, `generate_podcast` |
 | `prompts/` | Jinja templates for ask, chat, source chat, transformations and podcasts |

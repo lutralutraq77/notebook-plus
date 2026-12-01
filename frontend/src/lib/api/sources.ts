@@ -112,6 +112,12 @@ export const sourcesApi = {
     return response.data
   },
 
+  /** Re-read a PDF source with the transcription model (a background job). */
+  transcribe: async (id: string) => {
+    const response = await apiClient.post<{ command_id: string; message: string }>(`/sources/${id}/transcribe`)
+    return response.data
+  },
+
   downloadFile: async (id: string): Promise<AxiosResponse<Blob>> => {
     return apiClient.get(`/sources/${id}/download`, {
       responseType: 'blob',

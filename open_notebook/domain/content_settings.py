@@ -74,6 +74,13 @@ class ContentSettings(RecordModel):
             "verified or unverified."
         ),
     )
+    pdf_transcription_model: Optional[str] = Field(
+        None,
+        description=(
+            "Language model that reads images, used by a source's Transcribe "
+            "maths action to turn PDF pages into Markdown with LaTeX. Unset: off."
+        ),
+    )
     youtube_preferred_languages: Optional[List[str]] = Field(
         ["en", "pt", "es", "de", "nl", "en-GB", "fr", "hi", "ja", "zh-CN", "zh-TW"],
         description="Preferred languages for YouTube transcripts",

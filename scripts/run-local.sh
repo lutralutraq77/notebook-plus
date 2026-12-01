@@ -190,6 +190,12 @@ cmd_stop() {
       # Stop the whole process group the command started (uv/npm spawn children).
       pkill -TERM -P "$pid" 2>/dev/null || true
       kill -TERM "$pid" 2>/dev/null || true
+      # Wait (up to 20 s) until it has exited: SurrealDB keeps its database lock
+      # while shutting down, so a quick restart would fail to open the database.
+      for _ in $(seq 100); do
+        kill -0 "$pid" 2>/dev/null || pgrep -P "$pid" >/dev/null || break
+        sleep 0.2
+      done
       echo "  stopped $name"
     fi
     rm -f "$RUN_DIR/$name.pid"

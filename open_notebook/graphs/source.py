@@ -331,6 +331,10 @@ async def content_process(state: SourceState) -> dict:
             "The content may be empty, inaccessible, or in an unsupported format."
         )
 
+    file_path = content_state.get("file_path")
+    if file_path and str(file_path).lower().endswith(".pdf"):
+        processed = await _transcribe_if_enabled(str(file_path), processed)
+
     # content-core 2.x no longer deletes the uploaded source file after
     # extraction (the delete_source flag it used to honor is gone). Preserve the
     # previous auto-delete behavior on our side.
@@ -344,6 +348,33 @@ async def content_process(state: SourceState) -> dict:
             logger.warning(f"Failed to delete source file {file_path}: {e}")
 
     return {"extraction": processed}
+
+
+async def _transcribe_if_enabled(file_path: str, processed: Any) -> Any:
+    """With a transcription model set (Settings → Content Processing), use the
+    model's Markdown + LaTeX for a PDF instead of the plain extraction. Runs
+    before an auto-delete removes the file; a failure keeps the plain text."""
+    from open_notebook.ai.pdf_transcription import (
+        transcribe_pdf,
+        transcription_model_id,
+    )
+
+    try:
+        settings = await ContentSettings.get_instance(force_reload=True)
+        model_id = transcription_model_id(settings)
+        if not model_id:
+            return processed
+        result = await transcribe_pdf(file_path, model_id)
+    except Exception as e:
+        logger.warning(f"PDF transcription failed; keeping the extracted text: {e}")
+        return processed
+    if not result.text.strip():
+        return processed
+    logger.info(
+        f"Transcribed {result.pages} PDF pages in {result.seconds:.0f}s "
+        f"(plain text kept for pages {result.plain_pages or 'none'})"
+    )
+    return processed.model_copy(update={"content": result.text})
 
 
 async def save_source(state: SourceState) -> dict:

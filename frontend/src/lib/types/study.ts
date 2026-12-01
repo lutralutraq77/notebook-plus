@@ -43,8 +43,13 @@ export interface StudyKindInfo {
   transformation_id?: string | null
 }
 
+/** Kind of a note made by one of the user's own transformations. */
+export const TRANSFORMATION_NOTE_KIND = 'transformation'
+
+/** Either a study kind, or one of the user's transformations to run. */
 export interface GenerateStudyOutputRequest {
-  kind: StudyKind
+  kind?: StudyKind
+  transformation_id?: string
   source_ids: string[]
   model_id?: string
 }

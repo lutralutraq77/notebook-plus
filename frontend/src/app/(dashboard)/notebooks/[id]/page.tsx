@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation'
 import { AppShell } from '@/components/layout/AppShell'
 import { NotebookMenu } from '../components/NotebookHeader'
 import { HeaderButton } from '@/components/layout/HeaderBar'
+import { ReferenceTitlesProvider } from '@/lib/hooks/use-reference-titles'
 import { SourcesColumn } from '../components/SourcesColumn'
 import { NotesColumn } from '../components/NotesColumn'
 import { ChatColumn } from '../components/ChatColumn'
@@ -61,7 +62,7 @@ export default function NotebookPage() {
   const isDesktop = useIsDesktop()
 
   // Mobile tab state (Sources, Notes, or Chat)
-  const [mobileActiveTab, setMobileActiveTab] = useState<'sources' | 'notes' | 'chat'>('chat')
+  const [mobileActiveTab, setMobileActiveTab] = useState<'notes' | 'sources' | 'chat'>('chat')
 
   // Context selection state
   const [contextSelections, setContextSelections] = useState<ContextSelections>({
@@ -158,129 +159,147 @@ export default function NotebookPage() {
     )
   }
 
+  // The desktop columns (the phone tabs build their own).
+  const sourcesPane = (
+    <SourcesColumn
+      sources={sources}
+      isLoading={sourcesLoading}
+      notebookId={notebookId}
+      notebookName={notebook?.name}
+      onRefresh={refetchSources}
+      contextSelections={contextSelections.sources}
+      onContextModeChange={handleSourceContextModeChange}
+      onBulkContextModeChange={handleBulkSourceContext}
+      hasNextPage={hasNextPage}
+      isFetchingNextPage={isFetchingNextPage}
+      fetchNextPage={fetchNextPage}
+    />
+  )
+  const notesPane = (
+    <NotesColumn
+      notes={notes}
+      isLoading={notesLoading}
+      notebookId={notebookId}
+      sources={sources}
+      contextSelections={contextSelections.notes}
+      onContextModeChange={handleNoteContextModeChange}
+      onBulkContextModeChange={handleBulkNoteContext}
+    />
+  )
+
   const subtitle = [notebook.archived ? t('notebooks.archived') : '', notebook.description ?? '']
     .filter(Boolean)
     .join(' · ')
 
   return (
-    <AppShell title={notebook.name} subtitle={subtitle || undefined} start={back} end={<NotebookMenu notebook={notebook} />}>
-      <div className="flex flex-col flex-1 min-h-0">
-        <div className="flex-1 p-3 sm:p-4 overflow-x-auto flex flex-col">
-          {/* Mobile: Tabbed interface - only render on mobile to avoid double-mounting */}
-          {!isDesktop && (
-            <>
-              <div className="lg:hidden mb-3">
-                <Tabs value={mobileActiveTab} onValueChange={(value) => setMobileActiveTab(value as 'sources' | 'notes' | 'chat')}>
-                  <TabsList className="grid w-full grid-cols-3">
-                    <TabsTrigger value="sources" className="gap-2">
-                      <FileText className="h-4 w-4" />
-                      {t('navigation.sources')}
-                    </TabsTrigger>
-                    <TabsTrigger value="notes" className="gap-2">
-                      <StickyNote className="h-4 w-4" />
-                      {t('common.notes')}
-                    </TabsTrigger>
-                    <TabsTrigger value="chat" className="gap-2">
-                      <MessageSquare className="h-4 w-4" />
-                      {t('common.chat')}
-                    </TabsTrigger>
-                  </TabsList>
-                </Tabs>
-              </div>
+    // Citation reference lists name this notebook's sources and notes.
+    <ReferenceTitlesProvider items={[...(sources ?? []), ...(notes ?? [])]}>
+      <AppShell
+        title={notebook.name}
+        subtitle={subtitle || undefined}
+        start={back}
+        end={<NotebookMenu notebook={notebook} />}
+      >
+        <div className="flex flex-col flex-1 min-h-0">
+          <div className="flex-1 p-3 sm:p-4 overflow-x-auto flex flex-col">
+            {/* Mobile: Tabbed interface (Notes, Sources, Chat) - only render on mobile to avoid double-mounting */}
+            {!isDesktop && (
+              <>
+                <div className="lg:hidden mb-3">
+                  <Tabs value={mobileActiveTab} onValueChange={(value) => setMobileActiveTab(value as 'notes' | 'sources' | 'chat')}>
+                    <TabsList className="grid w-full grid-cols-3">
+                      <TabsTrigger value="notes" className="gap-2">
+                        <StickyNote className="h-4 w-4" />
+                        {t('common.notes')}
+                      </TabsTrigger>
+                      <TabsTrigger value="sources" className="gap-2">
+                        <FileText className="h-4 w-4" />
+                        {t('navigation.sources')}
+                      </TabsTrigger>
+                      <TabsTrigger value="chat" className="gap-2">
+                        <MessageSquare className="h-4 w-4" />
+                        {t('common.chat')}
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+                </div>
 
-              {/* Mobile: Show only active tab */}
-              <div className="flex-1 overflow-hidden lg:hidden">
-                {mobileActiveTab === 'sources' && (
-                  <SourcesColumn
-                    sources={sources}
-                    isLoading={sourcesLoading}
-                    notebookId={notebookId}
-                    notebookName={notebook?.name}
-                    onRefresh={refetchSources}
-                    contextSelections={contextSelections.sources}
-                    onContextModeChange={handleSourceContextModeChange}
-                    onBulkContextModeChange={handleBulkSourceContext}
-                    hasNextPage={hasNextPage}
-                    isFetchingNextPage={isFetchingNextPage}
-                    fetchNextPage={fetchNextPage}
-                  />
-                )}
-                {mobileActiveTab === 'notes' && (
-                  <NotesColumn
-                    notes={notes}
-                    isLoading={notesLoading}
-                    notebookId={notebookId}
-                    sources={sources}
-                    contextSelections={contextSelections.notes}
-                    onContextModeChange={handleNoteContextModeChange}
-                    onBulkContextModeChange={handleBulkNoteContext}
-                  />
-                )}
-                {mobileActiveTab === 'chat' && (
-                  <ChatColumn
-                    notebookId={notebookId}
-                    contextSelections={contextSelections}
-                    sources={sources}
-                    sourcesLoading={sourcesLoading}
-                  />
-                )}
-              </div>
-            </>
-          )}
+                {/* Mobile: Show only active tab */}
+                <div className="flex-1 overflow-hidden lg:hidden">
+                  {mobileActiveTab === 'sources' && (
+                    <SourcesColumn
+                      sources={sources}
+                      isLoading={sourcesLoading}
+                      notebookId={notebookId}
+                      notebookName={notebook?.name}
+                      onRefresh={refetchSources}
+                      contextSelections={contextSelections.sources}
+                      onContextModeChange={handleSourceContextModeChange}
+                      onBulkContextModeChange={handleBulkSourceContext}
+                      hasNextPage={hasNextPage}
+                      isFetchingNextPage={isFetchingNextPage}
+                      fetchNextPage={fetchNextPage}
+                    />
+                  )}
+                  {mobileActiveTab === 'notes' && (
+                    <NotesColumn
+                      notes={notes}
+                      isLoading={notesLoading}
+                      notebookId={notebookId}
+                      sources={sources}
+                      contextSelections={contextSelections.notes}
+                      onContextModeChange={handleNoteContextModeChange}
+                      onBulkContextModeChange={handleBulkNoteContext}
+                    />
+                  )}
+                  {mobileActiveTab === 'chat' && (
+                    <ChatColumn
+                      notebookId={notebookId}
+                      contextSelections={contextSelections}
+                      sources={sources}
+                      sourcesLoading={sourcesLoading}
+                    />
+                  )}
+                </div>
+              </>
+            )}
 
-          {/* Desktop: Collapsible columns layout */}
-          <div className={cn(
-            'hidden lg:flex h-full min-h-0 gap-4 transition-all duration-150',
-            'flex-row'
-          )}>
-            {/* Sources Column */}
+            {/* Desktop: Collapsible columns layout */}
             <div className={cn(
-              'transition-all duration-150',
-              sourcesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-1/3'
+              'hidden lg:flex h-full min-h-0 gap-4 transition-all duration-150',
+              'flex-row'
             )}>
-              <SourcesColumn
-                sources={sources}
-                isLoading={sourcesLoading}
-                notebookId={notebookId}
-                notebookName={notebook?.name}
-                onRefresh={refetchSources}
-                contextSelections={contextSelections.sources}
-                onContextModeChange={handleSourceContextModeChange}
-                onBulkContextModeChange={handleBulkSourceContext}
-                hasNextPage={hasNextPage}
-                isFetchingNextPage={isFetchingNextPage}
-                fetchNextPage={fetchNextPage}
-              />
-            </div>
+              {/* Notes, then Sources. A collapsed pane is a small button in a
+                  slim rail; when both are collapsed they share one rail. */}
+              {sourcesCollapsed && notesCollapsed ? (
+                <div className="flex w-10 flex-none flex-col gap-1">
+                  {notesPane}
+                  {sourcesPane}
+                </div>
+              ) : (
+                <>
+                  <div className={cn('transition-all duration-150', notesCollapsed ? 'w-10 flex-none' : 'flex-none basis-1/3')}>
+                    {notesPane}
+                  </div>
+                  <div className={cn('transition-all duration-150', sourcesCollapsed ? 'w-10 flex-none' : 'flex-none basis-1/3')}>
+                    {sourcesPane}
+                  </div>
+                </>
+              )}
 
-            {/* Notes Column */}
-            <div className={cn(
-              'transition-all duration-150',
-              notesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-1/3'
-            )}>
-              <NotesColumn
-                notes={notes}
-                isLoading={notesLoading}
-                notebookId={notebookId}
-                sources={sources}
-                contextSelections={contextSelections.notes}
-                onContextModeChange={handleNoteContextModeChange}
-                onBulkContextModeChange={handleBulkNoteContext}
-              />
-            </div>
-
-            {/* Chat Column - always expanded, takes remaining space */}
-            <div className="transition-all duration-150 flex-1 min-w-0">
-              <ChatColumn
-                notebookId={notebookId}
-                contextSelections={contextSelections}
-                sources={sources}
-                sourcesLoading={sourcesLoading}
-              />
+              {/* Chat Column - always expanded, takes remaining space */}
+              <div className="transition-all duration-150 flex-1 min-w-0">
+                <ChatColumn
+                  notebookId={notebookId}
+                  contextSelections={contextSelections}
+                  sources={sources}
+                  sourcesLoading={sourcesLoading}
+                />
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </AppShell>
+      </AppShell>
+    </ReferenceTitlesProvider>
   )
 }

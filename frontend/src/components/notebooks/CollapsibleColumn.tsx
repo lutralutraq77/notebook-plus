@@ -10,21 +10,27 @@ interface CollapsibleColumnProps {
   onToggle: () => void
   collapsedIcon: LucideIcon
   collapsedLabel: string
-  /** Colour of the pane's marker, repeated on the collapsed strip. */
+  /** Colour of the pane's marker, repeated on the collapsed button. */
   markerClass?: string
+  /** How many items the pane holds, shown under the collapsed button's icon. */
+  count?: number | string
   children: ReactNode
 }
 
+/**
+ * A pane that collapses into a small button in a slim rail (marker, icon and
+ * item count), not a full-height strip. The notebook page stacks the buttons
+ * of collapsed panes that sit next to each other.
+ */
 export function CollapsibleColumn({
   isCollapsed,
   onToggle,
   collapsedIcon: CollapsedIcon,
   collapsedLabel,
   markerClass,
+  count,
   children,
 }: CollapsibleColumnProps) {
-  const isCJK = /[\u4e00-\u9fa5\u3040-\u30ff\uac00-\ud7af]/.test(collapsedLabel);
-
   if (isCollapsed) {
     return (
       <TooltipProvider>
@@ -33,24 +39,17 @@ export function CollapsibleColumn({
             <button
               onClick={onToggle}
               className={cn(
-                'flex flex-col items-center justify-center gap-3',
-                'w-12 h-full min-h-0',
-                'border rounded-lg',
-                'bg-card hover:bg-foreground/[0.04]',
-                'transition-all duration-150',
-                'cursor-pointer group',
-                'py-6'
+                'flex w-10 flex-col items-center gap-1.5 rounded-lg py-2',
+                'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground',
+                'transition-colors'
               )}
               aria-label={collapsedLabel}
             >
               {markerClass && <span aria-hidden className={cn('h-[3px] w-3.5 shrink-0 rounded-full', markerClass)} />}
-              <CollapsedIcon className="h-5 w-5 text-muted-foreground group-hover:text-foreground transition-colors flex-shrink-0" />
-              <div
-                className="text-xs font-medium text-muted-foreground group-hover:text-foreground transition-colors whitespace-nowrap"
-                style={{ writingMode: 'vertical-rl', transform: isCJK ? 'none' : 'rotate(180deg)', textOrientation: 'mixed' }}
-              >
-                {collapsedLabel}
-              </div>
+              <CollapsedIcon className="h-5 w-5 shrink-0" />
+              {count !== undefined && (
+                <span aria-hidden className="text-[11px] leading-none tabular-nums">{count}</span>
+              )}
             </button>
           </TooltipTrigger>
           <TooltipContent side="right">

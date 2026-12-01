@@ -32,6 +32,7 @@ def _stored_settings(**overrides):
         "docling_vision_prompt": None,
         "youtube_preferred_languages": ["en"],
         "quoted_citations": False,
+        "pdf_transcription_model": None,
     }
     settings = SimpleNamespace(**{**fields, **overrides})
     settings.update = AsyncMock(return_value=settings)
@@ -151,3 +152,19 @@ class TestDoclingVisionSettings:
         assert response.status_code == 400
         assert settings.docling_ocr is True
         settings.update.assert_not_awaited()
+
+
+class TestPdfTranscriptionSetting:
+    def test_put_sets_and_an_empty_string_turns_it_off(self, client):
+        settings = _stored_settings()
+        with patch(
+            "api.routers.settings.ContentSettings.get_instance",
+            AsyncMock(return_value=settings),
+        ):
+            response = client.put(
+                "/api/settings", json={"pdf_transcription_model": "model:claude"}
+            )
+            assert response.status_code == 200, response.text
+            assert response.json()["pdf_transcription_model"] == "model:claude"
+            response = client.put("/api/settings", json={"pdf_transcription_model": ""})
+            assert response.json()["pdf_transcription_model"] is None

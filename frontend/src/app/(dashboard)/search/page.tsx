@@ -4,51 +4,42 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { AppShell } from '@/components/layout/AppShell'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Segmented } from '@/components/ui/segmented'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Search, ChevronDown, AlertCircle, Info, Settings, Save, MessageCircleQuestion } from 'lucide-react'
+import { Search, ChevronDown, Info, Settings, Save, MessageCircleQuestion } from 'lucide-react'
 import { useSearch } from '@/lib/hooks/use-search'
 import { useAsk } from '@/lib/hooks/use-ask'
 import { useModelDefaults, useModels } from '@/lib/hooks/use-models'
-import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { StreamingResponse } from '@/components/search/StreamingResponse'
 import { AdvancedModelsDialog } from '@/components/search/AdvancedModelsDialog'
 import { SaveToNotebooksDialog } from '@/components/search/SaveToNotebooksDialog'
 import { NotebookScopeSelector } from '@/components/search/NotebookScopeSelector'
+import { SearchResults } from '@/components/search/SearchResults'
 
+// Ask and Search share one box: Enter searches (instant, no AI), Ctrl/Cmd+Enter
+// asks. Asking also searches, so the answer sits above the passages it can draw on.
 export default function SearchPage() {
   const { t } = useTranslation()
-  // URL params
+  // URL params (the command palette links here with ?q=…&mode=search|ask)
   const searchParams = useSearchParams()
   const urlQuery = searchParams?.get('q') || ''
   const rawMode = searchParams?.get('mode')
   const urlMode = rawMode === 'search' ? 'search' : 'ask'
 
-  // Tab state (controlled)
-  const [activeTab, setActiveTab] = useState<'ask' | 'search'>(
-    urlMode === 'search' ? 'search' : 'ask'
-  )
-
-  // Search state
-  const [searchQuery, setSearchQuery] = useState(urlMode === 'search' ? urlQuery : '')
-  const [searchType, setSearchType] = useState<'text' | 'vector'>('text')
+  const [query, setQuery] = useState(urlQuery)
+  // Search by meaning when an embedding model is set; otherwise exact words only
+  const [preferredType, setPreferredType] = useState<'text' | 'vector'>('vector')
   const [searchSources, setSearchSources] = useState(true)
   const [searchNotes, setSearchNotes] = useState(true)
 
   // Notebook scope shared by Ask and Search; empty = whole knowledge base (#574, #87)
   const [scopeNotebookIds, setScopeNotebookIds] = useState<string[]>([])
-
-  // Ask state
-  const [askQuestion, setAskQuestion] = useState(urlMode === 'ask' ? urlQuery : '')
 
   // Advanced models dialog
   const [showAdvancedModels, setShowAdvancedModels] = useState(false)
@@ -66,7 +57,6 @@ export default function SearchPage() {
   const ask = useAsk()
   const { data: modelDefaults, isLoading: modelsLoading } = useModelDefaults()
   const { data: availableModels } = useModels()
-  const { openModal } = useModalManager()
 
   const modelNameById = useMemo(() => {
     if (!availableModels) {
@@ -81,6 +71,7 @@ export default function SearchPage() {
   }
 
   const hasEmbeddingModel = !!modelDefaults?.default_embedding_model
+  const searchType = hasEmbeddingModel ? preferredType : 'text'
 
   // Ask runs on the tools model; like the backend, fall back to the chat model when none is set
   const defaultAskModel = modelDefaults?.default_tools_model || modelDefaults?.default_chat_model || ''
@@ -89,11 +80,9 @@ export default function SearchPage() {
   const hasAutoTriggeredRef = useRef(false)
   const lastUrlParamsRef = useRef({ q: '', mode: '' })
 
-  const handleSearch = useCallback(() => {
-    if (!searchQuery.trim()) return
-
+  const runSearch = useCallback((text: string) => {
     searchMutation.mutate({
-      query: searchQuery,
+      query: text,
       type: searchType,
       limit: 100,
       search_sources: searchSources,
@@ -101,16 +90,19 @@ export default function SearchPage() {
       minimum_score: 0.2,
       ...(scopeNotebookIds.length > 0 ? { notebook_ids: scopeNotebookIds } : {})
     })
-  }, [searchQuery, searchType, searchSources, searchNotes, scopeNotebookIds, searchMutation])
+  }, [searchType, searchSources, searchNotes, scopeNotebookIds, searchMutation])
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      handleSearch()
-    }
-  }
+  const handleSearch = useCallback(() => {
+    const text = query.trim()
+    if (!text || ask.isStreaming) return
+    // A new search replaces an answer to an earlier question
+    if (ask.finalAnswer || ask.strategy) ask.reset()
+    runSearch(text)
+  }, [query, ask, runSearch])
 
   const handleAsk = useCallback(() => {
-    if (!askQuestion.trim() || !defaultAskModel) return
+    const text = query.trim()
+    if (!text || !defaultAskModel || ask.isStreaming) return
 
     const models = customModels || {
       strategy: defaultAskModel,
@@ -118,16 +110,25 @@ export default function SearchPage() {
       finalAnswer: defaultAskModel
     }
 
-    ask.sendAsk(askQuestion, models, { notebookIds: scopeNotebookIds })
-  }, [askQuestion, defaultAskModel, customModels, scopeNotebookIds, ask])
+    ask.sendAsk(text, models, { notebookIds: scopeNotebookIds })
+    runSearch(text)
+  }, [query, defaultAskModel, customModels, scopeNotebookIds, ask, runSearch])
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Shift+Enter adds a line; Enter searches; Ctrl/Cmd+Enter asks
+    if (e.key !== 'Enter' || e.shiftKey) return
+    e.preventDefault()
+    if (e.metaKey || e.ctrlKey) handleAsk()
+    else handleSearch()
+  }
 
   // Auto-trigger search/ask when arriving with URL params
   useEffect(() => {
     // Skip if already triggered or no query
     if (hasAutoTriggeredRef.current || !urlQuery) return
 
-    // Wait for models to load before triggering ask
-    if (urlMode === 'ask' && modelsLoading) return
+    // Wait for models to load: Ask needs its model, Search its embedding model
+    if (modelsLoading) return
 
     if (urlMode === 'search') {
       handleSearch()
@@ -149,88 +150,128 @@ export default function SearchPage() {
       lastUrlParamsRef.current = { q: currentQ, mode: currentMode }
 
       if (currentQ) {
-        // Update state based on mode
-        if (currentMode === 'search') {
-          setSearchQuery(currentQ)
-          setActiveTab('search')
-          // Reset trigger flag so we auto-trigger with new params
-          hasAutoTriggeredRef.current = false
-        } else {
-          setAskQuestion(currentQ)
-          setActiveTab('ask')
-          hasAutoTriggeredRef.current = false
-        }
+        setQuery(currentQ)
+        // Reset trigger flag so we auto-trigger with new params
+        hasAutoTriggeredRef.current = false
       }
     }
   }, [searchParams])
 
+  const busy = ask.isStreaming || searchMutation.isPending
+  const showAnswer = ask.isStreaming || !!ask.strategy || !!ask.finalAnswer
+
   return (
-    // GNOME view switcher: Ask and Search are two views of one page, switched
-    // from the header bar.
-    <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'ask' | 'search')} className="gap-0">
-    <AppShell
-      title={
-        <TabsList aria-label={t('common.accessibility.searchKB')} className="w-64 max-w-full">
-          <TabsTrigger value="ask">
-            <MessageCircleQuestion className="h-4 w-4" />
-            {t('searchPage.askBeta')}
-          </TabsTrigger>
-          <TabsTrigger value="search">
-            <Search className="h-4 w-4" />
-            {t('searchPage.search')}
-          </TabsTrigger>
-        </TabsList>
-      }
-    >
+    <AppShell title={t('navigation.askAndSearch')}>
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-3xl p-4 md:p-6">
-          <TabsContent value="ask">
-              <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">{t('searchPage.askYourKbDesc')}</p>
-                {/* Question Input */}
-                <div className="space-y-2">
-                  <Label htmlFor="ask-question">{t('searchPage.question')}</Label>
-                  <Textarea
-                    id="ask-question"
-                    name="ask-question"
-                    placeholder={t('searchPage.enterQuestionPlaceholder')}
-                    value={askQuestion}
-                    onChange={(e) => setAskQuestion(e.target.value)}
-                    onKeyDown={(e) => {
-                      // Submit on Cmd/Ctrl+Enter
-                      if (
-                        (e.metaKey || e.ctrlKey) &&
-                        e.key === 'Enter' &&
-                        !ask.isStreaming &&
-                        askQuestion.trim()
-                      ) {
-                        e.preventDefault()
-                        handleAsk()
-                      }
-                    }}
-                    disabled={ask.isStreaming}
-                    rows={3}
-                    aria-label={t('common.accessibility.enterQuestion')}
-                  />
-                  <p className="text-xs text-muted-foreground">{t('searchPage.pressToSubmit')}</p>
+          <div className="space-y-4">
+            {/* One box for both: Enter searches, Ctrl/Cmd+Enter asks */}
+            <div className="space-y-2">
+              <Textarea
+                id="ask-search-query"
+                name="ask-search-query"
+                placeholder={t('searchPage.queryPlaceholder')}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={handleKeyDown}
+                disabled={ask.isStreaming}
+                rows={2}
+                aria-label={t('common.accessibility.searchKB')}
+                autoComplete="off"
+              />
+              <p className="text-xs text-muted-foreground">{t('searchPage.keysHint')}</p>
+            </div>
+
+            {/* Notebook scope */}
+            <NotebookScopeSelector
+              selectedIds={scopeNotebookIds}
+              onChange={setScopeNotebookIds}
+              disabled={busy}
+            />
+
+            {/* Without an embedding model, search and Ask match words, not meaning */}
+            {!hasEmbeddingModel && !modelsLoading && (
+              <div className="flex items-start gap-2 p-3 text-sm text-muted-foreground bg-muted rounded-md">
+                <Info className="h-4 w-4 mt-0.5 shrink-0" />
+                <span>{t('searchPage.noEmbeddingModel')}</span>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              {hasEmbeddingModel && (
+                <Segmented
+                  aria-label={t('searchPage.searchMode')}
+                  value={preferredType}
+                  onValueChange={(value) => setPreferredType(value as 'text' | 'vector')}
+                  disabled={busy}
+                  options={[
+                    { value: 'vector', label: t('searchPage.byMeaning') },
+                    { value: 'text', label: t('searchPage.exactWords') },
+                  ]}
+                />
+              )}
+              <div className="ml-auto flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={handleSearch}
+                  disabled={busy || !query.trim()}
+                  aria-label={t('common.accessibility.searchKBBtn')}
+                >
+                  {searchMutation.isPending && !ask.isStreaming ? (
+                    <LoadingSpinner size="sm" className="mr-2" />
+                  ) : (
+                    <Search className="h-4 w-4 mr-2" />
+                  )}
+                  {t('searchPage.search')}
+                </Button>
+                <Button onClick={handleAsk} disabled={busy || !query.trim() || !defaultAskModel}>
+                  {ask.isStreaming ? (
+                    <LoadingSpinner size="sm" className="mr-2" />
+                  ) : (
+                    <MessageCircleQuestion className="h-4 w-4 mr-2" />
+                  )}
+                  {t('searchPage.ask')}
+                </Button>
+              </div>
+            </div>
+
+            {/* Less-used settings */}
+            <Collapsible>
+              <CollapsibleTrigger className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                <ChevronDown className="h-4 w-4" />
+                {t('searchPage.options')}
+              </CollapsibleTrigger>
+              <CollapsibleContent className="mt-3 space-y-4">
+                <div className="space-y-2" role="group" aria-labelledby="search-in-label">
+                  <span id="search-in-label" className="text-sm font-medium leading-none">{t('searchPage.searchIn')}</span>
+                  <div className="flex flex-wrap gap-4">
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="sources"
+                        name="sources"
+                        checked={searchSources}
+                        onCheckedChange={(checked) => setSearchSources(checked as boolean)}
+                        disabled={busy}
+                      />
+                      <Label htmlFor="sources" className="font-normal cursor-pointer">
+                        {t('searchPage.searchSources')}
+                      </Label>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <Checkbox
+                        id="notes"
+                        name="notes"
+                        checked={searchNotes}
+                        onCheckedChange={(checked) => setSearchNotes(checked as boolean)}
+                        disabled={busy}
+                      />
+                      <Label htmlFor="notes" className="font-normal cursor-pointer">
+                        {t('searchPage.searchNotes')}
+                      </Label>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Notebook scope */}
-                <NotebookScopeSelector
-                  selectedIds={scopeNotebookIds}
-                  onChange={setScopeNotebookIds}
-                  disabled={ask.isStreaming}
-                />
-
-                {/* Without an embedding model, Ask uses keyword search */}
-                {!hasEmbeddingModel && (
-                  <div className="flex items-start gap-2 p-3 text-sm text-muted-foreground bg-muted rounded-md">
-                    <Info className="h-4 w-4 mt-0.5 shrink-0" />
-                    <span>{t('searchPage.noEmbeddingModel')}</span>
-                  </div>
-                )}
-
-                {/* Models Display */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <Label className="text-xs text-muted-foreground">
@@ -259,255 +300,58 @@ export default function SearchPage() {
                     </Badge>
                   </div>
                 </div>
+              </CollapsibleContent>
+            </Collapsible>
 
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <Button
-                    onClick={handleAsk}
-                    disabled={ask.isStreaming || !askQuestion.trim()}
-                    className="w-full"
-                  >
-                    {ask.isStreaming ? (
-                      <>
-                        <LoadingSpinner size="sm" className="mr-2" />
-                        {t('searchPage.processing')}
-                      </>
-                    ) : (
-                      t('searchPage.ask')
-                    )}
-                  </Button>
-
-                  {ask.finalAnswer && (
-                    <Button
-                      variant="outline"
-                      onClick={() => setShowSaveDialog(true)}
-                      className="w-full"
-                    >
-                      <Save className="h-4 w-4 mr-2" />
-                      {t('searchPage.saveToNotebooks')}
-                    </Button>
-                  )}
-                </div>
-
-                {/* Streaming Response */}
+            {/* The answer, above the passages it can draw on */}
+            {showAnswer && (
+              <div className="space-y-3">
                 <StreamingResponse
                   isStreaming={ask.isStreaming}
                   strategy={ask.strategy}
                   answers={ask.answers}
                   finalAnswer={ask.finalAnswer}
                 />
-
-                {/* Advanced Models Dialog */}
-                <AdvancedModelsDialog
-                  open={showAdvancedModels}
-                  onOpenChange={setShowAdvancedModels}
-                  defaultModels={{
-                    strategy: customModels?.strategy || defaultAskModel,
-                    answer: customModels?.answer || defaultAskModel,
-                    finalAnswer: customModels?.finalAnswer || defaultAskModel
-                  }}
-                  onSave={setCustomModels}
-                />
-
-                {/* Save to Notebooks Dialog */}
                 {ask.finalAnswer && (
-                  <SaveToNotebooksDialog
-                    open={showSaveDialog}
-                    onOpenChange={setShowSaveDialog}
-                    question={askQuestion}
-                    answer={ask.finalAnswer}
-                  />
+                  <Button variant="outline" onClick={() => setShowSaveDialog(true)}>
+                    <Save className="h-4 w-4 mr-2" />
+                    {t('searchPage.saveToNotebooks')}
+                  </Button>
                 )}
               </div>
-          </TabsContent>
+            )}
 
-          <TabsContent value="search">
-              <div className="space-y-4">
-                <p className="text-sm text-muted-foreground">{t('searchPage.searchDesc')}</p>
-                {/* Search Input */}
-                <div className="space-y-2">
-                  <Label htmlFor="search-query" className="sr-only">
-                    {t('searchPage.search')}
-                  </Label>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <Input
-                      id="search-query"
-                      name="search-query"
-                      placeholder={t('searchPage.enterSearchPlaceholder')}
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      onKeyPress={handleKeyPress}
-                      disabled={searchMutation.isPending}
-                      className="flex-1"
-                      aria-label={t('common.accessibility.enterSearch')}
-                      autoComplete="off"
-                    />
-                    <Button
-                      onClick={handleSearch}
-                      disabled={searchMutation.isPending || !searchQuery.trim()}
-                      aria-label={t('common.accessibility.searchKBBtn')}
-                      className="w-full sm:w-auto"
-                    >
-                      {searchMutation.isPending ? (
-                        <LoadingSpinner size="sm" />
-                      ) : (
-                        <Search className="h-4 w-4 mr-2" />
-                      )}
-                      {t('searchPage.search')}
-                    </Button>
-                  </div>
-                  <p className="text-xs text-muted-foreground">{t('searchPage.pressToSearch')}</p>
-                  {searchType === 'vector' ? (
-                    <p className="text-xs text-muted-foreground">{t('searchPage.searchCoverageVector')}</p>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">{t('searchPage.searchCoverageText')}</p>
-                  )}
-                </div>
-
-                {/* Search Options */}
-                <div className="space-y-4">
-                  {/* Notebook scope */}
-                  <NotebookScopeSelector
-                    selectedIds={scopeNotebookIds}
-                    onChange={setScopeNotebookIds}
-                    disabled={searchMutation.isPending}
-                  />
-
-                  {/* Search Type */}
-                  <div className="space-y-2" role="group" aria-labelledby="search-type-label">
-                    <span id="search-type-label" className="text-sm font-medium leading-none">{t('searchPage.searchType')}</span>
-                    {!hasEmbeddingModel && (
-                      <div className="flex items-center gap-2 text-sm text-warn">
-                        <AlertCircle className="h-4 w-4" />
-                        <span>{t('searchPage.vectorSearchWarning')}</span>
-                      </div>
-                    )}
-                    <RadioGroup
-                      name="search-type"
-                      value={searchType}
-                      onValueChange={(value: 'text' | 'vector') => setSearchType(value)}
-                      disabled={modelsLoading || searchMutation.isPending}
-                    >
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem value="text" id="text" />
-                        <Label htmlFor="text" className="font-normal cursor-pointer">
-                          {t('searchPage.textSearch')}
-                        </Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <RadioGroupItem
-                          value="vector"
-                          id="vector"
-                          disabled={!hasEmbeddingModel || searchMutation.isPending}
-                        />
-                        <Label
-                          htmlFor="vector"
-                          className={`font-normal ${!hasEmbeddingModel ? 'text-muted-foreground cursor-not-allowed' : 'cursor-pointer'}`}
-                        >
-                          {t('searchPage.vectorSearch')}
-                        </Label>
-                      </div>
-                    </RadioGroup>
-                  </div>
-
-                  {/* Search Locations */}
-                  <div className="space-y-2" role="group" aria-labelledby="search-in-label">
-                    <span id="search-in-label" className="text-sm font-medium leading-none">{t('searchPage.searchIn')}</span>
-                    <div className="space-y-2">
-                      <div className="flex items-center space-x-2">
-                        <Checkbox
-                          id="sources"
-                          name="sources"
-                          checked={searchSources}
-                          onCheckedChange={(checked) => setSearchSources(checked as boolean)}
-                          disabled={searchMutation.isPending}
-                        />
-                        <Label htmlFor="sources" className="font-normal cursor-pointer">
-                          {t('searchPage.searchSources')}
-                        </Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Checkbox
-                          id="notes"
-                          name="notes"
-                          checked={searchNotes}
-                          onCheckedChange={(checked) => setSearchNotes(checked as boolean)}
-                          disabled={searchMutation.isPending}
-                        />
-                        <Label htmlFor="notes" className="font-normal cursor-pointer">
-                          {t('searchPage.searchNotes')}
-                        </Label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Search Results */}
-                {searchMutation.data && (
-                  <div className="mt-6 space-y-3">
-                    <h3 className="text-sm font-medium">
-                      {t('searchPage.resultsFound', { count: searchMutation.data.total_count })}
-                    </h3>
-
-                    {searchMutation.data.results.length === 0 ? (
-                      <Card>
-                        <CardContent className="pt-6 text-center text-muted-foreground">
-                          {t('searchPage.noResultsFor', { query: searchQuery })}
-                        </CardContent>
-                      </Card>
-                    ) : (
-                      <div className="space-y-2">
-                        {searchMutation.data.results.map((result, index) => {
-                          const [type, id] = result.id.split(':')
-                          const modalType = type === 'source_insight' ? 'insight' : type as 'source' | 'note' | 'insight'
-
-                          return (
-                          <Card key={index} className="transition-shadow hover:shadow-lift">
-                            <CardContent className="pt-4">
-                              <div className="flex items-start justify-between gap-4">
-                                <div className="flex-1">
-                                  <button
-                                    onClick={() => openModal(modalType, id)}
-                                    className="text-primary hover:underline font-medium"
-                                  >
-                                    {result.title || t(type === 'note' ? 'sources.untitledNote' : 'sources.untitledSource')}
-                                  </button>
-                                  {/* Text search returns a raw BM25 score (it can be
-                                      negative), which is not a relevance users can read. */}
-                                  {(searchMutation.data.search_type !== 'text' || typeof result.similarity === 'number') && (
-                                    <Badge variant="secondary" className="ml-2 font-mono text-[11px]">
-                                      {result.final_score.toFixed(2)}
-                                    </Badge>
-                                  )}
-                                </div>
-                              </div>
-
-                              {result.matches && result.matches.length > 0 && (
-                                <Collapsible className="mt-3">
-                                  <CollapsibleTrigger className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-                                    <ChevronDown className="h-4 w-4" />
-                                    {t('searchPage.matches', { count: result.matches.length })}
-                                  </CollapsibleTrigger>
-                                  <CollapsibleContent className="mt-2 space-y-1">
-                                    {result.matches.map((match, i) => (
-                                      <div key={i} className="text-sm pl-6 py-1 border-l-2 border-muted">
-                                        {match}
-                                      </div>
-                                    ))}
-                                  </CollapsibleContent>
-                                </Collapsible>
-                              )}
-                            </CardContent>
-                          </Card>
-                        )})}
-                      </div>
-                    )}
-                  </div>
-                )}
+            {/* Search Results */}
+            {searchMutation.data && (
+              <div className="mt-6">
+                <SearchResults data={searchMutation.data} query={query.trim()} />
               </div>
-          </TabsContent>
+            )}
+
+            {/* Advanced Models Dialog */}
+            <AdvancedModelsDialog
+              open={showAdvancedModels}
+              onOpenChange={setShowAdvancedModels}
+              defaultModels={{
+                strategy: customModels?.strategy || defaultAskModel,
+                answer: customModels?.answer || defaultAskModel,
+                finalAnswer: customModels?.finalAnswer || defaultAskModel
+              }}
+              onSave={setCustomModels}
+            />
+
+            {/* Save to Notebooks Dialog */}
+            {ask.finalAnswer && (
+              <SaveToNotebooksDialog
+                open={showSaveDialog}
+                onOpenChange={setShowSaveDialog}
+                question={query.trim()}
+                answer={ask.finalAnswer}
+              />
+            )}
+          </div>
         </div>
       </div>
     </AppShell>
-    </Tabs>
   )
 }

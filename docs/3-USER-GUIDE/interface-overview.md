@@ -2,45 +2,46 @@
 
 ## The Sidebar
 
-The workspace pages have a sidebar on the left (it can be collapsed to icons). The exception is a source's own page (opened with **Chat with Sources**), which shows only the source and its chat.
+The workspace pages have a sidebar on the left with your content only. The button at the left of each page's header bar hides and shows it. The exception is a source's own page (opened with **Chat with Sources**), which shows only the source and its chat.
 
 ```
 ┌──────────────────────┐
-│ Open Notebook        │
-│ [+ New]              │  → Source, Notebook, Podcast
+│ ●●● Notebook+     ☰  │  ← main menu
 │                      │
-│ COLLECT              │
-│   Sources            │
-│ PROCESS              │
 │   Notebooks          │
-│   Ask and Search     │
-│ CREATE               │
+│   Sources            │
 │   Podcasts           │
-│ MANAGE               │
-│   Models             │
-│   Transformations    │
-│   Settings           │
-│   Advanced           │
-│                      │
-│ Quick actions   ⌘K   │
-│ Theme · Language ·   │
-│ Sign Out             │
+│ Quick access         │
+│   MATH201 …          │  ← your notebooks
 └──────────────────────┘
 ```
 
 | Item | What it's for |
 |------|---------------|
-| **New** | Create a source, notebook or podcast episode from anywhere |
-| **Sources** | Your source library: every source, whichever notebooks it is in |
 | **Notebooks** | Your notebooks: recently viewed, active and archived, in tile or list view |
-| **Ask and Search** | Ask questions across your knowledge base, or search it ([Search and Ask](search.md)) |
+| **Sources** | Your source library: every source, whichever notebooks it is in |
 | **Podcasts** | Generated episodes and the episode/speaker profiles ([Creating Podcasts](creating-podcasts.md)) |
+| **Quick access** | The notebooks you add, in the order you added them, one click away; the open one is highlighted. Add or remove one with **Add to Quick access** / **Remove from Quick access** in the notebook's **⋮** menu (on its page or in the Notebooks list). Nothing is added automatically, and the section is hidden while it is empty |
+
+**The main menu (☰)** at the top of the sidebar holds the rest:
+
+| Item | What it's for |
+|------|---------------|
+| **Style** | Follow the system, light or dark |
 | **Models** | AI provider configurations and default models ([API Configuration](api-configuration.md)) |
-| **Transformations** | Your transformation prompts and the Playground ([Transformations](transformations.md)) |
 | **Settings** | Content Processing, Embedding and Search, File Management |
 | **Advanced** | System Info (version and update check) and Rebuild Embeddings |
-| **Quick actions** | The command palette: jump to pages and notebooks, search or ask, create items, change theme |
-| **Theme / Language** | Light, dark or system theme; interface language |
+| **Language** | The interface language |
+| **Keyboard shortcuts** | Every shortcut, including **Ctrl+D** |
+| **Sign out** | Ends the session |
+
+**Elsewhere:**
+
+| Page | How to open it |
+|------|----------------|
+| **Ask and Search** | Quick actions (**Ctrl+D** / **⌘D**): choose it, or type a question and pick *Search results for…* or *Ask about…*. Inside a notebook, the magnifier in its chat box (or **Ctrl+Shift+Enter** / **⌘+Shift+Enter**) finds passages in that notebook ([Search and Ask](search.md)) |
+| **Transformations** | **Manage transformations** in a notebook's **Generate** dialog, or Quick actions ([Transformations](transformations.md)) |
+| **Quick actions** | **Ctrl+D** / **⌘D**: jump to pages and notebooks, search or ask, create items, change theme |
 
 ---
 
@@ -53,19 +54,25 @@ Opening a notebook shows its header and three columns.
 │ Notebook name   (click to edit)            [Archive]   [Delete]    │
 │ Description     (click to edit)                                    │
 ├──────────────────┬──────────────────┬──────────────────────────────┤
-│ SOURCES          │ NOTES            │ CHAT WITH NOTEBOOK           │
-│ [Context] [Add   │ [Context]        │ [Sessions]                   │
-│           Source]│ [Write Note]     │                              │
+│ NOTES            │ SOURCES          │ CHAT WITH NOTEBOOK           │
+│ [Context]        │ [Context] [Add   │ [Sessions]                   │
+│ [Write Note]     │           Source]│                              │
 │                  │                  │  messages, with numbered     │
 │ ┌──────────────┐ │ ┌──────────────┐ │  references                  │
-│ │ paper.pdf    │ │ │ My notes     │ │                              │
-│ │ File · 2     │ │ │ Human        │ │  2 sources · 1 note          │
-│ │ insights  ◐ ⋮│ │ │            ◐ │ │  ~12,400 tokens              │
+│ │ My notes     │ │ │ paper.pdf    │ │                              │
+│ │ Human        │ │ │ File · 2     │ │  2 sources · 1 note          │
+│ │            ◐ │ │ │ insights  ◐ ⋮│ │  ~12,400 tokens              │
 │ └──────────────┘ │ └──────────────┘ │ [Model] [Ask anything...]    │
 └──────────────────┴──────────────────┴──────────────────────────────┘
 ```
 
-On desktop the Sources and Notes columns can be collapsed. On small screens the columns become three tabs, **Sources**, **Notes** and **Chat**, with Chat selected first.
+On desktop the Notes and Sources columns can be collapsed by clicking the coloured marker before their title. A collapsed column becomes a small button in a slim rail, with its icon and how many items it holds; click it to open the column again. On small screens the columns become three tabs, **Notes**, **Sources** and **Chat**, with Chat selected first.
+
+### Notes column
+
+- **Write Note** creates a note.
+- **Context** has **Include all in context** and **Exclude all from context**.
+- Each **note card** shows the title, an **AI Generated** or **Human** badge and a context icon (on or off). Click a card to edit the note. See [Working with Notes](working-with-notes.md).
 
 ### Sources column
 
@@ -73,12 +80,6 @@ On desktop the Sources and Notes columns can be collapsed. On small screens the 
 - **Context** sets every source at once: **Include all (insights only)**, **Include all (full content)** or **Exclude all from context**.
 - Each **source card** shows the title, the type (Add URL, Upload File or Enter Text), the processing status while it isn't finished, and the insight count (when there are any). The **context icon** cycles the source's [context level](../2-CORE-CONCEPTS/ai-context-rag.md#context-levels-in-notebook-chat) when you click it. The **⋮ menu** has **Remove from Notebook**, **Retry Processing** (failed sources), **Refresh content** (completed links) and **Delete Source**.
 - Click a card to open the source view.
-
-### Notes column
-
-- **Write Note** creates a note.
-- **Context** has **Include all in context** and **Exclude all from context**.
-- Each **note card** shows the title, an **AI Generated** or **Human** badge and a context icon (on or off). Click a card to edit the note. See [Working with Notes](working-with-notes.md).
 
 ### Chat column
 
@@ -111,8 +112,9 @@ Clicking a source opens it with three tabs:
 
 | Shortcut | Where | Action |
 |----------|-------|--------|
-| **Ctrl+K** / **⌘K** | Anywhere | Open Quick actions (command palette) |
+| **Ctrl+D** / **⌘D** | Anywhere | Open Quick actions (command palette) |
 | **Ctrl+Enter** / **⌘+Enter** | Chat message box | Send |
+| **Ctrl+Shift+Enter** / **⌘+Shift+Enter** | A notebook's chat box | Find passages in the notebook |
 | **Enter** | Chat message box | New line |
 | **Ctrl+Enter** / **⌘+Enter** | Ask question box | Ask |
 | **Enter** | Search box | Search |

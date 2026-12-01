@@ -7,8 +7,12 @@ import { useNotebookChat } from '@/lib/hooks/use-notebook-chat'
 // Mock the hooks
 vi.mock('@/lib/hooks/use-notes')
 vi.mock('@/lib/hooks/use-notebook-chat')
+const panelProps = vi.hoisted(() => ({ current: {} as Record<string, unknown> }))
 vi.mock('@/components/sources/ChatPanel', () => ({
-  ChatPanel: () => <div data-testid="chat-panel" />
+  ChatPanel: (props: Record<string, unknown>) => {
+    panelProps.current = props
+    return <div data-testid="chat-panel" />
+  }
 }))
 
 // Type-safe mock factory for useNotes hook
@@ -28,6 +32,7 @@ function createChatMock() {
     charCount: 0,
     sessions: [],
     currentSessionId: null,
+    sendMessage: vi.fn().mockResolvedValue(true),
   } as unknown as ReturnType<typeof useNotebookChat>
 }
 
@@ -41,14 +46,18 @@ describe('ChatColumn', () => {
     sources: [],
   }
 
-  it('shows loading spinner when fetching data', () => {
+  it('keeps the chat card while sources and notes load, showing it is loading and not sending yet', async () => {
     vi.mocked(useNotes).mockReturnValue(createNotesMock({ isLoading: true }))
-    vi.mocked(useNotebookChat).mockReturnValue(createChatMock())
+    const chat = createChatMock()
+    vi.mocked(useNotebookChat).mockReturnValue(chat)
 
     render(<ChatColumn {...baseProps} sourcesLoading={true} />)
 
-    // Should show loading spinner
-    expect(screen.getByTestId('loading-spinner')).toBeInTheDocument()
+    expect(screen.getByTestId('chat-panel')).toBeInTheDocument()
+    expect(panelProps.current.loadingMessages).toBe(true)
+    const send = panelProps.current.onSendMessage as (message: string) => Promise<boolean>
+    await expect(send('hello')).resolves.toBe(false)
+    expect(chat.sendMessage).not.toHaveBeenCalled()
   })
 
   it('renders chat panel when data is loaded', () => {
@@ -60,4 +69,5 @@ describe('ChatColumn', () => {
     // Should show chat panel
     expect(screen.getByTestId('chat-panel')).toBeInTheDocument()
   })
+
 })

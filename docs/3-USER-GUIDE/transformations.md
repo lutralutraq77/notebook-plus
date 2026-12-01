@@ -6,7 +6,7 @@ A **transformation** is a saved prompt that runs on one source. Its output is sa
 
 ## Running a Transformation
 
-There are two places to run one.
+The **Transformations** page, where you create and edit them, opens from **Manage transformations** in a notebook's **Generate** dialog, or from Quick actions (**Ctrl+D**). There are three places to run one.
 
 **When you add a source.** Step 3 of the Add Source wizard (**Process**) lists your transformations under **Transformations (optional)**. Tick the ones you want; they run after the text is extracted. In a batch upload, the selection applies to every item. This is the way to apply a transformation to many sources at once.
 
@@ -18,7 +18,7 @@ There are two places to run one.
 
 The transformation runs in the background and the insight appears on the tab when it's done. Running the same transformation again adds another insight; delete the ones you don't want (**View Insight** → **Delete**, or the delete icon on the insight).
 
-There is no action to run a transformation on several existing sources at once.
+**On several sources, as a note.** In a notebook, click **Generate** at the top of the Notes column. Your transformations are listed under **Your transformations**, after the study outputs. Pick one, tick the sources and click **Generate**: the transformation runs once over all the selected sources together, and the result is saved as a note in the **Transformations** group of the Notes column, with clickable citations. A transformation you create appears there the next time you open the dialog. See [Study Outputs](study-outputs.md#your-own-transformations).
 
 ---
 

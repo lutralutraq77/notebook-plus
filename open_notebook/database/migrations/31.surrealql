@@ -1,0 +1,5 @@
+-- Migration 31: notebooks the user adds to the sidebar's Quick access
+-- When it was added (NONE = not in Quick access); the sidebar lists them in
+-- that order. Nothing is added automatically.
+
+DEFINE FIELD IF NOT EXISTS quick_access_at ON TABLE notebook TYPE option<datetime>;

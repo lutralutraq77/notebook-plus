@@ -65,6 +65,49 @@ function referenceHref(entry: CitationEntry): string {
   return `${base}?${params.toString()}`
 }
 
+// Words that lead into a citation, as in "the notes say: [1]", "converges if
+// [1] |a_n - L| < ε" or "and then [1]": the sentence needs the quote's words.
+// Showing a quote that wasn't needed only adds length; hiding one loses meaning.
+// A comma counts too ("By the Monotone Convergence Theorem, [1] The sequence…"):
+// a claim's citation comes before its comma, not after it.
+const LEAD_IN = new RegExp(
+  '(?::|,|\\b(?:' +
+    [
+      'that|if|as|so|then|thus|hence|namely|like|than|because|whether|when|where|which|while',
+      'and|or|but|the|a|an|is|are|was|were|be|been|being',
+      'of|to|by|with|from|for|in|into|on|onto|at|about|against|up|out|over|under|through|via',
+      'says?|said|states?|stated|notes?|writes?|wrote|reads?|defines?|gives?|gave|shows?|showed|proves?',
+      'gets?|got|takes?|took|needs?|means?|meant|calls?|called|puts?|uses?|using|finds?|found',
+      'reach(?:es)?|reached|obtains?|derives?|deduces?|concludes?|becomes?|became|remains?',
+    ].join('|') +
+    '))$',
+  'i'
+)
+
+/**
+ * Whether a quoted citation carries its sentence: the text before it on its
+ * line leads into it, or there is none (a list item that is only the
+ * citation). Such quotes are shown inline; elsewhere a citation is only its
+ * number, with the quote on hover.
+ */
+export function citationCarriesSentence(before: string): boolean {
+  const lead = before.replace(/QCITE\d+QCITE/g, '').replace(/[*_\s]+$/, '')
+  const content = lead.replace(/^\s*(?:>\s*)*(?:[-*+]|\d+[.)])?\s*/, '').trim()
+  return !content || LEAD_IN.test(content)
+}
+
+function escapeMarkdown(text: string): string {
+  return text.replace(/[\\`*_{}[\]()#+!<>|$~]/g, '\\$&')
+}
+
+/** A citation link, with its quote in front when the sentence needs the quote's words. */
+function citationMarkdown(entry: CitationEntry, linkText: string, whole: string, offset: number): string {
+  const link = `[${linkText}](${referenceHref(entry)})`
+  if (!entry.quote) return link
+  const lineStart = whole.lastIndexOf('\n', offset - 1) + 1
+  return citationCarriesSentence(whole.slice(lineStart, offset)) ? `“${escapeMarkdown(entry.quote)}” ${link}` : link
+}
+
 /** Replace quoted / checked citations with placeholders (QCITE{n}QCITE). */
 function extractAnnotated(text: string): { text: string; entries: CitationEntry[] } {
   const entries: CitationEntry[] = []
@@ -254,9 +297,9 @@ export function convertReferencesToMarkdownLinks(text: string): string {
   const entries = extracted.entries
   const quoteMode = entries.length > 0
   const restore = (value: string) =>
-    value.replace(/QCITE(\d+)QCITE/g, (_, index: string) => {
+    value.replace(/QCITE(\d+)QCITE/g, (_, index: string, offset: number, whole: string) => {
       const entry = entries[Number(index)]
-      return `[${entry.type}:${entry.id}](${referenceHref(entry)})`
+      return citationMarkdown(entry, `${entry.type}:${entry.id}`, whole, offset)
     })
 
   // Step 1: Find ALL references using simple greedy pattern.
@@ -435,7 +478,12 @@ export function createReferenceLinkComponent(
  * Input: "See [source:abc] and [note:xyz]. Also [source:abc] again."
  * Output: "See [1] and [2]. Also [1] again.\n\nReferences:\n[1] - [source:abc]\n[2] - [note:xyz]"
  */
-export function convertReferencesToCompactMarkdown(text: string, referencesLabel: string = 'References'): string {
+export function convertReferencesToCompactMarkdown(
+  text: string,
+  referencesLabel: string = 'References',
+  /** Names for the References list, by "type:id" (e.g. a source's title). */
+  titles: Record<string, string> = {}
+): string {
   // Quoted / checked citations first: placeholders, so the plain parser can't split them.
   const extracted = extractAnnotated(text)
   let work = extracted.text
@@ -470,18 +518,19 @@ export function convertReferencesToCompactMarkdown(text: string, referencesLabel
   // Number references by first appearance and turn placeholders into links.
   const referenceMap = new Map<string, ReferenceData>()
   let nextNumber = 1
-  const result = work.replace(/QCITE(\d+)QCITE/g, (_, index: string) => {
+  const result = work.replace(/QCITE(\d+)QCITE/g, (_, index: string, offset: number, whole: string) => {
     const entry = entries[Number(index)]
     const key = `${entry.type}:${entry.id}`
     if (!referenceMap.has(key)) {
       referenceMap.set(key, { number: nextNumber++, type: entry.type, id: entry.id })
     }
-    return `[${referenceMap.get(key)!.number}](${referenceHref(entry)})`
+    return citationMarkdown(entry, String(referenceMap.get(key)!.number), whole, offset)
   })
 
   const refListLines: string[] = [`\n\n${referencesLabel}:`]
-  for (const [, refData] of referenceMap) {
-    refListLines.push(`[${refData.number}] - [${refData.type}:${refData.id}](#ref-${refData.type}-${refData.id})`)
+  for (const [key, refData] of referenceMap) {
+    const name = titles[key]?.trim() ? escapeMarkdown(titles[key].trim()) : key
+    refListLines.push(`[${refData.number}] - [${name}](#ref-${refData.type}-${refData.id})`)
   }
   return result + refListLines.join('\n')
 }

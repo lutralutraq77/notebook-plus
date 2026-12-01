@@ -24,6 +24,17 @@ describe('MainMenu', () => {
     expect(items.some(text => text?.includes('common.signOut'))).toBe(true)
   })
 
+  it('links to the preferences pages, which are not in the sidebar', () => {
+    render(<MainMenu />)
+    open()
+    const links = screen.getAllByRole('menuitem').filter(item => item.tagName === 'A')
+    expect(links.map(link => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['navigation.models', '/settings/models'],
+      ['navigation.settings', '/settings'],
+      ['navigation.advanced', '/advanced'],
+    ])
+  })
+
   it('slides to the language list inside the same menu and back', () => {
     render(<MainMenu />)
     open()

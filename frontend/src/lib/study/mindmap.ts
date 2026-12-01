@@ -40,6 +40,17 @@ export function restoreMath(
   node.children?.forEach(child => restoreMath(child, formulas, render))
 }
 
+/**
+ * Take KaTeX's MathML out of reach of KaTeX's stylesheet. The app loads that
+ * stylesheet globally (chat and notes render KaTeX as HTML), and in WebKit —
+ * the desktop app's engine — its `.katex` rules make maths inside the map's
+ * SVG `foreignObject` labels draw at the map's top-left corner instead of in
+ * their nodes. MathML needs no stylesheet, so mind-map maths drops the class.
+ */
+export function mindMapMath(html: string): string {
+  return html.replace(/class="katex(-display)?"/g, 'class="mindmap-math$1"')
+}
+
 /** Fold every node deeper than `depth` that has children (0 = all open). */
 export function setFolding(node: OutlineNode, depth: number, level = 0): void {
   const hasChildren = !!node.children?.length

@@ -72,6 +72,7 @@ class TestOpenAICompatTable:
             "anthropic",
             "claude_code",
             "codex",
+            "local",
             "google",
             "ollama",
             "omlx",

@@ -1,8 +1,12 @@
+import asyncio
 import os
 import re
+import threading
+import time
+import weakref
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, TypeVar, Union
+from typing import Any, Dict, List, Optional, Tuple, TypeVar, Union
 
 from loguru import logger
 from surrealdb import AsyncSurreal, RecordID  # type: ignore
@@ -113,20 +117,91 @@ def ensure_record_id(value: Union[str, RecordID]) -> RecordID:
     return RecordID.parse(value)
 
 
+# Connections are reused (ADR-017). Opening one costs about 40 ms, nearly all
+# of it SurrealDB checking the password with a deliberately slow hash, while a
+# query on an open connection takes under a millisecond. Each event loop (the
+# API's, and the embedded worker's in its own thread) keeps a few signed-in
+# connections; each `db_connection()` block borrows one for its duration.
+POOL_IDLE_MAX = 8
+# Sessions are renewed every few minutes rather than trusted indefinitely.
+POOL_MAX_AGE_SECONDS = 300.0
+
+_Idle = List[Tuple[Any, float]]
+_pools: "weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, _Idle]" = (
+    weakref.WeakKeyDictionary()
+)
+_pools_lock = threading.Lock()
+
+
+def _idle_connections() -> _Idle:
+    loop = asyncio.get_running_loop()
+    with _pools_lock:
+        return _pools.setdefault(loop, [])
+
+
+def _alive(db: Any) -> bool:
+    """False once the server has closed a WebSocket connection (its reader
+    task ends then). Other connection kinds have no reader and count as alive."""
+    task = getattr(db, "recv_task", None)
+    return task is None or not task.done()
+
+
+async def _close_quietly(db: Any) -> None:
+    try:
+        await db.close()
+    except Exception as e:  # a broken connection may fail to close cleanly
+        logger.debug(f"Closing a database connection failed: {e}")
+
+
+async def _open_connection() -> Any:
+    db = AsyncSurreal(get_database_url())
+    try:
+        await db.signin(
+            {
+                "username": os.environ.get("SURREAL_USER"),
+                "password": get_database_password(),
+            }
+        )
+        await db.use(get_database_namespace(), get_database_name())
+    except BaseException:
+        await _close_quietly(db)
+        raise
+    return db
+
+
 @asynccontextmanager
 async def db_connection():
-    db = AsyncSurreal(get_database_url())
-    await db.signin(
-        {
-            "username": os.environ.get("SURREAL_USER"),
-            "password": get_database_password(),
-        }
-    )
-    await db.use(get_database_namespace(), get_database_name())
+    """A signed-in connection, lent for the block and returned to the pool
+    afterwards. A block that raises gives up its connection instead."""
+    idle = _idle_connections()
+    now = time.monotonic()
+    db: Any = None
+    opened = now
+    while idle:
+        candidate, candidate_opened = idle.pop()
+        if _alive(candidate) and now - candidate_opened < POOL_MAX_AGE_SECONDS:
+            db, opened = candidate, candidate_opened
+            break
+        await _close_quietly(candidate)
+    if db is None:
+        db = await _open_connection()
+    reusable = False
     try:
         yield db
+        reusable = True
     finally:
-        await db.close()
+        if reusable and _alive(db) and len(idle) < POOL_IDLE_MAX:
+            idle.append((db, opened))
+        else:
+            await _close_quietly(db)
+
+
+async def close_idle_connections() -> None:
+    """Close this event loop's pooled connections (on shutdown)."""
+    idle = _idle_connections()
+    while idle:
+        db, _ = idle.pop()
+        await _close_quietly(db)
 
 
 async def repo_query(

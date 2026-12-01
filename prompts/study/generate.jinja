@@ -11,7 +11,7 @@ Do not add citations or source IDs to the mind map.
 {%- elif kind == "slides" -%}
 The sources are marked with IDs like [source:abc123]. Do not put citations on the slides. In the speaker notes, cite the source of each fact by writing its ID in square brackets, exactly as written, for example [source:abc123].{% if quote_citations %} Inside the brackets, after the ID, add a short quote copied word for word from that source (5 to 25 words), in double quotes: [source:abc123 "the exact words from the source"].{% endif %} Never invent an ID.
 {%- else -%}
-The sources are marked with IDs like [source:abc123]. {% if kind in ("flashcards", "quiz") %}Put the ID of the source each item comes from in its "source" field, exactly as written (for example "source:abc123").{% if quote_citations %} Put a short quote copied word for word from that source (5 to 25 words) that supports the item in its "quote" field.{% endif %}{% else %}After each factual statement, cite the source it comes from by writing its ID in square brackets, exactly as written, for example [source:abc123].{% if quote_citations %} Inside the brackets, after the ID, add a short quote copied word for word from that source (5 to 25 words) that supports the statement, in double quotes: [source:abc123 "the exact words from the source"]. Copy the words exactly; do not paraphrase. Use single quotes inside a quote if you need them.{% endif %}{% endif %} Never invent an ID.
+The sources are marked with IDs like [source:abc123]. {% if kind in ("flashcards", "quiz") %}Put the ID of the source each item comes from in its "source" field, exactly as written (for example "source:abc123").{% if quote_citations %} Put a short quote copied word for word from that source (5 to 25 words) that supports the item in its "quote" field.{% endif %}{% else %}After each factual statement, cite the source it comes from by writing its ID in square brackets, exactly as written, for example [source:abc123].{% if quote_citations %} Inside the brackets, after the ID, add a short quote copied word for word from that source (5 to 25 words) that supports the statement, in double quotes: [source:abc123 "the exact words from the source"]. Copy the words exactly; do not paraphrase. Use single quotes inside a quote if you need them. Readers see each citation as a small number, so state each fact fully in your own words before its citation; never let a citation stand in for words of the sentence.{% endif %}{% endif %} Never invent an ID.
 {%- endif %}
 
 # MATH
@@ -59,6 +59,8 @@ Reply with the slides in Markdown only. No introduction, no code fence, no front
 - point
 
 <!-- Speaker notes. -->
+{%- elif kind == "transformation" -%}
+Reply in Markdown only, shaped as the TASK asks. No introduction, no closing remarks, no code fence.
 {%- else -%}
 Reply with the document in Markdown only. Start directly with the first section heading. No introduction, no closing remarks.
 {%- endif %}

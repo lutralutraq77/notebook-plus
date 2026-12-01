@@ -154,6 +154,7 @@ export function SourcesColumn({
         collapsedIcon={FileText}
         collapsedLabel={t('navigation.sources')}
         markerClass="bg-sage"
+        count={sources ? `${sources.length}${hasNextPage ? '+' : ''}` : undefined}
       >
         <Card className="h-full flex flex-col flex-1 gap-0 overflow-hidden py-0">
           <PaneHeader

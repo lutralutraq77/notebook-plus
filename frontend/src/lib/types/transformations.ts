@@ -6,6 +6,8 @@ export interface Transformation {
   prompt: string
   apply_default: boolean
   model_id: string | null
+  /** Set on the built-in study transformations (which study output they make). */
+  output_kind?: string | null
   created: string
   updated: string
 }

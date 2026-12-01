@@ -104,6 +104,7 @@ PROVIDER_PRIORITY = [
     "openai_compatible",
     "dashscope",
     "minimax",
+    "local",
 ]
 
 # Model preference patterns (preferred models within each provider).
@@ -127,6 +128,7 @@ MODEL_PREFERENCES = {
     "groq": ["llama-3.3", "llama-3.1", "mixtral"],
     "dashscope": ["qwen-max", "qwen-plus", "qwen-turbo"],
     "minimax": ["MiniMax-M3", "MiniMax-M2.5", "MiniMax-M2.5-highspeed"],
+    "local": ["all-MiniLM-L6-v2", "bge-small", "bge-base"],
 }
 
 
@@ -473,6 +475,8 @@ async def get_provider_availability():
         )
         # Codex (ChatGPT subscription): likewise, its own ChatGPT sign-in.
         provider_status["codex"] = await _check_provider_has_credential("codex")
+        # Local (built-in): embeddings on this computer, no key or env var.
+        provider_status["local"] = await _check_provider_has_credential("local")
         provider_status["anthropic_compatible"] = await _check_provider_has_credential(
             "anthropic_compatible"
         ) or (
@@ -522,6 +526,8 @@ async def get_provider_availability():
                     ):
                         if has_db_cred or _check_azure_support(mode):
                             supported_types[provider].append(model_type)
+            elif provider == "local":
+                supported_types[provider].append("embedding")
             elif provider == "anthropic_compatible":
                 if (
                     "language" in esperanto_available

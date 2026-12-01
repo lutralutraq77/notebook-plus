@@ -385,27 +385,40 @@ def _get_markdown_splitter() -> MarkdownHeaderTextSplitter:
     )
 
 
-def _get_plain_splitter() -> RecursiveCharacterTextSplitter:
-    """Get plain text splitter using CHUNK_SIZE and CHUNK_OVERLAP constants."""
+def _overlap_for(chunk_size: int) -> int:
+    """CHUNK_OVERLAP, scaled when a smaller chunk size is requested."""
+    if chunk_size == CHUNK_SIZE:
+        return CHUNK_OVERLAP
+    return max(0, min(chunk_size - 1, round(CHUNK_OVERLAP * chunk_size / CHUNK_SIZE)))
+
+
+def _get_plain_splitter(
+    chunk_size: Optional[int] = None,
+) -> RecursiveCharacterTextSplitter:
+    """Get plain text splitter (CHUNK_SIZE/CHUNK_OVERLAP unless a size is given)."""
+    size = chunk_size or CHUNK_SIZE
     return RecursiveCharacterTextSplitter(
-        chunk_size=CHUNK_SIZE,
-        chunk_overlap=CHUNK_OVERLAP,
+        chunk_size=size,
+        chunk_overlap=_overlap_for(size),
         length_function=token_count,
         separators=["\n\n", "\n", ". ", ", ", " ", ""],
     )
 
 
-def _apply_secondary_chunking(chunks: List[str]) -> List[str]:
+def _apply_secondary_chunking(
+    chunks: List[str], chunk_size: Optional[int] = None
+) -> List[str]:
     """
-    Apply secondary chunking to ensure no chunk exceeds CHUNK_SIZE tokens.
+    Apply secondary chunking to ensure no chunk exceeds the chunk size.
 
     Used when primary splitters (HTML/Markdown) produce oversized chunks.
     """
+    size = chunk_size or CHUNK_SIZE
     result = []
-    secondary_splitter = _get_plain_splitter()
+    secondary_splitter = _get_plain_splitter(size)
 
     for chunk in chunks:
-        if token_count(chunk) > CHUNK_SIZE:
+        if token_count(chunk) > size:
             # Split oversized chunk
             sub_chunks = secondary_splitter.split_text(chunk)
             result.extend(sub_chunks)
@@ -419,6 +432,7 @@ def chunk_text(
     text: str,
     content_type: Optional[ContentType] = None,
     file_path: Optional[str] = None,
+    chunk_size: Optional[int] = None,
 ) -> List[str]:
     """
     Split text into chunks using appropriate splitter for content type.
@@ -427,16 +441,19 @@ def chunk_text(
         text: The text to chunk
         content_type: Optional explicit content type (auto-detected if not provided)
         file_path: Optional file path for content type detection
+        chunk_size: Optional smaller size, e.g. what the embedding model reads
+            in full (see embedding_chunk_size()); defaults to CHUNK_SIZE
 
     Returns:
-        List of text chunks, each approximately <= CHUNK_SIZE tokens
+        List of text chunks, each approximately <= chunk_size tokens
     """
     if not text or not text.strip():
         return []
 
+    size = chunk_size or CHUNK_SIZE
     # Short text doesn't need chunking
     text_tokens = token_count(text)
-    if text_tokens <= CHUNK_SIZE:
+    if text_tokens <= size:
         return [text]
 
     # Detect content type if not provided
@@ -465,11 +482,11 @@ def chunk_text(
         ]
     else:
         # Plain text - use recursive splitter directly
-        chunks = _get_plain_splitter().split_text(text)
+        chunks = _get_plain_splitter(size).split_text(text)
 
     # Apply secondary chunking if needed (for HTML/Markdown that may produce large chunks)
     if content_type in (ContentType.HTML, ContentType.MARKDOWN):
-        chunks = _apply_secondary_chunking(chunks)
+        chunks = _apply_secondary_chunking(chunks, size)
 
     # Filter out empty chunks
     chunks = [c.strip() for c in chunks if c and c.strip()]

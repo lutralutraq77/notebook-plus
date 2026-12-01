@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { getApiErrorMessage } from '@/lib/utils/error-handler'
+import { keepUnchangedMessages } from '@/lib/utils/chat-messages'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { chatApi } from '@/lib/api/chat'
 import { QUERY_KEYS } from '@/lib/api/query-client'
@@ -15,6 +16,25 @@ import {
   NoteResponse
 } from '@/lib/types/api'
 import { ContextSelections } from '@/app/(dashboard)/notebooks/[id]/page'
+
+type ContextConfig = { sources: Record<string, string>; notes: Record<string, string> }
+
+/** What the chat sends as context: each source and note with its selection mode. */
+function contextConfigFor(
+  sources: SourceListResponse[],
+  notes: NoteResponse[],
+  contextSelections: ContextSelections
+): ContextConfig {
+  const config: ContextConfig = { sources: {}, notes: {} }
+  sources.forEach(source => {
+    const mode = contextSelections.sources[source.id]
+    config.sources[source.id] = mode === 'insights' ? 'insights' : mode === 'full' ? 'full content' : 'not in'
+  })
+  notes.forEach(note => {
+    config.notes[note.id] = contextSelections.notes[note.id] === 'full' ? 'full content' : 'not in'
+  })
+  return config
+}
 
 interface UseNotebookChatParams {
   notebookId: string
@@ -53,6 +73,7 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
   // Fetch current session with messages
   const {
     data: currentSession,
+    isLoading: loadingCurrentSession,
     refetch: refetchCurrentSession
   } = useQuery({
     queryKey: QUERY_KEYS.notebookChatSession(currentSessionId!),
@@ -69,7 +90,8 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
       return
     }
     if (currentSession?.messages && !sendingRef.current) {
-      setMessages(currentSession.messages)
+      const loaded = currentSession.messages
+      setMessages(prev => keepUnchangedMessages(prev, loaded))
     }
   }, [currentSession, isSending])
 
@@ -140,40 +162,17 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
     }
   })
 
-  // Build context from sources and notes based on user selections
+  // Build context from sources and notes based on user selections. The key
+  // changes only when a selection really does (not on every re-render).
+  const contextConfigKey = useMemo(
+    () => JSON.stringify(contextConfigFor(sources, notes, contextSelections)),
+    [sources, notes, contextSelections]
+  )
   const buildContext = useCallback(async () => {
-    // Build context_config mapping IDs to selection modes
-    const context_config: { sources: Record<string, string>, notes: Record<string, string> } = {
-      sources: {},
-      notes: {}
-    }
-
-    // Map source selections
-    sources.forEach(source => {
-      const mode = contextSelections.sources[source.id]
-      if (mode === 'insights') {
-        context_config.sources[source.id] = 'insights'
-      } else if (mode === 'full') {
-        context_config.sources[source.id] = 'full content'
-      } else {
-        context_config.sources[source.id] = 'not in'
-      }
-    })
-
-    // Map note selections
-    notes.forEach(note => {
-      const mode = contextSelections.notes[note.id]
-      if (mode === 'full') {
-        context_config.notes[note.id] = 'full content'
-      } else {
-        context_config.notes[note.id] = 'not in'
-      }
-    })
-
     // Call API to build context with actual content
     const response = await chatApi.buildContext({
       notebook_id: notebookId,
-      context_config
+      context_config: JSON.parse(contextConfigKey) as ContextConfig
     })
 
     // Store token and char counts
@@ -181,7 +180,7 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
     setCharCount(response.char_count)
 
     return response.context
-  }, [notebookId, sources, notes, contextSelections])
+  }, [notebookId, contextConfigKey])
 
   // Send message (synchronous, no streaming)
   const sendMessage = useCallback(async (message: string, modelOverride?: string) => {
@@ -262,8 +261,8 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
         response = await chatApi.sendMessage(request)
       }
 
-      // Update messages with API response
-      setMessages(response.messages)
+      // Update messages with API response (unchanged ones keep their rendering)
+      setMessages(prev => keepUnchangedMessages(prev, response.messages))
       preserveMessagesAfterSendRef.current = true
 
       // Refetch current session to get updated data
@@ -331,17 +330,25 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
     }
   }, [currentSessionId, updateSessionMutation])
 
-  // Update token/char counts when context selections change
+  // Update token/char counts when context selections change. Opening a
+  // notebook changes them several times in quick succession (sources, notes,
+  // then their selections arrive), and each count builds the whole context on
+  // the server, so wait until they settle.
   useEffect(() => {
-    const updateContextCounts = async () => {
-      try {
-        await buildContext()
-      } catch (error) {
-        console.error('Error updating context counts:', error)
-      }
-    }
-    updateContextCounts()
+    const timer = setTimeout(() => {
+      buildContext().catch(error => console.error('Error updating context counts:', error))
+    }, 300)
+    return () => clearTimeout(timer)
   }, [buildContext])
+
+  // Until the open conversation's messages are in, show neither the empty
+  // "start a conversation" state nor an empty list.
+  const loadingMessages =
+    loadingSessions ||
+    (sessions.length > 0 && !currentSessionId) ||
+    (!!currentSessionId &&
+      messages.length === 0 &&
+      (loadingCurrentSession || (currentSession?.messages?.length ?? 0) > 0))
 
   return {
     // State
@@ -351,6 +358,7 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
     messages,
     isSending,
     loadingSessions,
+    loadingMessages,
     tokenCount,
     charCount,
     pendingModelOverride,

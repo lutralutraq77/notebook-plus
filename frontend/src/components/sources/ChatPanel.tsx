@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useCallback, useState, useRef, useEffect, useId } from 'react'
+import { memo, startTransition, useCallback, useMemo, useState, useRef, useEffect, useId, useLayoutEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -9,7 +9,7 @@ import { PaneHeader } from '@/components/notebooks/CollapsibleColumn'
 import { HeaderButton } from '@/components/layout/HeaderBar'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
-import { Bot, User, Send, Loader2, FileText, Lightbulb, StickyNote, Clock } from 'lucide-react'
+import { Bot, User, Send, Loader2, FileText, Lightbulb, StickyNote, Clock, Search, X } from 'lucide-react'
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer'
 import {
   SourceChatMessage,
@@ -24,7 +24,10 @@ import { convertReferencesToCompactMarkdown, createCompactReferenceLinkComponent
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { useReferenceTitles } from '@/lib/hooks/use-reference-titles'
 import { useModelDefaults } from '@/lib/hooks/use-models'
+import { useSearch } from '@/lib/hooks/use-search'
+import { SearchResults } from '@/components/search/SearchResults'
 
 interface NotebookContextStats {
   sourcesInsights: number
@@ -33,6 +36,14 @@ interface NotebookContextStats {
   tokenCount?: number
   charCount?: number
 }
+
+// A long conversation full of maths takes a second or more to draw. The newest
+// messages are drawn at once and older ones a few at a time after that, so the
+// page never freezes while a notebook opens.
+const FIRST_MESSAGES = 4
+const MORE_MESSAGES = 2
+// Within this distance of the end, the conversation follows new text.
+const FOLLOW_DISTANCE = 80
 
 interface ChatPanelProps {
   messages: SourceChatMessage[]
@@ -50,6 +61,8 @@ interface ChatPanelProps {
   onDeleteSession?: (sessionId: string) => void
   onUpdateSession?: (sessionId: string, title: string) => void
   loadingSessions?: boolean
+  // The open conversation is still loading: show neither it nor the empty state.
+  loadingMessages?: boolean
   // Generic props for reusability
   title?: string
   contextType?: 'source' | 'notebook'
@@ -73,6 +86,7 @@ export function ChatPanel({
   onDeleteSession,
   onUpdateSession,
   loadingSessions = false,
+  loadingMessages = false,
   title,
   contextType = 'source',
   notebookContextStats,
@@ -81,7 +95,8 @@ export function ChatPanel({
   const { t } = useTranslation()
   const [sessionManagerOpen, setSessionManagerOpen] = useState(false)
   const scrollAreaRef = useRef<HTMLDivElement>(null)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
+  const passagesRef = useRef<HTMLDivElement>(null)
   const { openModal } = useModalManager()
 
   // Stable reference-click handler so memoized messages don't re-render on
@@ -101,10 +116,107 @@ export function ChatPanel({
     }
   }, [openModal, t])
 
-  // Auto-scroll to bottom when new messages arrive
+  // Which messages are drawn: from `from` to the end (see FIRST_MESSAGES).
+  const firstMessageId = messages[0]?.id
+  const [shown, setShown] = useState({ firstMessageId, from: Math.max(0, messages.length - FIRST_MESSAGES) })
+  if (shown.firstMessageId !== firstMessageId) {
+    // Another conversation (or the first load): start with the newest messages.
+    setShown({ firstMessageId, from: Math.max(0, messages.length - FIRST_MESSAGES) })
+  }
+  const from = shown.firstMessageId === firstMessageId
+    ? Math.min(shown.from, messages.length)
+    : Math.max(0, messages.length - FIRST_MESSAGES)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
+    if (from === 0) return
+    const timer = setTimeout(() => {
+      startTransition(() => setShown(s => ({ ...s, from: Math.max(0, s.from - MORE_MESSAGES) })))
+    }, 30)
+    return () => clearTimeout(timer)
+  }, [from])
+
+  // Scrolling: the conversation opens at its end without an animation, and
+  // follows new text only while the reader is at the end.
+  const followRef = useRef(true)
+  const fromBottomRef = useRef(0)
+  const viewport = useCallback(
+    () => scrollAreaRef.current?.querySelector<HTMLDivElement>('[data-radix-scroll-area-viewport]') ?? null,
+    []
+  )
+  useEffect(() => {
+    const el = viewport()
+    const content = contentRef.current
+    if (!el || !content) return
+    const remember = () => {
+      fromBottomRef.current = el.scrollHeight - el.scrollTop
+      followRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_DISTANCE
+    }
+    el.addEventListener('scroll', remember, { passive: true })
+    // Content grows as replies stream in, maths fonts load and older messages
+    // are drawn: keep the end in view while following.
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      if (followRef.current) el.scrollTop = el.scrollHeight
+      fromBottomRef.current = el.scrollHeight - el.scrollTop
+    })
+    observer?.observe(content)
+    return () => {
+      el.removeEventListener('scroll', remember)
+      observer?.disconnect()
+    }
+  }, [viewport])
+  // A newly opened conversation starts at its end.
+  useLayoutEffect(() => {
+    followRef.current = true
+    const el = viewport()
+    if (el) el.scrollTop = el.scrollHeight
+  }, [firstMessageId, viewport])
+  // Sending a message brings the end back into view.
+  const lastMessage = messages[messages.length - 1]
+  useLayoutEffect(() => {
+    if (lastMessage?.type !== 'human') return
+    followRef.current = true
+    const el = viewport()
+    if (el) el.scrollTop = el.scrollHeight
+  }, [lastMessage?.id, lastMessage?.type, viewport])
+  // Older messages drawn above keep what the reader is looking at in place.
+  useLayoutEffect(() => {
+    const el = viewport()
+    if (!el) return
+    el.scrollTop = followRef.current ? el.scrollHeight : el.scrollHeight - fromBottomRef.current
+  }, [from, viewport])
+
+  // A notebook chat also finds passages (the magnifier or Alt+Enter in the
+  // composer): they show as a card at the end of the conversation and are
+  // never saved to it.
+  const canSearch = contextType === 'notebook' && !!notebookId
+  const { mutate: runSearch, reset: resetSearch, data: searchData, isPending: searching } = useSearch()
+  const { data: modelDefaults } = useModelDefaults()
+  const searchByMeaning = !!modelDefaults?.default_embedding_model
+  const [passagesQuery, setPassagesQuery] = useState<string | null>(null)
+  const handleSearch = useCallback(
+    (query: string) => {
+      if (!notebookId) return
+      setPassagesQuery(query)
+      runSearch({
+        query,
+        type: searchByMeaning ? 'vector' : 'text',
+        limit: 50,
+        search_sources: true,
+        search_notes: true,
+        minimum_score: 0.2,
+        notebook_ids: [notebookId],
+      })
+    },
+    [notebookId, runSearch, searchByMeaning]
+  )
+  // Found passages: show the top of the card.
+  useEffect(() => {
+    const el = viewport()
+    const card = passagesRef.current
+    if (!passagesQuery || !el || !card) return
+    followRef.current = false
+    const top = el.scrollTop + card.getBoundingClientRect().top - el.getBoundingClientRect().top - 8
+    el.scrollTo?.({ top, behavior: 'smooth' })
+  }, [passagesQuery, searchData, viewport])
 
   return (
     <>
@@ -144,8 +256,12 @@ export function ChatPanel({
         {/* Radix wraps content in a display:table div that grows to the widest
             line; block keeps messages within the panel on narrow screens. */}
         <ScrollArea className="flex-1 min-h-0 px-4 [&_[data-radix-scroll-area-viewport]>div]:!block" ref={scrollAreaRef}>
-          <div className="space-y-4 py-4">
-            {messages.length === 0 ? (
+          <div ref={contentRef} className="space-y-4 py-4">
+            {messages.length === 0 && loadingMessages ? (
+              <div className="flex justify-center py-8 text-muted-foreground" role="status" aria-label={t('common.loading')}>
+                <Loader2 className="h-5 w-5 animate-spin" />
+              </div>
+            ) : messages.length === 0 ? (
               <div className="text-center text-muted-foreground py-8">
                 <Bot className="h-12 w-12 mx-auto mb-4 opacity-50" />
                 <p className="text-sm">
@@ -154,7 +270,7 @@ export function ChatPanel({
                 <p className="text-xs mt-2">{t('chat.askQuestions')}</p>
               </div>
             ) : (
-              messages.map((message) => (
+              messages.slice(from).map((message) => (
                 <ChatMessage
                   key={message.id}
                   message={message}
@@ -176,7 +292,31 @@ export function ChatPanel({
                 </div>
               </div>
             )}
-            <div ref={messagesEndRef} />
+            {passagesQuery && (
+              <div ref={passagesRef} data-testid="chat-passages" className="rounded-lg border bg-card p-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="truncate text-sm font-medium">{t('chat.passagesFor', { query: passagesQuery })}</span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="size-7 shrink-0"
+                    aria-label={t('common.close')}
+                    title={t('common.close')}
+                    onClick={() => {
+                      setPassagesQuery(null)
+                      resetSearch()
+                    }}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+                {searching || !searchData ? (
+                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                ) : (
+                  <SearchResults data={searchData} query={passagesQuery} />
+                )}
+              </div>
+            )}
           </div>
         </ScrollArea>
 
@@ -223,6 +363,7 @@ export function ChatPanel({
           isStreaming={isStreaming}
           modelOverride={modelOverride}
           onModelChange={onModelChange}
+          onSearch={canSearch ? handleSearch : undefined}
         />
       </CardContent>
     </Card>
@@ -238,13 +379,16 @@ interface ChatComposerProps {
   isStreaming: boolean
   modelOverride?: string
   onModelChange?: (model?: string) => void
+  /** Find passages for the text (notebook chats); the text stays in the box. */
+  onSearch?: (query: string) => void
 }
 
 function ChatComposer({
   onSendMessage,
   isStreaming,
   modelOverride,
-  onModelChange
+  onModelChange,
+  onSearch
 }: ChatComposerProps) {
   const { t } = useTranslation()
   const chatInputId = useId()
@@ -273,6 +417,13 @@ function ChatComposer({
     const isMac = typeof navigator !== 'undefined' && navigator.userAgent.toUpperCase().indexOf('MAC') >= 0
     const isModifierPressed = isMac ? e.metaKey : e.ctrlKey
 
+    // Ctrl/⌘+Shift+Enter finds passages (Alt+Enter is often taken by the
+    // window manager, e.g. sway's default $mod+Return).
+    if (e.key === 'Enter' && isModifierPressed && e.shiftKey && onSearch) {
+      e.preventDefault()
+      if (input.trim()) onSearch(input.trim())
+      return
+    }
     if (e.key === 'Enter' && isModifierPressed) {
       e.preventDefault()
       handleSend()
@@ -282,6 +433,7 @@ function ChatComposer({
   // Detect platform for placeholder text
   const isMac = typeof navigator !== 'undefined' && navigator.userAgent.toUpperCase().indexOf('MAC') >= 0
   const keyHint = isMac ? '⌘+Enter' : 'Ctrl+Enter'
+  const searchKeyHint = isMac ? '⌘+Shift+Enter' : 'Ctrl+Shift+Enter'
 
   return (
     <div className="flex-shrink-0 space-y-2 border-t p-3">
@@ -307,6 +459,19 @@ function ChatComposer({
         <div className="flex items-center justify-end gap-1 px-1.5 pb-1.5">
           {onModelChange && (
             <ModelSelector currentModel={modelOverride} onModelChange={onModelChange} disabled={isStreaming} />
+          )}
+          {onSearch && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 flex-shrink-0"
+              onClick={() => input.trim() && onSearch(input.trim())}
+              disabled={!input.trim()}
+              aria-label={t('chat.findPassages')}
+              title={`${t('chat.findPassages')} (${searchKeyHint})`}
+            >
+              <Search className="h-4 w-4" />
+            </Button>
           )}
           <Button
             onClick={handleSend}
@@ -394,16 +559,21 @@ function AIMessageContent({
   onReferenceClick: (type: string, id: string, details?: CitationDetails) => void
 }) {
   const { t } = useTranslation()
-  // Convert references to compact markdown with numbered citations
-  const markdownWithCompactRefs = convertReferencesToCompactMarkdown(content, t('common.references'))
+  const titles = useReferenceTitles()
+  const referencesLabel = t('common.references')
+  // Convert references to compact markdown with numbered citations (only when the text changes)
+  const markdownWithCompactRefs = useMemo(
+    () => convertReferencesToCompactMarkdown(content, referencesLabel, titles),
+    [content, referencesLabel, titles]
+  )
 
   // Create custom link component for compact references
-  const LinkComponent = createCompactReferenceLinkComponent(onReferenceClick)
+  const LinkComponent = useMemo(() => createCompactReferenceLinkComponent(onReferenceClick), [onReferenceClick])
+  // A stable object, so the memoized renderer skips unchanged answers.
+  const components = useMemo(() => ({ a: LinkComponent }), [LinkComponent])
 
   return (
-    <MarkdownRenderer components={{
-      a: LinkComponent
-    }}>
+    <MarkdownRenderer components={components}>
       {markdownWithCompactRefs}
     </MarkdownRenderer>
   )

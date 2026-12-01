@@ -8,10 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Readable maths from PDFs, with any model.** Settings → Content Processing → **Transcribe PDF maths with** sends each PDF page as an image to a language model you choose, which writes it out with LaTeX maths, so subscripts no longer land on their own lines in sources, search and quoted citations. New PDFs are transcribed when added; existing ones from the source's ⋮ menu (**Transcribe maths**), which also re-embeds them. A page whose transcription doesn't match its plain text keeps the plain text. Claude Code models now accept images.
+- **Run your transformations from Generate study material.** The notebook's **Generate** dialog lists every transformation you made after the study outputs, live from the Transformations page.
+  - One runs over all the selected sources together, with clickable citations, and is saved as a note in a new **Transformations** group.
+  - **Manage transformations** in the dialog opens the Transformations page, which left the sidebar (it stays in Quick actions).
+- **Find passages from a notebook's chat box.** The magnifier next to Send (or Ctrl+Shift+Enter) searches the notebook's sources and notes by meaning (exact words without an embedding model) and shows the passages as a card in the chat, not saved to it; your text stays in the box to send as a question. Clicking a passage of a source, here or on the Ask and Search page, opens the source at that passage.
 - **Windows and Linux download-and-run bundles** (`release/`, `.github/workflows/release-bundles.yml`).
   - Each bundle holds the built app, SurrealDB, Node.js and `uv`. One launcher creates the password on first start, starts everything on 127.0.0.1, opens Notebook+ and stops it all on exit.
   - On Linux, `install-desktop` adds a desktop window.
   - GitHub builds both bundles and smoke-tests each on its own OS for every `v*` tag.
+- **Local (built-in) embedding provider.** Embeddings computed on your own CPU with small ONNX models (fastembed, no PyTorch), with no key or server, and offline once a model is downloaded.
+  - It pairs with any language model, including Claude Code and Codex, which have no embeddings.
+  - Four models: all-MiniLM-L6-v2 (default, fastest), bge-small-en-v1.5, bge-base-en-v1.5 and a multilingual MiniLM. They are stored in `data/embedding-models` (`OPEN_NOTEBOOK_EMBEDDING_MODELS_DIR`).
+  - Chunk sizes now follow the default embedding model, so no text is cut off by a model that reads fewer tokens. Switching models is: choose the new default, then rebuild.
+  - See [docs/5-CONFIGURATION/local-embeddings.md](docs/5-CONFIGURATION/local-embeddings.md).
 - **Codex (ChatGPT subscription) provider.** OpenAI's models through your own ChatGPT plan, using the Codex CLI's ChatGPT sign-in (`codex login`) instead of an API key.
   - It covers language models only, because a ChatGPT plan doesn't include embeddings or speech.
   - Each call is one isolated, tool-free `codex exec` turn with Open Notebook's prompt.
@@ -34,6 +44,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
+- **Collapsed Sources and Notes panes are a slim rail** of small buttons at the top (coloured marker, icon and item count; the name shows on hover) instead of full-height strips. With both collapsed they share one rail and the chat gets nearly the whole width.
+- **Notes come before Sources** on a notebook page: the columns run Notes, Sources, Chat (and the phone tabs likewise).
+- **Faster and smoother.**
+  - The API reuses its database connections instead of signing in to SurrealDB for every query, so most requests take a few milliseconds instead of 45–90 ([ADR-017](docs/7-DEVELOPMENT/decisions/ADR-017-pooled-database-connections.md)).
+  - A notebook opens with its name and columns at once instead of a blank page, its chat card stays in place while it loads, and the context is counted once instead of four or five times.
+  - A long chat draws its newest messages first and the older ones a few at a time, so the page no longer freezes for seconds on a conversation full of maths. Finished replies reuse the messages already on screen instead of drawing the whole conversation again, and maths fonts load ahead of time.
+- **Quick actions open with Ctrl+D** (⌘D on a Mac) instead of Ctrl+K, and a notebook's chat box finds passages with **Ctrl+Shift+Enter** instead of Alt+Enter, which window managers such as sway often take for themselves. **Keyboard Shortcuts** now lists the passage search too.
+- **Citations no longer hide words the sentence needs.** A quoted citation after a colon or a lead-in word ("the notes say:", "converges if") shows its quote in the text before its number; in one study chat, 21 of 48 citations had read as a bare "1". Chat, Ask and study prompts now ask for each claim in the model's own words before its citation, and the References list names sources and notes instead of showing their IDs.
+- **Quick access in the sidebar:** the notebooks you add with **Add to Quick access** (a notebook's ⋮ menu), in the order added, for one-click switching; the open one is highlighted. Nothing is added automatically (migration 31 adds `quick_access_at` to notebooks).
+- **The sidebar lists only your content: Notebooks, Sources and Podcasts.** Models, Settings and Advanced moved into the ☰ main menu, as GNOME apps keep preferences; Ask and Search opens from Quick actions (Ctrl+D) and each notebook has its own search.
+- **Ask and Search share one box.** Enter searches, Ctrl/Cmd+Enter asks, and the answer appears above the search results for the same question.
+  - Search defaults to **By meaning** when an embedding model is set, with **Exact words** one click away.
+  - Search In and the Ask models moved under **Options**.
 - **Renamed to Notebook+ in the interface.** The app name, page and window titles, the installable-app name, the offline and hand-off pages and the default Anki deck name now say Notebook+, in all 14 languages. Internal names (repository, `OPEN_NOTEBOOK_*` settings, API) are unchanged.
 - **Notes are grouped into categories that open and close.**
   - The Notes column groups notes by type: Study guides, Briefing docs, FAQs, Flashcards, Quizzes, Mind maps, Slide decks, My notes and AI notes.
@@ -57,9 +80,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Sidebar.** It is navigation only. **☰** at its top holds **Theme**, **Language**, **Keyboard Shortcuts** (a new list of every shortcut) and **Sign Out**.
   - **Removed duplicates.**
     - The sidebar **New** button: each page has its own **+**.
-    - The **Quick actions** hint: Ctrl+K still works and is listed under **Keyboard Shortcuts**.
+    - The **Quick actions** hint: Ctrl+D still works and is listed under **Keyboard Shortcuts**.
     - The **Refresh** buttons: the lists already update themselves.
-    - **Recently viewed**: it moved into Ctrl+K.
+    - **Recently viewed**: it moved into Ctrl+D.
     - Duplicate **Retry**, **Download** and **Embed** menu items.
     - Repeated titles and badges.
   - **Notebook page.**
@@ -72,6 +95,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Voyage AI model list updated.** **Discover Models** lists the Voyage 4 models (`voyage-4-large`, `voyage-4`, `voyage-4-lite`, `voyage-code-4`) and the previous generation, and the connection test uses `voyage-4-lite`. Keys created in MongoDB Atlas need the Base URL `https://ai.mongodb.com/v1`
 - **The embedding model is no longer flagged as required.** Manage → Models no longer warns when no embedding model is assigned: chat, transformations, keyword search and Ask work without one; search by meaning needs it
 - **Typed errors keep their message.** Errors that already carry a user-facing message (such as a plan limit with its reset time) are no longer replaced by a generic one
+
+### Fixed
+- **Rebuilding embeddings no longer marks every note and insight as just edited** (migration 32): re-indexing kept moving their "updated" time; edits still do.
+- **Rebuild embeddings can't be started twice by a second click**: the button stays disabled from the click until the rebuild ends (it used to come back for the 5 seconds before the first progress check), and progress shows at once.
+- **Opening a notebook no longer flashes "Start a conversation"** and then slides through the whole chat to the end: the conversation opens at its newest message, and follows new text only while you are at the end.
+- **`scripts/run-local.sh` restart could leave the database down.** `stop` now waits for each process to exit, so SurrealDB has released its lock before `start` opens it again.
+- **Maths in mind maps drew in the top-left corner in the desktop app (WebKit).** The app-wide KaTeX stylesheet reached the MathML inside the map's SVG labels; mind-map maths now leaves those styles out.
 
 ## [1.16.0] - 2026-11-29
 

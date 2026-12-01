@@ -20,6 +20,8 @@ import { useAuthStore } from '@/lib/stores/auth-store'
 import { useEffect, useState } from 'react'
 import { ChevronDownIcon } from 'lucide-react'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useModels } from '@/lib/hooks/use-models'
 
 const settingsSchema = z.object({
   default_content_processing_engine_doc: z.enum(['auto', 'docling', 'simple']).optional(),
@@ -33,6 +35,8 @@ const settingsSchema = z.object({
   docling_vision_model: z.string().optional(),
   docling_vision_prompt: z.string().optional(),
   quoted_citations: z.boolean().optional(),
+  // A model id; '' turns PDF transcription off.
+  pdf_transcription_model: z.string().optional(),
 })
 
 type SettingsFormData = z.infer<typeof settingsSchema>
@@ -47,6 +51,11 @@ export function SettingsForm() {
   const { data: settings, isLoading, error } = useSettings()
   const { data: capabilities, isError: capabilitiesError } = useCapabilities()
   const updateSettings = useUpdateSettings()
+  const { data: models } = useModels()
+  // Any language model can be chosen; it has to read images to transcribe pages.
+  const languageModels = (models ?? [])
+    .filter((m) => m.type === 'language')
+    .sort((a, b) => a.name.localeCompare(b.name))
   // Opt-in heavy runtimes are installed on demand at container startup, so an
   // engine is only offered when the backend probe confirms it's actually
   // available. While the probe is still loading, default to available to avoid a
@@ -85,6 +94,7 @@ export function SettingsForm() {
       docling_vision_model: undefined,
       docling_vision_prompt: undefined,
       quoted_citations: undefined,
+      pdf_transcription_model: undefined,
     }
   })
   // The vision endpoint fields only matter while image description is on.
@@ -109,6 +119,7 @@ export function SettingsForm() {
         docling_vision_model: settings.docling_vision_model ?? '',
         docling_vision_prompt: settings.docling_vision_prompt ?? '',
         quoted_citations: settings.quoted_citations ?? false,
+        pdf_transcription_model: settings.pdf_transcription_model ?? '',
       }
       reset(formData)
       setHasResetForm(true)
@@ -240,6 +251,39 @@ export function SettingsForm() {
                 )}
               />
             </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label id="pdf_transcription_model-label" htmlFor="pdf_transcription_model">{t('settings.transcriptionModel')}</Label>
+            <p className="text-sm text-muted-foreground">{t('settings.transcriptionModelHelp')}</p>
+            <Controller
+              name="pdf_transcription_model"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  value={field.value || 'off'}
+                  onValueChange={(value) => field.onChange(value === 'off' ? '' : value)}
+                  disabled={field.disabled || isLoading}
+                >
+                  <SelectTrigger id="pdf_transcription_model" aria-labelledby="pdf_transcription_model-label" className="w-full sm:w-80">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="off">
+                      <span className="text-muted-foreground">{t('settings.transcriptionOff')}</span>
+                    </SelectItem>
+                    {languageModels.map((model) => (
+                      <SelectItem key={model.id} value={model.id}>
+                        <div className="flex items-center justify-between w-full">
+                          <span>{model.name}</span>
+                          <span className="text-xs text-muted-foreground ml-2">{model.provider}</span>
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
           </div>
 
           <div className="space-y-2">

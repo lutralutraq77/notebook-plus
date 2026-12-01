@@ -354,3 +354,76 @@ async def run_transformation_command(
             f"on source {input_data.source_id}: {e}"
         )
         raise
+
+
+class TranscribeSourceInput(CommandInput):
+    source_id: str
+
+
+class TranscribeSourceOutput(CommandOutput):
+    success: bool
+    source_id: str
+    pages: int = 0
+    plain_pages: List[int] = []
+    processing_time: float = 0.0
+
+
+@command(
+    "transcribe_source",
+    app="open_notebook",
+    retry={
+        "max_attempts": 2,
+        "wait_strategy": "exponential_jitter",
+        "wait_min": 5,
+        "wait_max": 60,
+        # Missing file or model, or a deleted source, can't succeed on retry.
+        "stop_on": [ValueError, ConfigurationError, InvalidInputError, NotFoundError],
+        "retry_log_level": "warning",
+    },
+)
+async def transcribe_source_command(
+    input_data: TranscribeSourceInput,
+) -> TranscribeSourceOutput:
+    """Re-read an existing PDF source with the transcription model (Markdown +
+    LaTeX), replace its text and re-embed it so search and citations use it."""
+    import os
+
+    from open_notebook.ai.models import model_manager
+    from open_notebook.ai.pdf_transcription import (
+        transcribe_pdf,
+        transcription_model_id,
+    )
+    from open_notebook.domain.content_settings import ContentSettings
+
+    start = time.time()
+    source = await Source.get(input_data.source_id)
+    path = source.asset.file_path if source.asset else None
+    if not path or not path.lower().endswith(".pdf") or not os.path.exists(path):
+        raise InvalidInputError("This source has no PDF file on disk to transcribe.")
+    settings = await ContentSettings.get_instance(force_reload=True)
+    model_id = transcription_model_id(settings)
+    if not model_id:
+        raise ConfigurationError(
+            "Choose a model to transcribe PDFs with in Settings → Content Processing."
+        )
+
+    result = await transcribe_pdf(path, model_id)
+    if not result.text.strip():
+        raise InvalidInputError(
+            "The transcription came back empty; the text is unchanged."
+        )
+    source.full_text = result.text
+    await source.save()
+    if await model_manager.get_embedding_model():
+        await source.vectorize()
+    logger.info(
+        f"Transcribed source {source.id}: {result.pages} pages in {result.seconds:.0f}s, "
+        f"plain text kept for pages {result.plain_pages or 'none'}"
+    )
+    return TranscribeSourceOutput(
+        success=True,
+        source_id=input_data.source_id,
+        pages=result.pages,
+        plain_pages=result.plain_pages,
+        processing_time=time.time() - start,
+    )

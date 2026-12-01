@@ -22,7 +22,11 @@ from open_notebook.exceptions import (
     NotFoundError,
 )
 from open_notebook.utils.chunking import ContentType, chunk_text, detect_content_type
-from open_notebook.utils.embedding import generate_embedding, generate_embeddings
+from open_notebook.utils.embedding import (
+    embedding_chunk_size,
+    generate_embedding,
+    generate_embeddings,
+)
 
 # NOTE: `stop_on` below can never trigger in practice — each command catches
 # ValueError (and NotFoundError) internally and returns success=False instead
@@ -354,8 +358,12 @@ async def embed_source_command(input_data: EmbedSourceInput) -> EmbedSourceOutpu
         content_type = detect_content_type(source.full_text, file_path)
         logger.debug(f"Detected content type: {content_type.value}")
 
-        # 4. Chunk text using appropriate splitter
-        chunks = chunk_text(source.full_text, content_type=content_type)
+        # 4. Chunk text using appropriate splitter, sized for the embedding model
+        chunks = chunk_text(
+            source.full_text,
+            content_type=content_type,
+            chunk_size=await embedding_chunk_size(),
+        )
         total_chunks = len(chunks)
 
         # Log chunk statistics for debugging

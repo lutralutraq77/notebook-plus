@@ -14,6 +14,7 @@ import { toast } from 'sonner'
 vi.mock('@/lib/api/sources', () => ({
   sourcesApi: {
     get: vi.fn(),
+    transcribe: vi.fn(),
   },
 }))
 
@@ -72,6 +73,7 @@ vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
     error: vi.fn(),
+    info: vi.fn(),
   },
 }))
 
@@ -305,4 +307,39 @@ describe('SourceDetailContent', () => {
 
     expect(toast.error).not.toHaveBeenCalledWith('Stale failure')
   })
+
+  describe('Transcribe maths', () => {
+    const pdfSource = { ...loadedSource, asset: { file_path: 'data/uploads/lecture-4.pdf' } }
+
+    async function openMenu() {
+      await screen.findByText('Loaded source')
+      const trigger = screen.getByRole('button', { name: 'common.actions' })
+      trigger.focus()
+      fireEvent.keyDown(trigger, { key: 'Enter' })
+    }
+
+    it('re-reads a PDF with the transcription model and reloads its text', async () => {
+      mockSourcesGet.mockResolvedValue(pdfSource as SourceDetailResponse)
+      vi.mocked(sourcesApi.transcribe).mockResolvedValue({ command_id: 'command:t', message: '' })
+      mockWaitForCommand.mockResolvedValue({ job_id: 'command:t', status: 'completed', result: { pages: 3, plain_pages: [2] } })
+      renderContent(undefined, pdfSource.id)
+      await openMenu()
+
+      fireEvent.click(await screen.findByRole('menuitem', { name: /sources.transcribeMaths/ }))
+
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith('sources.transcribeDone'))
+      expect(sourcesApi.transcribe).toHaveBeenCalledWith(pdfSource.id)
+      expect(mockWaitForCommand).toHaveBeenCalledWith('command:t', expect.anything())
+      expect(mockSourcesGet.mock.calls.length).toBeGreaterThan(1)
+    })
+
+    it('is only offered for PDFs', async () => {
+      mockSourcesGet.mockResolvedValue({ ...loadedSource, asset: { file_path: 'notes.docx' } } as SourceDetailResponse)
+      renderContent(undefined, loadedSource.id)
+      await openMenu()
+      expect(await screen.findByRole('menuitem', { name: /sources.deleteSource/ })).toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: /sources.transcribeMaths/ })).not.toBeInTheDocument()
+    })
+  })
 })
+

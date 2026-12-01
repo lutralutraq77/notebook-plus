@@ -20,8 +20,13 @@ from api.models import NoteResponse, StudyKindResponse, StudyOutputRequest
 from api.routers.notes import note_response
 from open_notebook.database.repository import repo_query
 from open_notebook.domain.notebook import Note, Notebook, Source
+from open_notebook.domain.transformation import Transformation
 from open_notebook.exceptions import InvalidInputError
-from open_notebook.study.generate import SourceText, generate_study_output
+from open_notebook.study.generate import (
+    SourceText,
+    generate_study_output,
+    generate_transformation_note,
+)
 from open_notebook.study.outputs import KINDS
 from open_notebook.study.slides import export_deck, theme_css
 
@@ -51,9 +56,19 @@ async def list_study_kinds():
 
 @router.post("/notebooks/{notebook_id}/study-outputs", response_model=NoteResponse)
 async def create_study_output(notebook_id: str, request: StudyOutputRequest):
-    """Generate a study output from sources in this notebook and save it as a note."""
-    if request.kind not in KINDS:
-        raise InvalidInputError(f"Unknown study output: {request.kind}")
+    """Generate a study output, or run one of the user's transformations, from
+    sources in this notebook, and save the result as a note."""
+    transformation = None
+    kind = request.kind
+    if request.transformation_id:
+        transformation = await Transformation.get(request.transformation_id)
+        # A built-in study transformation runs as its study kind.
+        if transformation.output_kind in KINDS:
+            kind, transformation = transformation.output_kind, None
+    elif kind not in KINDS:
+        raise InvalidInputError(
+            f"Unknown study output: {kind}" if kind else "Choose what to make."
+        )
     notebook = await Notebook.get(notebook_id)
     in_notebook = {str(s.id) for s in await notebook.get_sources()}
     requested = list(dict.fromkeys(request.source_ids))
@@ -74,9 +89,17 @@ async def create_study_output(notebook_id: str, request: StudyOutputRequest):
             )
         )
 
-    result = await generate_study_output(
-        request.kind, sources, model_id=request.model_id
-    )
+    if transformation is not None:
+        result = await generate_transformation_note(
+            transformation.title or transformation.name,
+            transformation.prompt,
+            sources,
+            model_id=request.model_id or transformation.model_id,
+        )
+    else:
+        result = await generate_study_output(
+            str(kind), sources, model_id=request.model_id
+        )
     note = Note(
         title=result.title,
         content=result.content,

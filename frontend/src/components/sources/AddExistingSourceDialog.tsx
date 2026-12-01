@@ -45,7 +45,8 @@ export function AddExistingSourceDialog({
   const [isSearching, setIsSearching] = useState(false)
 
   // Get sources already in this notebook
-  const { data: currentNotebookSources } = useSources(notebookId)
+  // Only while open: the dialog is mounted (closed) on every notebook page.
+  const { data: currentNotebookSources } = useSources(open ? notebookId : undefined)
   const currentSourceIds = useMemo(
     () => new Set(currentNotebookSources?.map(s => s.id) || []),
     [currentNotebookSources]

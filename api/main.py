@@ -280,7 +280,10 @@ async def lifespan(app: FastAPI):
     # Yield control to the application
     yield
 
-    # Shutdown: cleanup if needed
+    # Shutdown: close the pooled database connections
+    from open_notebook.database.repository import close_idle_connections
+
+    await close_idle_connections()
     logger.info("API shutdown complete")
 
 

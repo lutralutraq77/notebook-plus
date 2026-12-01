@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { groupNotes, noteGroupKey } from './note-groups'
+import { studyKindLabelKey } from './labels'
 
 describe('note groups', () => {
   it('files study outputs by kind and plain notes by author', () => {
@@ -21,5 +22,15 @@ describe('note groups', () => {
       ['quiz', ['a', 'd']],
       ['mine', ['b']],
     ])
+  })
+
+  it("puts notes from the user's transformations in their own group, after slides", () => {
+    const notes = [
+      { id: 't', kind: 'transformation', note_type: 'ai' },
+      { id: 's', kind: 'slides', note_type: 'ai' },
+      { id: 'm', kind: null, note_type: 'human' },
+    ]
+    expect(groupNotes(notes).map((g) => g.key)).toEqual(['slides', 'transformation', 'mine'])
+    expect(studyKindLabelKey('transformation')).toBe('study.kindTransformation')
   })
 })

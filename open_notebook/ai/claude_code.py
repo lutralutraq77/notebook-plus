@@ -29,6 +29,7 @@ from __future__ import annotations
 import asyncio
 import os
 import queue
+import re
 import tempfile
 import threading
 import time
@@ -224,6 +225,49 @@ def _text(content: Any) -> str:
     return str(content)
 
 
+_DATA_URL = re.compile(r"^data:(image/[a-z+.-]+);base64,(.+)$", re.DOTALL)
+
+
+def images_in(
+    messages: Sequence[Union[BaseMessage, Dict[str, Any]]],
+) -> List[Dict[str, Any]]:
+    """Images in the last user message, as Claude image blocks.
+
+    Accepts LangChain's ``image_url`` parts with a base64 data URL (what
+    Notebook+ sends, e.g. PDF pages to transcribe) and Anthropic-style
+    ``image`` parts with a base64 source.
+    """
+    for message in reversed(messages):
+        if _role(message) not in ("user", "human"):
+            continue
+        content = (
+            message.get("content") if isinstance(message, dict) else message.content
+        )
+        blocks: List[Dict[str, Any]] = []
+        for part in content if isinstance(content, list) else []:
+            if not isinstance(part, dict):
+                continue
+            if part.get("type") == "image_url":
+                url = part.get("image_url")
+                url = url.get("url") if isinstance(url, dict) else url
+                match = _DATA_URL.match(str(url or ""))
+                if match:
+                    blocks.append(
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": match.group(1),
+                                "data": match.group(2),
+                            },
+                        }
+                    )
+            elif part.get("type") == "image" and isinstance(part.get("source"), dict):
+                blocks.append({"type": "image", "source": part["source"]})
+        return blocks
+    return []
+
+
 def _role(message: Union[BaseMessage, Dict[str, Any]]) -> str:
     if isinstance(message, dict):
         return str(message.get("role", "user"))
@@ -283,6 +327,20 @@ def build_prompt(
 # ---------------------------------------------------------------------------
 # Running a call
 # ---------------------------------------------------------------------------
+
+
+async def _with_images(
+    prompt: str, images: List[Dict[str, Any]]
+) -> AsyncIterator[Dict[str, Any]]:
+    """The prompt as one streamed user message: the text, then the images."""
+    yield {
+        "type": "user",
+        "message": {
+            "role": "user",
+            "content": [{"type": "text", "text": prompt}, *images],
+        },
+        "parent_tool_use_id": None,
+    }
 
 
 @dataclass
@@ -363,6 +421,7 @@ async def _events(
     system_prompt: str,
     model: Optional[str],
     stream: bool,
+    images: Optional[List[Dict[str, Any]]] = None,
 ) -> AsyncIterator[Union[str, ClaudeCodeReply]]:
     """Run one Claude turn. Yields text deltas (when streaming), then the reply."""
     sdk = _sdk()
@@ -397,7 +456,10 @@ async def _events(
 
     try:
         async with asyncio.timeout(_timeout_seconds()):
-            async for message in sdk.query(prompt=prompt, options=options):
+            async for message in sdk.query(
+                prompt=_with_images(prompt, images) if images else prompt,
+                options=options,
+            ):
                 if isinstance(message, StreamEvent):
                     if message.parent_tool_use_id is None:
                         event = message.event or {}
@@ -490,7 +552,9 @@ async def complete(
     """One non-streaming Claude turn over ``messages``."""
     system_prompt, prompt = build_prompt(messages)
     reply: Optional[ClaudeCodeReply] = None
-    async for event in _events(prompt, system_prompt, model, stream=False):
+    async for event in _events(
+        prompt, system_prompt, model, stream=False, images=images_in(messages)
+    ):
         if isinstance(event, ClaudeCodeReply):
             reply = event
     if reply is None:  # pragma: no cover - _events always ends with a reply
@@ -619,7 +683,9 @@ class ChatClaudeCode(BaseChatModel):
     ) -> AsyncIterator[ChatGenerationChunk]:
         system_prompt, prompt = build_prompt(messages)
         streamed = False
-        async for event in _events(prompt, system_prompt, self.model, stream=True):
+        async for event in _events(
+            prompt, system_prompt, self.model, stream=True, images=images_in(messages)
+        ):
             if isinstance(event, ClaudeCodeReply):
                 if not streamed and event.text:
                     yield ChatGenerationChunk(
@@ -645,12 +711,15 @@ class ChatClaudeCode(BaseChatModel):
         hands text deltas over through a queue.
         """
         system_prompt, prompt = build_prompt(messages)
+        images = images_in(messages)
         events: "queue.Queue[Any]" = queue.Queue()
         done = object()
 
         def worker() -> None:
             async def pump() -> None:
-                async for event in _events(prompt, system_prompt, self.model, True):
+                async for event in _events(
+                    prompt, system_prompt, self.model, True, images=images
+                ):
                     events.put(event)
 
             try:

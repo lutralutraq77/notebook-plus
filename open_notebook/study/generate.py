@@ -90,7 +90,11 @@ _FILE_EXTENSION = re.compile(
 
 
 def make_title(kind: str, sources: Sequence[SourceText]) -> str:
-    label = KINDS[kind].label
+    return titled(KINDS[kind].label, sources)
+
+
+def titled(label: str, sources: Sequence[SourceText]) -> str:
+    """'<label>: <first source>' (+ how many more), as notes are titled."""
     first = _FILE_EXTENSION.sub("", sources[0].title.strip()) or "Untitled source"
     if len(first) > 80:
         first = first[:77] + "..."
@@ -118,12 +122,7 @@ async def generate_study_output(
 ) -> StudyResult:
     if kind not in KINDS:
         raise InvalidInputError(f"Unknown study output: {kind}")
-    usable = [s for s in sources if s.text and s.text.strip()]
-    if not usable:
-        raise InvalidInputError(
-            "The selected sources have no text yet. Wait for them to finish "
-            "processing, or pick other sources."
-        )
+    usable = usable_sources(sources)
 
     stored_instructions, stored_model = await instructions_for(kind)
     quote_citations = await quoted_citations_enabled()
@@ -135,12 +134,7 @@ async def generate_study_output(
         }
     )
     human = sources_message(usable)
-    tokens = token_count(system + human)
-    if tokens > MAX_INPUT_TOKENS:
-        raise InvalidInputError(
-            f"The selected sources are too long together (about {tokens:,} "
-            f"tokens; the limit is {MAX_INPUT_TOKENS:,}). Select fewer sources."
-        )
+    check_size(system + human)
 
     model = await provision_langchain_model(
         system + human,
@@ -190,6 +184,87 @@ async def generate_study_output(
         data=data,
         source_ids=[s.id for s in usable],
         attempts=attempts,
+    )
+
+
+def usable_sources(sources: Sequence[SourceText]) -> List[SourceText]:
+    usable = [s for s in sources if s.text and s.text.strip()]
+    if not usable:
+        raise InvalidInputError(
+            "The selected sources have no text yet. Wait for them to finish "
+            "processing, or pick other sources."
+        )
+    return usable
+
+
+def check_size(prompt: str) -> None:
+    tokens = token_count(prompt)
+    if tokens > MAX_INPUT_TOKENS:
+        raise InvalidInputError(
+            f"The selected sources are too long together (about {tokens:,} "
+            f"tokens; the limit is {MAX_INPUT_TOKENS:,}). Select fewer sources."
+        )
+
+
+# Notes made by one of the user's own transformations (not a study kind).
+TRANSFORMATION_KIND = "transformation"
+
+
+async def generate_transformation_note(
+    title: str,
+    prompt: str,
+    sources: Sequence[SourceText],
+    model_id: Optional[str] = None,
+) -> StudyResult:
+    """Run one of the user's transformations over several sources at once.
+
+    The instructions are built as the transformation graph builds them (the
+    default transformation instructions, then the transformation's prompt),
+    but every selected source goes in together and the reply is cited like a
+    study guide. The prompt is user text: it is passed to the fixed template
+    as data, never compiled as a template (docs/7-DEVELOPMENT/security.md).
+    The output is free-form, so only an empty reply is refused.
+    """
+    from open_notebook.domain.transformation import DefaultPrompts
+
+    usable = usable_sources(sources)
+    instructions = prompt
+    defaults = await DefaultPrompts.get_instance(force_reload=True)
+    default_instructions = getattr(defaults, "transformation_instructions", None)
+    if default_instructions:
+        instructions = f"{default_instructions}\n\n{prompt}"
+
+    quote_citations = await quoted_citations_enabled()
+    system = Prompter(prompt_template="study/generate").render(
+        data={
+            "instructions": instructions,
+            "kind": TRANSFORMATION_KIND,
+            "quote_citations": quote_citations,
+        }
+    )
+    human = sources_message(usable)
+    check_size(system + human)
+    model = await provision_langchain_model(
+        system + human, model_id, "transformation", max_tokens=8192
+    )
+    reply = await _reply(
+        model, [SystemMessage(content=system), HumanMessage(content=human)]
+    )
+    fenced = re.fullmatch(r"```(?:markdown|md)?\s*(.*?)```", reply, re.DOTALL)
+    content = (fenced.group(1) if fenced else reply).strip()
+    if not content:
+        raise IncompleteGenerationError(
+            f"The model returned nothing for '{title}'. Try again, or choose "
+            "another model for this transformation."
+        )
+    if quote_citations:
+        content, _ = await verify_quotes(TRANSFORMATION_KIND, content, None, usable)
+    return StudyResult(
+        kind=TRANSFORMATION_KIND,
+        title=titled(title, usable),
+        content=content,
+        data=None,
+        source_ids=[s.id for s in usable],
     )
 
 

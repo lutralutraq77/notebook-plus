@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { getApiErrorMessage } from '@/lib/utils/error-handler'
+import { keepUnchangedMessages } from '@/lib/utils/chat-messages'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { sourceChatApi } from '@/lib/api/source-chat'
 import {
@@ -44,7 +45,9 @@ export function useSourceChat(sourceId: string) {
   // would hide them until the stream ends (#1391).
   useEffect(() => {
     if (currentSession?.messages && !streamingRef.current) {
-      setMessages(currentSession.messages)
+      const loaded = currentSession.messages
+      // Unchanged messages keep their rendering (Markdown and maths are slow).
+      setMessages(prev => keepUnchangedMessages(prev, loaded))
     }
     // Also clears the badge when the session goes away (deleted / switched).
     setContextIndicators(currentSession?.context_indicators ?? null)

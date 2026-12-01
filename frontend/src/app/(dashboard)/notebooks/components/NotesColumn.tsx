@@ -206,6 +206,7 @@ export function NotesColumn({
         collapsedIcon={StickyNote}
         collapsedLabel={notesLabel}
         markerClass="bg-gold"
+        count={notes?.length}
       >
         <Card className="h-full flex flex-col flex-1 gap-0 overflow-hidden py-0">
           <PaneHeader

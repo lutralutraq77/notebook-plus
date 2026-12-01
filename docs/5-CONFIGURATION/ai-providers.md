@@ -51,6 +51,7 @@ The modalities are what a new configuration offers by default. If your main prov
 | Deepgram | | | ✓ | ✓ | [console.deepgram.com](https://console.deepgram.com/) |
 | Claude Code (subscription) | ✓ | | | | your Claude plan, see [Claude Code](claude-code.md) |
 | Codex (ChatGPT subscription) | ✓ | | | | your ChatGPT plan, see [Codex](codex.md) |
+| Local (built-in) | | ✓ | | | this computer, see [Local embeddings](local-embeddings.md) |
 | Ollama | ✓ | ✓ | | | local, see [Ollama](ollama.md) |
 | oMLX | ✓ | ✓ | | | local, see [oMLX](omlx.md) |
 | OpenAI Compatible | ✓ | ✓ | ✓ | ✓ | your server, see [OpenAI-Compatible](openai-compatible.md) |

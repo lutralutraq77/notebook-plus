@@ -15,6 +15,10 @@ class NotebookUpdate(BaseModel):
     archived: Optional[bool] = Field(
         None, description="Whether the notebook is archived"
     )
+    quick_access: Optional[bool] = Field(
+        None,
+        description="Add to (true) or remove from (false) the sidebar's Quick access",
+    )
 
 
 class NotebookResponse(BaseModel):
@@ -26,6 +30,8 @@ class NotebookResponse(BaseModel):
     updated: str
     source_count: int
     note_count: int
+    # When it was added to the sidebar's Quick access; None when it isn't there.
+    quick_access_at: Optional[str] = None
 
 
 class RecentlyViewedResponse(BaseModel):
@@ -252,7 +258,13 @@ class NoteResponse(BaseModel):
 class StudyOutputRequest(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
-    kind: str = Field(..., description="study_guide, faq, briefing, flashcards or quiz")
+    kind: Optional[str] = Field(
+        None,
+        description="study_guide, faq, briefing, flashcards, quiz, mindmap or slides",
+    )
+    transformation_id: Optional[str] = Field(
+        None, description="Run this transformation instead of a study kind"
+    )
     source_ids: List[str] = Field(
         ..., min_length=1, max_length=50, description="Sources to generate from"
     )
@@ -341,6 +353,7 @@ class SettingsResponse(BaseModel):
     docling_vision_prompt: Optional[str] = None
     youtube_preferred_languages: Optional[List[str]] = None
     quoted_citations: Optional[bool] = None
+    pdf_transcription_model: Optional[str] = None
 
 
 class SettingsUpdate(BaseModel):
@@ -358,6 +371,8 @@ class SettingsUpdate(BaseModel):
     docling_vision_prompt: Optional[str] = None
     youtube_preferred_languages: Optional[List[str]] = None
     quoted_citations: Optional[bool] = None
+    # A model id; an empty string turns transcription off.
+    pdf_transcription_model: Optional[str] = None
 
 
 # Sources API models
@@ -513,6 +528,13 @@ class SourceInsightResponse(BaseModel):
     # and the API must return null for them (never the string "None").
     created: Optional[str] = None
     updated: Optional[str] = None
+
+
+class TranscriptionStartResponse(BaseModel):
+    """A PDF transcription started in the background."""
+
+    command_id: str
+    message: str = "Transcription started"
 
 
 class InsightCreationResponse(BaseModel):
@@ -679,6 +701,7 @@ SupportedProvider = Literal[
     "anthropic",
     "claude_code",
     "codex",
+    "local",
     "google",
     "groq",
     "mistral",

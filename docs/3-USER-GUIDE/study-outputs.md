@@ -57,9 +57,13 @@ The model writes a [Marp](https://marp.app/) slide deck: about 10 slides, a titl
 
 `uv run python scripts/setup_check.py` reports whether both were found. The deck is the note's content, so **Edit** changes the slides: slides are separated by a line with only `---`, and speaker notes are HTML comments (`<!-- ... -->`).
 
+## Your own transformations
+
+The **Generate** dialog also lists every transformation you made, under **Your transformations**. Choosing one runs it over the selected sources together and saves the result as a note in the **Transformations** group of the Notes column, titled with the transformation's title and the first source. It is free-form Markdown with clickable citations, like a briefing doc. The transformation's own model is used if it has one. **Manage transformations** opens the **Transformations** page to create or edit them; new ones appear in the dialog the next time it opens.
+
 ## Change what gets generated
 
-Each output is also a transformation on the **Transformations** page (Study Guide, FAQ, Briefing Doc, Flashcards, Quiz, Mind Map, Slides). Edit its prompt to change the instructions, for example "Write 20 flashcards and include one worked example per theorem", or pick a different model for it. They never run on new sources automatically.
+Each output is also a transformation on the **Transformations** page (Study Guide, FAQ, Briefing Doc, Flashcards, Quiz, Mind Map, Slides; open it with **Manage transformations** in the **Generate** dialog). Edit its prompt to change the instructions, for example "Write 20 flashcards and include one worked example per theorem", or pick a different model for it. They never run on new sources automatically.
 
 The output format itself can't be changed there: flashcards and quizzes must come back as JSON the app can read, mind maps as an outline and slides as a Marp deck with at most 5 bullets per slide and speaker notes. If a model's reply isn't in the right format, Open Notebook sends it back once with the reason; if the second reply is still wrong, you get an error instead of a broken note. Try again, or pick a stronger model.
 

@@ -57,6 +57,7 @@ import {
   Database,
   AlertCircle,
   MessageSquare,
+  Sigma,
 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { formatDateTime, getDateLocale } from '@/lib/utils/date-locale'
@@ -112,6 +113,7 @@ function SourceDetailContentInner({
   const [creatingInsight, setCreatingInsight] = useState(false)
   const [copied, setCopied] = useState(false)
   const [isEmbedding, setIsEmbedding] = useState(false)
+  const [isTranscribing, setIsTranscribing] = useState(false)
   const [isDownloadingFile, setIsDownloadingFile] = useState(false)
   const [fileAvailable, setFileAvailable] = useState<boolean | null>(null)
   const [selectedInsight, setSelectedInsight] = useState<SourceInsightResponse | null>(null)
@@ -272,6 +274,31 @@ function SourceDetailContentInner({
       // The mutation hook already shows an error toast.
       console.error('Failed to update source title:', err)
       await refetchSource()
+    }
+  }
+
+  // Re-read a PDF with the transcription model (Settings → Content Processing):
+  // a background job; when it finishes the text has proper maths (LaTeX).
+  const handleTranscribe = async () => {
+    setIsTranscribing(true)
+    try {
+      const { command_id } = await sourcesApi.transcribe(sourceId)
+      toast.info(t('sources.transcribeStarted'))
+      const status = await insightsApi.waitForCommand(command_id, { intervalMs: 3000 })
+      if (status?.status === 'completed') {
+        const pages = Number(status.result?.pages ?? 0)
+        const plain = Array.isArray(status.result?.plain_pages) ? status.result.plain_pages.length : 0
+        toast.success(t('sources.transcribeDone', { count: pages - plain }))
+        await refetchSource()
+        queryClient.invalidateQueries({ queryKey: ['sources'] })
+      } else {
+        toast.error(getApiErrorMessage(status?.error_message ?? '', (key) => t(key), 'common.error'))
+      }
+    } catch (err) {
+      const detail = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      toast.error(getApiErrorMessage(detail ?? '', (key) => t(key), 'common.error'))
+    } finally {
+      setIsTranscribing(false)
     }
   }
 
@@ -460,6 +487,12 @@ function SourceDetailContentInner({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                {source.asset?.file_path?.toLowerCase().endsWith('.pdf') && (
+                  <DropdownMenuItem onClick={handleTranscribe} disabled={isTranscribing}>
+                    <Sigma className="mr-2 h-4 w-4" />
+                    {isTranscribing ? t('sources.transcribing') : t('sources.transcribeMaths')}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem
                   className="text-destructive"
                   onClick={handleDelete}
