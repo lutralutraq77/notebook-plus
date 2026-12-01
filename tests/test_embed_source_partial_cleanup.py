@@ -12,6 +12,18 @@ import pytest
 
 from commands.embedding_commands import EmbedSourceInput, embed_source_command
 
+
+@pytest.fixture(autouse=True)
+def default_chunk_size():
+    """The chunk size comes from the default embedding model, which lives in
+    the database; these tests run without one."""
+    with patch(
+        "commands.embedding_commands.embedding_chunk_size",
+        AsyncMock(return_value=400),
+    ):
+        yield
+
+
 SOURCE_ID = "source:abc"
 OTHER_SOURCE_ID = "source:other"
 
