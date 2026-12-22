@@ -54,6 +54,7 @@ describe('Download for Quiz.ai', () => {
   it('is on the score view too', async () => {
     show(<QuizPlayer questions={[question]} title="Quiz: Lecture 4" />)
     fireEvent.click(screen.getByText('Meiosis'))
+    fireEvent.click(screen.getByRole('button', { name: 'study.confidenceCertain' }))
     fireEvent.click(screen.getByRole('button', { name: 'study.seeScore' }))
     expect(screen.getByText('study.yourScore')).toBeInTheDocument()
     expect((await download()).file.topic).toBe('Quiz: Lecture 4')

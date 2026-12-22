@@ -8,11 +8,10 @@ import { cn } from '@/lib/utils'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { ContentUnavailable } from '@/components/common/ContentUnavailable'
 import { useNote } from '@/lib/hooks/use-notes'
-import { useSaveStudyData } from '@/lib/hooks/use-study'
+import { useSaveQuizAttempt } from '@/lib/hooks/use-study'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { isNotFoundError } from '@/lib/utils/error-handler'
 import type { NoteResponse } from '@/lib/types/api'
-import type { QuizAttempt } from '@/lib/types/study'
 import { STUDY_KIND_LABEL_KEYS, studyKindLabelKey } from '@/lib/study/labels'
 import { FlashcardViewer } from './FlashcardViewer'
 import { QuizPlayer } from './QuizPlayer'
@@ -34,9 +33,11 @@ interface StudyNoteDialogProps {
   onOpenChange: (open: boolean) => void
   /** Open the plain text editor (Markdown kinds only). */
   onEdit?: (note: NoteResponse) => void
+  /** Open the notebook's recurring mistakes, offered with a quiz's score. */
+  onShowMistakes?: () => void
 }
 
-export function StudyNoteDialog({ noteId, initialNote, notebookName, onPrevious, onNext, position, onOpenChange, onEdit }: StudyNoteDialogProps) {
+export function StudyNoteDialog({ noteId, initialNote, notebookName, onPrevious, onNext, position, onOpenChange, onEdit, onShowMistakes }: StudyNoteDialogProps) {
   const { t } = useTranslation()
   const { data: note, isLoading, isError, error } = useNote(noteId ?? '', {
     enabled: !!noteId,
@@ -58,16 +59,10 @@ export function StudyNoteDialog({ noteId, initialNote, notebookName, onPrevious,
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [noteId, onPrevious, onNext])
-  const saveStudyData = useSaveStudyData()
+  const saveAttempt = useSaveQuizAttempt(noteId ?? '')
 
   const kind = note?.kind ?? null
   const data = note?.study_data ?? {}
-
-  const handleQuizFinish = (attempt: QuizAttempt) => {
-    if (!note) return
-    const attempts = [...(data.attempts ?? []), attempt].slice(-20)
-    saveStudyData.mutate({ id: note.id, data: { ...data, attempts } })
-  }
 
   const body = () => {
     if (!note) return null
@@ -88,7 +83,8 @@ export function StudyNoteDialog({ noteId, initialNote, notebookName, onPrevious,
           title={note.title || t(STUDY_KIND_LABEL_KEYS.quiz)}
           notebookName={notebookName}
           attempts={data.attempts}
-          onFinish={handleQuizFinish}
+          onAnswer={(attemptId, answers) => saveAttempt.mutate({ attemptId, answers })}
+          onShowMistakes={onShowMistakes}
         />
       )
     }

@@ -1,4 +1,4 @@
-import type { StudyKind } from '@/lib/types/study'
+import type { Confidence, StudyKind } from '@/lib/types/study'
 
 /** i18n keys per study output kind (literal, so unused-key detection sees them). */
 export const STUDY_KIND_LABEL_KEYS: Record<StudyKind, string> = {
@@ -24,4 +24,10 @@ export const STUDY_KIND_DESCRIPTION_KEYS: Record<StudyKind, string> = {
 export function studyKindLabelKey(kind: string | null | undefined): string | null {
   if (kind === 'transformation') return 'study.kindTransformation'
   return kind && kind in STUDY_KIND_LABEL_KEYS ? STUDY_KIND_LABEL_KEYS[kind as StudyKind] : null
+}
+
+export const CONFIDENCE_LABEL_KEYS: Record<Confidence, string> = {
+  guess: 'study.confidenceGuess',
+  fairly: 'study.confidenceFairly',
+  certain: 'study.confidenceCertain',
 }

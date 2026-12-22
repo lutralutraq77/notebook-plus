@@ -5,6 +5,9 @@ Endpoints:
 - GET /study-outputs/kinds - the study outputs that can be generated
 - POST /notebooks/{notebook_id}/study-outputs - generate one over selected
   sources of the notebook and save it as a note
+- PUT /notes/{note_id}/quiz-attempts/{attempt_id} - save a run through a quiz,
+  after every answer
+- GET /notebooks/{notebook_id}/mistakes - mistakes made in the notebook's quizzes
 - GET /study-outputs/slides/theme.css - the slide deck theme (for the preview)
 - GET /notes/{note_id}/slides/export?format=pdf|pptx - export a slide deck
 """
@@ -13,10 +16,17 @@ import re
 from typing import List, Literal
 from urllib.parse import quote
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Path, Query
 from fastapi.responses import Response
 
-from api.models import NoteResponse, StudyKindResponse, StudyOutputRequest
+from api.models import (
+    MistakeResponse,
+    NoteResponse,
+    QuizAttemptRequest,
+    QuizAttemptResponse,
+    StudyKindResponse,
+    StudyOutputRequest,
+)
 from api.routers.notes import note_response
 from open_notebook.database.repository import repo_query
 from open_notebook.domain.notebook import Note, Notebook, Source
@@ -28,6 +38,7 @@ from open_notebook.study.generate import (
     generate_transformation_note,
     known_mistakes,
 )
+from open_notebook.study.mistakes import notebook_mistakes, save_attempt
 from open_notebook.study.outputs import KINDS
 from open_notebook.study.slides import export_deck, theme_css
 
@@ -117,6 +128,35 @@ async def create_study_output(notebook_id: str, request: StudyOutputRequest):
     command_id = await note.save()
     await note.add_to_notebook(notebook_id)
     return note_response(note, command_id)
+
+
+@router.put(
+    "/notes/{note_id}/quiz-attempts/{attempt_id}",
+    response_model=List[QuizAttemptResponse],
+)
+async def save_quiz_attempt(
+    note_id: str,
+    request: QuizAttemptRequest,
+    attempt_id: str = Path(pattern=r"^[A-Za-z0-9_-]{1,64}$"),
+):
+    """Save the answers given so far in one run; returns the quiz's runs."""
+    note = await Note.get(note_id)
+    questions = (note.study_data or {}).get("questions")
+    if note.kind != "quiz" or not questions:
+        raise InvalidInputError("Only quizzes can be answered")
+    if len(request.answers) != len(questions):
+        raise InvalidInputError(
+            f"This quiz has {len(questions)} questions, not {len(request.answers)}"
+        )
+    answers = [a.model_dump() if a else None for a in request.answers]
+    return await save_attempt(note_id, attempt_id, questions, answers)
+
+
+@router.get("/notebooks/{notebook_id}/mistakes", response_model=List[MistakeResponse])
+async def list_mistakes(notebook_id: str):
+    """Mistakes made in the notebook's quizzes, the ones to work on first."""
+    await Notebook.get(notebook_id)
+    return await notebook_mistakes(notebook_id)
 
 
 @router.get("/study-outputs/slides/theme.css")

@@ -38,7 +38,21 @@ The optional explanation goes on the back under the answer, in smaller text. Mat
 
 ## Quizzes
 
-Pick an answer to see whether it's right, why, and which source it comes from. After the last question you get your score and the questions you missed, with the correct answers. **Retake quiz** starts again; your last scores are kept on the note.
+Pick an answer, then say how sure you are: **Guessing**, **Fairly sure** or **Certain**. Only then do you see whether it's right, why, and which source it comes from. After the last question you get your score, the questions you missed with the correct answers, and the ones you got right by guessing. **Retake quiz** starts again; your last scores are kept on the note.
+
+### Recurring mistakes
+
+Every answer is saved as you give it, so a quiz you leave halfway counts too. In the Notes column, open the ⋮ menu and choose **Recurring mistakes** (also offered with your score) to see the mistakes from all quizzes in the notebook:
+
+- **Keep coming back**: made 2 times or more, the most repeated first. Among equals, the ones you made while certain come first.
+- **Made once**.
+- **Behind you**: since the last time, you got the questions that test it right in 2 quiz runs. Guesses don't count, and making the mistake again brings it back.
+
+Open a mistake to see the latest questions you missed because of it, your answer, the right one, and a link to the quiz.
+
+Mistakes have names, such as "You mix up mitosis and meiosis", when the quiz provides them. Where it doesn't, as in quizzes made before this was added, the list shows the question you missed instead, and counts it again each time you miss it. Answers given before confidence ratings were added were not saved, so counting starts with your next quiz.
+
+The last 20 runs of each quiz are kept, on the quiz note itself: deleting the quiz removes its mistakes from the list.
 
 ## Quiz.ai
 

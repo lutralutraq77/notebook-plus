@@ -1,6 +1,6 @@
 import apiClient from './client'
 import { NoteResponse } from '@/lib/types/api'
-import { GenerateStudyOutputRequest, StudyKindInfo } from '@/lib/types/study'
+import { GenerateStudyOutputRequest, NotebookMistake, QuizAnswer, QuizAttempt, StudyKindInfo } from '@/lib/types/study'
 
 export const studyApi = {
   kinds: async () => {
@@ -20,6 +20,20 @@ export const studyApi = {
       params: { format },
       responseType: 'blob',
     })
+    return response.data
+  },
+
+  /** Save the answers given so far in one run; returns all runs of the quiz. */
+  saveQuizAttempt: async (noteId: string, attemptId: string, answers: (QuizAnswer | null)[]) => {
+    const response = await apiClient.put<QuizAttempt[]>(
+      `/notes/${encodeURIComponent(noteId)}/quiz-attempts/${encodeURIComponent(attemptId)}`,
+      { answers }
+    )
+    return response.data
+  },
+
+  mistakes: async (notebookId: string) => {
+    const response = await apiClient.get<NotebookMistake[]>(`/notebooks/${encodeURIComponent(notebookId)}/mistakes`)
     return response.data
   },
 
