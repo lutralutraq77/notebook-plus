@@ -36,6 +36,7 @@ interface NotesColumnProps {
   notes?: NoteResponse[]
   isLoading: boolean
   notebookId: string
+  notebookName?: string
   sources?: SourceListResponse[]
   contextSelections?: Record<string, NoteContextMode>
   onContextModeChange?: (noteId: string, mode: NoteContextMode) => void
@@ -46,6 +47,7 @@ export function NotesColumn({
   notes,
   isLoading,
   notebookId,
+  notebookName,
   sources = [],
   contextSelections,
   onContextModeChange,
@@ -311,6 +313,7 @@ export function NotesColumn({
       {studyNoteId && (
         <StudyNoteDialog
           noteId={studyNoteId}
+          notebookName={notebookName}
           initialNote={openIndex >= 0 ? ordered[openIndex] : undefined}
           onPrevious={openIndex > 0 ? () => stepTo(openIndex - 1) : undefined}
           onNext={openIndex >= 0 && openIndex < ordered.length - 1 ? () => stepTo(openIndex + 1) : undefined}

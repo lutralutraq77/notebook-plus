@@ -17,4 +17,4 @@ The first start downloads Python and the app's packages (internet needed once) a
 
 ### What's in it
 
-Study guides, FAQs, briefings, flashcards (Anki export), quizzes, mind maps and slide decks from your sources; quoted, checked citations; Claude through your Claude plan (Claude Code) and OpenAI models through your ChatGPT plan (Codex), for personal use under your plan's terms; a GNOME-style interface with note categories and keyboard navigation. See [CHANGELOG.md](CHANGELOG.md) for everything.
+Study guides, FAQs, briefings, flashcards (Anki export), quizzes, mind maps and slide decks from your sources; quoted, checked citations; Claude through your Claude plan (Claude Code) and OpenAI models through your ChatGPT plan (Codex), for personal use under your plan's terms; a GNOME-style interface with note categories and keyboard navigation. See [CHANGELOG.md](https://github.com/lutralutraq77/notebook-plus/blob/main/CHANGELOG.md) for everything.

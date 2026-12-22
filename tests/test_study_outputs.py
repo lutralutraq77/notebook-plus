@@ -18,6 +18,7 @@ from open_notebook.study.outputs import (
     check_markdown,
     check_mindmap,
     check_slides,
+    clean_mistake_key,
     extract_json,
     parse_flashcards,
     parse_output,
@@ -114,6 +115,81 @@ def test_render_quiz_shows_answer_letter_and_citation():
     assert "**Answer: A.** because [source:abc]" in text
 
 
+MIX_UP = {"key": "confusion:meiosis/mitosis", "label": "You mix up the two"}
+
+
+def _first_question(**change):
+    questions = [dict(QUESTIONS[0], **change)] + QUESTIONS[1:]
+    return parse_quiz(json.dumps({"questions": questions}))["questions"][0]
+
+
+def test_quiz_keeps_concepts_and_mistakes():
+    question = _first_question(
+        concepts=["Meiosis", "Mitosis"], mistakes=[None, MIX_UP, None, None]
+    )
+    assert question["concepts"] == ["Meiosis", "Mitosis"]
+    assert question["mistakes"] == [None, MIX_UP, None, None]
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (None, []),
+        (7, []),
+        ({"a": 1}, []),
+        ("Meiosis", ["Meiosis"]),
+        (["", None, 3, " Cell  division "], ["Cell division"]),
+        (["A", "a", "B", "C", "D"], ["A", "B", "C"]),
+    ],
+)
+def test_bad_concepts_are_dropped_and_the_question_kept(value, expected):
+    assert _first_question(concepts=value)["concepts"] == expected
+
+
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (None, []),
+        ("none", []),
+        ({"key": "gap:x", "label": "x"}, []),
+        # Not one per option: no telling which option each belongs to.
+        ([None, MIX_UP], []),
+        # The right option (index 0) shows no mistake.
+        ([MIX_UP, None, None, None], []),
+        ([MIX_UP, MIX_UP, "x", {"key": "gap:x"}], [None, MIX_UP, None, None]),
+        (
+            [None, {"key": "typo:x", "label": "x"}, {"key": 1, "label": 2}, MIX_UP],
+            [None, None, None, MIX_UP],
+        ),
+    ],
+)
+def test_bad_mistakes_are_dropped_and_the_question_kept(value, expected):
+    assert _first_question(mistakes=value)["mistakes"] == expected
+
+
+@pytest.mark.parametrize(
+    "key, expected",
+    [
+        ("confusion:mitosis/meiosis", "confusion:meiosis/mitosis"),
+        ("Confusion: Mitosis / Meiosis", "confusion:meiosis/mitosis"),
+        ("gap:Krebs' cycle", "gap:krebs-cycle"),
+        ("slip:unit_of  force", "slip:unit-of-force"),
+        ("partial:Fläche", "partial:fläche"),
+        ("misread", "misread"),
+        ("misread:question", "misread"),
+        ("confusion:mitosis", None),
+        ("confusion:mitosis/Mitosis", None),
+        ("confusion:a/b/c", None),
+        ("gap:", None),
+        ("gap", None),
+        ("other:x", None),
+        (None, None),
+    ],
+)
+def test_mistake_keys_have_one_canonical_form(key, expected):
+    assert clean_mistake_key(key) == expected
+
+
 # ---------------------------------------------------------------------------
 # Markdown kinds
 # ---------------------------------------------------------------------------
@@ -205,6 +281,40 @@ async def test_generation_succeeds_first_time():
     system = model.calls[0][0].content
     assert "Write cards." in system and '"cards"' in system
     assert "[source:abc] Lecture 4" in model.calls[0][1].content
+
+
+@pytest.mark.asyncio
+async def test_broken_concepts_and_mistakes_do_not_use_the_retry():
+    questions = [dict(q, concepts=5, mistakes=["?", 1]) for q in QUESTIONS]
+    model = FakeModel([json.dumps({"questions": questions})])
+    p1, p2 = _patched(model)
+    with p1, p2:
+        result = await gen.generate_study_output("quiz", SOURCES)
+    assert result.attempts == 1
+    assert result.data and len(result.data["questions"]) == 10
+
+
+@pytest.mark.asyncio
+async def test_quiz_prompt_offers_earlier_mistakes_for_reuse():
+    for known, offered in (([MIX_UP], True), ([], False)):
+        model = FakeModel([json.dumps(QUESTIONS)])
+        p1, p2 = _patched(model)
+        with p1, p2:
+            await gen.generate_study_output("quiz", SOURCES, mistakes_to_reuse=known)
+        system = model.calls[0][0].content
+        assert '"mistakes": [null, {"key": "confusion:a/b"' in system
+        assert ("Earlier quizzes already use" in system) is offered
+        assert ('"confusion:meiosis/mitosis": You mix up the two' in system) is offered
+
+
+@pytest.mark.asyncio
+async def test_known_mistakes_are_counted_and_deduplicated():
+    gap = {"key": "gap:spindle", "label": "You don't know the spindle"}
+    swapped = {"key": "confusion:mitosis/meiosis", "label": "Other words"}
+    # One entry per quiz note; older quizzes have no mistakes.
+    rows = [[[None, gap, None, MIX_UP], []], [[None, swapped, "x", None], None], None]
+    with patch.object(gen, "repo_query", AsyncMock(return_value=rows)):
+        assert await gen.known_mistakes("notebook:n") == [MIX_UP, gap]
 
 
 @pytest.mark.asyncio
@@ -321,6 +431,7 @@ def test_generated_output_is_saved_as_a_note_in_the_notebook(client):
         patch(
             "api.routers.study.generate_study_output", AsyncMock(return_value=result)
         ),
+        patch("api.routers.study.known_mistakes", AsyncMock(return_value=[])),
         patch("api.routers.study.Note.save", fake_save),
         patch("api.routers.study.Note.add_to_notebook", AsyncMock()) as add,
     ):

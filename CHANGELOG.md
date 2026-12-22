@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Download for Quiz.ai.** Quiz and flashcard notes, including existing ones, save as a `quizai/1` file that the Quiz.ai Android app imports, with the notebook as topic, sources and verified quotes. Formatting becomes plain text; a line under the button says when a set has formulas, which Quiz.ai shows as raw LaTeX. See [Study Outputs](docs/3-USER-GUIDE/study-outputs.md#quizai).
+- **Quizzes know what each question tests.** New quiz questions carry 1 to 3 concepts and the mistake behind each wrong option, and reuse the mistakes of the notebook's earlier quizzes so repeats can be counted. Both are optional: a model that gets them wrong still gives a working quiz.
 - **Jump to the latest message** in a chat: a round ↓ button appears at the bottom right once you scroll up far enough that the last line of the last message is cut off, and glides back to the end (about a third of a second; instant with reduced motion). Chat scrolling no longer carries over to the page behind it.
 - **Readable maths from PDFs, with any model.** Settings → Content Processing → **Transcribe PDF maths with** sends each PDF page as an image to a language model you choose, which writes it out with LaTeX maths, so subscripts no longer land on their own lines in sources, search and quoted citations. New PDFs are transcribed when added; existing ones from the source's ⋮ menu (**Transcribe maths**), which also re-embeds them. A page whose transcription doesn't match its plain text keeps the plain text. Claude Code models now accept images.
   - It is on by default (**Default model**: the default transformation model, else the chat model) and can be turned **Off**.

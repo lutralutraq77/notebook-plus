@@ -7,8 +7,8 @@ Turn the sources in a notebook into revision material. Each output is saved as a
 | **Study guide** | Key terms with definitions, 5 short-answer questions with model answers, 2 essay questions with what a strong answer covers | A document with clickable citations |
 | **FAQ** | 10 likely student questions with answers, each citing its source | A document with clickable citations |
 | **Briefing doc** | One page: main argument, key evidence, open questions | A document with clickable citations |
-| **Flashcards** | 10 to 30 question and answer cards | A card viewer, with **Download for Anki** |
-| **Quiz** | 10 multiple-choice questions with an explanation for each answer | An interactive quiz with a score at the end |
+| **Flashcards** | 10 to 30 question and answer cards | A card viewer, with **Download for Anki** and **Download for Quiz.ai** |
+| **Quiz** | 10 multiple-choice questions with an explanation for each answer | An interactive quiz with a score at the end, and **Download for Quiz.ai** |
 | **Mind map** | The topic, its main ideas and their details as a nested outline | An interactive mind map, with SVG and PNG downloads |
 | **Slides** | About 10 slides, at most 5 bullets each, with speaker notes | A slide preview, with PDF and PowerPoint downloads |
 
@@ -39,6 +39,24 @@ The optional explanation goes on the back under the answer, in smaller text. Mat
 ## Quizzes
 
 Pick an answer to see whether it's right, why, and which source it comes from. After the last question you get your score and the questions you missed, with the correct answers. **Retake quiz** starts again; your last scores are kept on the note.
+
+## Quiz.ai
+
+Quiz.ai is an Android app that drills quiz files and keeps track of the mistakes that come back. **Download for Quiz.ai**, on every quiz and flashcard note, saves the set as a `.json` file it can import:
+
+1. Download the file on your phone, or copy it there. [Phone access](../5-CONFIGURATION/phone-access.md) shows how to open Open Notebook on your phone.
+2. In Quiz.ai, tap **+**, **Import Quiz…**, **Choose File…** and pick the file.
+
+What the file contains:
+
+- **Topic**: the notebook's name, so everything from one notebook collects in one topic.
+- **Questions**: quiz questions stay multiple choice; flashcards become questions you answer by typing.
+- **Concepts and mistakes** (quizzes only): what each question tests, and the mistake behind each wrong option, such as "You mix up mitosis and meiosis". New quizzes reuse the mistakes of the notebook's earlier quizzes, so repeats can be counted. Quizzes made before this was added still download, without mistakes; generate a new one to get them. A weaker model may leave some out.
+- **Sources**: the source's title. With [quoted citations](citations.md#quoted-verified-citations) on when the set was generated, also each quote that was found in the source.
+
+Quiz.ai shows plain text, so bold, links and other formatting are removed. Formulas stay as LaTeX, such as `$x^2$`; a line under the button tells you when a set has any.
+
+Nothing comes back from Quiz.ai: your answers there don't change the scores on the note.
 
 ## Mind maps
 

@@ -15,10 +15,17 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-from pydantic import BaseModel, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 
 @dataclass(frozen=True)
@@ -102,14 +109,101 @@ class FlashcardSet(BaseModel):
 _OPTION_PREFIX = re.compile(r"^\s*(?:\(?[A-Da-d][\).:]|[1-4][\).:])\s+")
 
 
+# Kinds of mistake a wrong option can show. A key is "type:subject", except
+# "misread", which has no subject, and "confusion:a/b", which has two.
+MISTAKE_TYPES = (
+    "confusion",
+    "gap",
+    "partial",
+    "misconception",
+    "overgen",
+    "slip",
+    "misread",
+)
+MAX_CONCEPTS = 3
+
+
+def _slug(text: str) -> str:
+    """Lower case, with one hyphen for each run of anything but letters and digits."""
+    kept = (
+        c if unicodedata.category(c)[0] in "LMN" else "-"
+        for c in unicodedata.normalize("NFKC", text).lower()
+    )
+    return re.sub(r"-+", "-", "".join(kept)).strip("-")
+
+
+def clean_mistake_key(value: Any) -> Optional[str]:
+    """The key in its one canonical form, or None if it isn't a valid key.
+
+    Quiz.ai counts repeated mistakes by key, so spelling variants of one
+    mistake (case, spaces, the order of a confused pair) must become one key.
+    """
+    if not isinstance(value, str):
+        return None
+    kind, _, subject = value.partition(":")
+    kind = kind.strip().lower()
+    if kind not in MISTAKE_TYPES:
+        return None
+    if kind == "misread":
+        return kind
+    if kind == "confusion":
+        pair = sorted({_slug(part) for part in subject.split("/")} - {""})
+        if len(pair) != 2 or subject.count("/") != 1:
+            return None
+        return f"{kind}:{pair[0]}/{pair[1]}"
+    slug = _slug(subject)
+    return f"{kind}:{slug}" if slug else None
+
+
+def clean_mistake(value: Any) -> Optional[Dict[str, str]]:
+    """A {"key", "label"} pair, or None if either part is unusable."""
+    if not isinstance(value, dict):
+        return None
+    key = clean_mistake_key(value.get("key"))
+    label = value.get("label")
+    label = " ".join(label.split()) if isinstance(label, str) else ""
+    return {"key": key, "label": label} if key and label else None
+
+
 class QuizQuestion(BaseModel):
     question: str = Field(min_length=1)
     options: List[str]
     answer: int
     explanation: str = ""
+    # What the question tests, most important first, and the mistake behind
+    # each option (None for the right one). Extras: bad values are dropped,
+    # never an error, so they can't cost a weak model its one retry.
+    concepts: List[str] = Field(default_factory=list)
+    mistakes: List[Optional[Dict[str, str]]] = Field(default_factory=list)
     source: Optional[str] = None
     quote: Optional[str] = None
     quote_verified: Optional[bool] = None
+
+    @field_validator("concepts", mode="before")
+    @classmethod
+    def _concepts(cls, v: Any) -> List[str]:
+        names: Dict[str, str] = {}
+        for item in [v] if isinstance(v, str) else v if isinstance(v, list) else []:
+            name = " ".join(item.split()) if isinstance(item, str) else ""
+            if name:
+                names.setdefault(name.lower(), name)
+        return list(names.values())[:MAX_CONCEPTS]
+
+    @field_validator("mistakes", mode="before")
+    @classmethod
+    def _mistakes(cls, v: Any) -> List[Optional[Dict[str, str]]]:
+        return [clean_mistake(item) for item in v] if isinstance(v, list) else []
+
+    @model_validator(mode="after")
+    def _align_mistakes(self) -> "QuizQuestion":
+        # With another length there is no telling which option each belongs to.
+        if len(self.mistakes) != len(self.options):
+            self.mistakes = []
+            return self
+        self.mistakes[self.answer] = None
+        if not any(self.mistakes):
+            self.mistakes = []
+        return self
 
     @field_validator("question", "explanation", mode="before")
     @classmethod

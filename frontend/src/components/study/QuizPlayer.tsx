@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import type { QuizAttempt, QuizQuestion } from '@/lib/types/study'
+import { useQuizAiDownload } from './QuizAiDownload'
 import { StudyMarkdown } from './StudyMarkdown'
 import { SourceLink } from './SourceLink'
 
@@ -13,12 +14,15 @@ const LETTERS = ['A', 'B', 'C', 'D']
 
 interface QuizPlayerProps {
   questions: QuizQuestion[]
+  title: string
+  notebookName?: string
   attempts?: QuizAttempt[]
   onFinish?: (attempt: QuizAttempt) => void
 }
 
-export function QuizPlayer({ questions, attempts = [], onFinish }: QuizPlayerProps) {
+export function QuizPlayer({ questions, title, notebookName, attempts = [], onFinish }: QuizPlayerProps) {
   const { t } = useTranslation()
+  const quizAi = useQuizAiDownload({ questions }, title, notebookName)
   const [index, setIndex] = useState(0)
   const [answers, setAnswers] = useState<(number | null)[]>(() => questions.map(() => null))
   const [finished, setFinished] = useState(false)
@@ -88,10 +92,14 @@ export function QuizPlayer({ questions, attempts = [], onFinish }: QuizPlayerPro
               .join(' · ')}
           </p>
         )}
-        <Button onClick={retake} className="self-start">
-          <RotateCcw className="h-4 w-4 mr-1" />
-          {t('study.retake')}
-        </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button onClick={retake}>
+            <RotateCcw className="h-4 w-4 mr-1" />
+            {t('study.retake')}
+          </Button>
+          {quizAi.button}
+        </div>
+        {quizAi.hint}
       </div>
     )
   }
@@ -147,12 +155,14 @@ export function QuizPlayer({ questions, attempts = [], onFinish }: QuizPlayerPro
         </div>
       )}
 
-      <div className="flex justify-end">
-        <Button onClick={next} disabled={!revealed}>
+      <div className="flex flex-wrap-reverse items-center justify-between gap-2">
+        {quizAi.button}
+        <Button onClick={next} className="ml-auto" disabled={!revealed}>
           {index < questions.length - 1 ? t('study.nextQuestion') : t('study.seeScore')}
           <ChevronRight className="h-4 w-4 ml-1" />
         </Button>
       </div>
+      {quizAi.hint}
     </div>
   )
 }

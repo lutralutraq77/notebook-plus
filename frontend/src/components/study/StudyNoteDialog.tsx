@@ -24,6 +24,8 @@ interface StudyNoteDialogProps {
   noteId: string | null
   /** The note as the list already has it: shown at once, no spinner. */
   initialNote?: NoteResponse
+  /** The open notebook, named as the topic of a Quiz.ai file. */
+  notebookName?: string
   /** Step to the previous/next note of the list without closing (Alt+↑/↓). */
   onPrevious?: () => void
   onNext?: () => void
@@ -34,7 +36,7 @@ interface StudyNoteDialogProps {
   onEdit?: (note: NoteResponse) => void
 }
 
-export function StudyNoteDialog({ noteId, initialNote, onPrevious, onNext, position, onOpenChange, onEdit }: StudyNoteDialogProps) {
+export function StudyNoteDialog({ noteId, initialNote, notebookName, onPrevious, onNext, position, onOpenChange, onEdit }: StudyNoteDialogProps) {
   const { t } = useTranslation()
   const { data: note, isLoading, isError, error } = useNote(noteId ?? '', {
     enabled: !!noteId,
@@ -70,13 +72,21 @@ export function StudyNoteDialog({ noteId, initialNote, onPrevious, onNext, posit
   const body = () => {
     if (!note) return null
     if (kind === 'flashcards' && data.cards?.length) {
-      return <FlashcardViewer cards={data.cards} title={note.title ?? t(STUDY_KIND_LABEL_KEYS.flashcards)} />
+      return (
+        <FlashcardViewer
+          cards={data.cards}
+          title={note.title || t(STUDY_KIND_LABEL_KEYS.flashcards)}
+          notebookName={notebookName}
+        />
+      )
     }
     if (kind === 'quiz' && data.questions?.length) {
       return (
         <QuizPlayer
           key={note.id}
           questions={data.questions}
+          title={note.title || t(STUDY_KIND_LABEL_KEYS.quiz)}
+          notebookName={notebookName}
           attempts={data.attempts}
           onFinish={handleQuizFinish}
         />
