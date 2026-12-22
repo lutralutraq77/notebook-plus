@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import type { Flashcard } from '@/lib/types/study'
 import { buildAnkiFile, downloadTextFile, safeFileName } from '@/lib/study/anki'
+import { useQuizAiDownload } from './QuizAiDownload'
 import { StudyMarkdown } from './StudyMarkdown'
 import { SourceLink } from './SourceLink'
 
@@ -19,7 +20,13 @@ function shuffled(length: number): number[] {
   return order
 }
 
-export function FlashcardViewer({ cards, title }: { cards: Flashcard[]; title: string }) {
+interface FlashcardViewerProps {
+  cards: Flashcard[]
+  title: string
+  notebookName?: string
+}
+
+export function FlashcardViewer({ cards, title, notebookName }: FlashcardViewerProps) {
   const { t } = useTranslation()
   const [order, setOrder] = useState<number[]>(() => cards.map((_, i) => i))
   const [position, setPosition] = useState(0)
@@ -60,6 +67,7 @@ export function FlashcardViewer({ cards, title }: { cards: Flashcard[]; title: s
     return () => window.removeEventListener('keydown', onKey)
   }, [go])
 
+  const quizAi = useQuizAiDownload({ cards }, title, notebookName)
   const ankiFile = useMemo(() => buildAnkiFile(cards, title), [cards, title])
 
   if (!card) return null
@@ -88,8 +96,10 @@ export function FlashcardViewer({ cards, title }: { cards: Flashcard[]; title: s
             <Download className="h-4 w-4 mr-1" />
             {t('study.downloadAnki')}
           </Button>
+          {quizAi.button}
         </div>
       </div>
+      {quizAi.hint}
 
       <div
         role="button"

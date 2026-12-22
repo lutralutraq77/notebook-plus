@@ -13,12 +13,22 @@ export interface Flashcard {
   quote_verified?: boolean | null
 }
 
+/** The mistake behind a wrong option, e.g. key "confusion:meiosis/mitosis". */
+export interface QuizMistake {
+  key: string
+  label: string
+}
+
 export interface QuizQuestion {
   question: string
   options: string[]
   /** 0-based index of the correct option. */
   answer: number
   explanation?: string
+  /** What it tests, most important first. Missing on older quizzes. */
+  concepts?: string[]
+  /** One per option, null where none applies; empty or missing when unknown. */
+  mistakes?: (QuizMistake | null)[]
   source?: string | null
   quote?: string | null
   quote_verified?: boolean | null

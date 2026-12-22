@@ -10,6 +10,7 @@ reason; a second failure is a clear error, not a broken note.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -18,7 +19,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from loguru import logger
 
 from open_notebook.ai.provision import provision_langchain_model
-from open_notebook.database.repository import repo_query
+from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.exceptions import (
     IncompleteGenerationError,
     InvalidInputError,
@@ -28,6 +29,7 @@ from open_notebook.study.defaults import DEFAULT_INSTRUCTIONS
 from open_notebook.study.outputs import (
     KINDS,
     StudyOutputFormatError,
+    clean_mistake,
     parse_output,
     render_flashcards,
     render_quiz,
@@ -44,6 +46,9 @@ from open_notebook.utils.text_utils import extract_text_content
 # Sources are sent whole. Above this the model would have little room left to
 # answer (and Claude's context is 200k tokens on most models).
 MAX_INPUT_TOKENS = 170_000
+
+# Mistakes of earlier quizzes offered for reuse (about 25 tokens each).
+MAX_KNOWN_MISTAKES = 60
 
 
 @dataclass
@@ -74,6 +79,35 @@ async def instructions_for(kind: str) -> Tuple[str, Optional[str]]:
         model_id = rows[0].get("model_id")
         return str(rows[0]["prompt"]), str(model_id) if model_id else None
     return DEFAULT_INSTRUCTIONS[kind], None
+
+
+async def known_mistakes(notebook_id: str) -> List[Dict[str, str]]:
+    """Mistakes in the notebook's quizzes, most frequent first, one per key.
+
+    A new quiz is asked to reuse these keys, so that the same mistake can be
+    counted across quizzes.
+    """
+    rows = await repo_query(
+        "SELECT VALUE in.study_data.questions.mistakes FROM artifact "
+        "WHERE out = $id AND in.kind = 'quiz'",
+        {"id": ensure_record_id(notebook_id)},
+    )
+    counts: Counter[str] = Counter()
+    labels: Dict[str, str] = {}
+
+    def collect(value: Any) -> None:
+        if isinstance(value, list):
+            for item in value:
+                collect(item)
+        elif mistake := clean_mistake(value):
+            counts[mistake["key"]] += 1
+            labels.setdefault(mistake["key"], mistake["label"])
+
+    collect(rows)
+    return [
+        {"key": key, "label": labels[key]}
+        for key, _ in counts.most_common(MAX_KNOWN_MISTAKES)
+    ]
 
 
 def sources_message(sources: Sequence[SourceText]) -> str:
@@ -119,6 +153,7 @@ async def generate_study_output(
     sources: Sequence[SourceText],
     model_id: Optional[str] = None,
     instructions: Optional[str] = None,
+    mistakes_to_reuse: Sequence[Dict[str, str]] = (),
 ) -> StudyResult:
     if kind not in KINDS:
         raise InvalidInputError(f"Unknown study output: {kind}")
@@ -131,6 +166,7 @@ async def generate_study_output(
             "instructions": instructions or stored_instructions,
             "kind": kind,
             "quote_citations": quote_citations,
+            "known_mistakes": list(mistakes_to_reuse),
         }
     )
     human = sources_message(usable)

@@ -30,10 +30,25 @@ Reply with only one JSON object. No text before or after it, no code fence:
 {%- elif kind == "quiz" -%}
 Reply with only one JSON object. No text before or after it, no code fence:
 
-{"questions": [{"question": "...", "options": ["...", "...", "...", "..."], "answer": 0, "explanation": "one line", "source": "source:abc123"{% if quote_citations %}, "quote": "exact words from the source"{% endif %}}]}
+{"questions": [{"question": "...", "options": ["...", "...", "...", "..."], "answer": 0, "explanation": "one line", "concepts": ["..."], "mistakes": [null, {"key": "confusion:a/b", "label": "You mix up a and b"}, {"key": "gap:c", "label": "You don't know c yet"}, null], "source": "source:abc123"{% if quote_citations %}, "quote": "exact words from the source"{% endif %}}]}
 
 - Exactly 10 questions, each with exactly 4 options and no letters in front of them.
 - "answer" is the position of the correct option: 0, 1, 2 or 3. Vary the position.
+- "concepts": 1 to 3 short names of what the question tests, most important first.
+- "mistakes": one entry per option, in the same order: the mistake a student who picks that option is making. Use null for the correct option, and for a wrong option that shows no particular mistake.
+- A mistake's "label" is one short sentence that tells the student what went wrong. It starts with "You" and is plain text without LaTeX, such as "You mix up affect and effect". Its "key" is one of these, in lower case, with hyphens for spaces:
+  - "confusion:a/b": mixes up two different things, such as "confusion:affect/effect"
+  - "gap:subject": doesn't know it
+  - "partial:subject": knows only part of it
+  - "misconception:subject": believes something false
+  - "overgen:subject": applies a rule where it doesn't hold
+  - "slip:subject": knows it, but slipped, such as a sign or a unit
+  - "misread": misread the question (no subject)
+- Name the subject by its usual short name, not by the question's wording. Give the same mistake the same key and label every time it appears.{% if known_mistakes %}
+- Earlier quizzes already use the mistakes below. When one of them fits, reuse its key and label exactly. Write a new key only when none fits.
+{%- for mistake in known_mistakes %}
+  - "{{ mistake.key }}": {{ mistake.label }}
+{%- endfor %}{% endif %}
 - Inside JSON strings, escape backslashes as \\ and double quotes as \".
 {%- elif kind == "mindmap" -%}
 Reply with the outline in Markdown only, starting with the `# ` topic line. No introduction, no closing remarks, no code fence.

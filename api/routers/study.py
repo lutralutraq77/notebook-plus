@@ -26,6 +26,7 @@ from open_notebook.study.generate import (
     SourceText,
     generate_study_output,
     generate_transformation_note,
+    known_mistakes,
 )
 from open_notebook.study.outputs import KINDS
 from open_notebook.study.slides import export_deck, theme_css
@@ -98,7 +99,12 @@ async def create_study_output(notebook_id: str, request: StudyOutputRequest):
         )
     else:
         result = await generate_study_output(
-            str(kind), sources, model_id=request.model_id
+            str(kind),
+            sources,
+            model_id=request.model_id,
+            mistakes_to_reuse=(
+                await known_mistakes(notebook_id) if kind == "quiz" else ()
+            ),
         )
     note = Note(
         title=result.title,
