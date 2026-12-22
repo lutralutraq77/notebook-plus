@@ -15,6 +15,7 @@ import { HeaderButton } from '@/components/layout/HeaderBar'
 import { useIsDesktop } from '@/lib/hooks/use-media-query'
 import { GenerateStudyDialog, STUDY_KIND_ICONS } from '@/components/study/GenerateStudyDialog'
 import { StudyNoteDialog } from '@/components/study/StudyNoteDialog'
+import { RecurringMistakesDialog } from '@/components/study/RecurringMistakesDialog'
 import { studyKindLabelKey } from '@/lib/study/labels'
 import { groupNotes, NOTE_GROUP_LABEL_KEYS } from '@/lib/study/note-groups'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
@@ -59,6 +60,7 @@ export function NotesColumn({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [noteToDelete, setNoteToDelete] = useState<string | null>(null)
   const [generateOpen, setGenerateOpen] = useState(false)
+  const [mistakesOpen, setMistakesOpen] = useState(false)
   const [studyNoteId, setStudyNoteId] = useState<string | null>(null)
 
   const deleteNote = useDeleteNote()
@@ -68,6 +70,7 @@ export function NotesColumn({
   const notesLabel = t('common.notes')
   const isDesktop = useIsDesktop()
   const hasNotes = !!notes && notes.length > 0
+  const hasQuiz = !!notes?.some((note) => note.kind === 'quiz')
 
   const handleDeleteClick = (noteId: string) => {
     setNoteToDelete(noteId)
@@ -219,18 +222,27 @@ export function NotesColumn({
           >
             <HeaderButton label={t('common.writeNote')} icon={Plus} onClick={() => handleOpenEditor()} />
             <HeaderButton label={t('study.generateTitle')} icon={Sparkles} onClick={() => setGenerateOpen(true)} />
-            {hasNotes && onBulkContextModeChange && (
+            {hasNotes && (hasQuiz || onBulkContextModeChange) && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <HeaderButton label={t('common.moreActions')} icon={EllipsisVertical} />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-60">
-                  <DropdownMenuItem onSelect={() => onBulkContextModeChange('include')}>
-                    {t('sources.includeAllInContext')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => onBulkContextModeChange('exclude')}>
-                    {t('sources.excludeAllFromContext')}
-                  </DropdownMenuItem>
+                  {hasQuiz && (
+                    <DropdownMenuItem onSelect={() => setMistakesOpen(true)}>
+                      {t('study.recurringMistakes')}
+                    </DropdownMenuItem>
+                  )}
+                  {onBulkContextModeChange && (
+                    <>
+                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('include')}>
+                        {t('sources.includeAllInContext')}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onSelect={() => onBulkContextModeChange('exclude')}>
+                        {t('sources.excludeAllFromContext')}
+                      </DropdownMenuItem>
+                    </>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -324,6 +336,21 @@ export function NotesColumn({
           onEdit={(note) => {
             setStudyNoteId(null)
             handleOpenEditor(note)
+          }}
+          onShowMistakes={() => {
+            setStudyNoteId(null)
+            setMistakesOpen(true)
+          }}
+        />
+      )}
+
+      {mistakesOpen && (
+        <RecurringMistakesDialog
+          notebookId={notebookId}
+          onClose={() => setMistakesOpen(false)}
+          onOpenQuiz={(noteId) => {
+            setMistakesOpen(false)
+            setStudyNoteId(noteId)
           }}
         />
       )}

@@ -2,6 +2,8 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from open_notebook.study.mistakes import Confidence
+
 
 # Notebook models
 class NotebookCreate(BaseModel):
@@ -278,6 +280,48 @@ class StudyKindResponse(BaseModel):
     label: str
     structured: bool
     transformation_id: Optional[str] = None
+
+
+class QuizAnswer(BaseModel):
+    choice: int = Field(..., ge=0, le=3, description="0-based option chosen")
+    confidence: Confidence = Field(
+        ..., description="How sure the student was before seeing the answer"
+    )
+
+
+class QuizAttemptRequest(BaseModel):
+    answers: List[Optional[QuizAnswer]] = Field(
+        ..., description="One entry per question, null where not answered yet"
+    )
+
+
+class QuizAttemptResponse(BaseModel):
+    # Runs saved before answers were recorded have no id and no answers.
+    id: Optional[str] = None
+    score: int
+    total: int
+    at: str
+    answers: Optional[List[Optional[QuizAnswer]]] = None
+
+
+class MissedQuestion(BaseModel):
+    note_id: str
+    note_title: Optional[str] = None
+    question: str
+    chosen: str
+    answer: str
+
+
+class MistakeResponse(BaseModel):
+    key: str
+    label: Optional[str] = Field(
+        None, description="None when the quiz doesn't name the mistake"
+    )
+    status: Literal["recurring", "once", "resolved"]
+    times: int
+    certain: int = Field(..., description="Times made while certain of the answer")
+    last_at: str
+    questions: List[MissedQuestion]
 
 
 # Embedding API models

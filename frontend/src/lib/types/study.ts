@@ -34,10 +34,44 @@ export interface QuizQuestion {
   quote_verified?: boolean | null
 }
 
+/** How sure the student was before seeing the answer, least sure first. */
+export const CONFIDENCES = ['guess', 'fairly', 'certain'] as const
+
+export type Confidence = (typeof CONFIDENCES)[number]
+
+export interface QuizAnswer {
+  /** 0-based index of the option chosen. */
+  choice: number
+  confidence: Confidence
+}
+
+/** One run through a quiz. Runs saved by older versions have only a score. */
 export interface QuizAttempt {
+  id?: string | null
   score: number
   total: number
   at: string
+  /** One per question, null where not answered. */
+  answers?: (QuizAnswer | null)[] | null
+}
+
+/** A mistake counted over all quizzes of a notebook. */
+export interface NotebookMistake {
+  key: string
+  /** Null when the quiz doesn't name the mistake: a question that was missed. */
+  label: string | null
+  status: 'recurring' | 'once' | 'resolved'
+  times: number
+  /** How many of those times the student was certain. */
+  certain: number
+  last_at: string
+  questions: {
+    note_id: string
+    note_title: string | null
+    question: string
+    chosen: string
+    answer: string
+  }[]
 }
 
 export interface StudyData {

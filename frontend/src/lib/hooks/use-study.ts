@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { studyApi } from '@/lib/api/study'
-import { notesApi } from '@/lib/api/notes'
 import { QUERY_KEYS } from '@/lib/api/query-client'
 import { useToast } from '@/lib/hooks/use-toast'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getApiErrorKey } from '@/lib/utils/error-handler'
-import { GenerateStudyOutputRequest, StudyData } from '@/lib/types/study'
+import type { NoteResponse } from '@/lib/types/api'
+import type { GenerateStudyOutputRequest, QuizAnswer } from '@/lib/types/study'
 
 export function useStudyKinds() {
   return useQuery({
@@ -35,14 +35,41 @@ export function useGenerateStudyOutput(notebookId: string) {
   })
 }
 
-/** Save study data (quiz attempts) quietly: no toast, it's not a user edit. */
-export function useSaveStudyData() {
+/**
+ * Save a quiz run after each answer, one request at a time so that an older
+ * save can't land after a newer one. Quiet unless it fails.
+ */
+export function useSaveQuizAttempt(noteId: string) {
   const queryClient = useQueryClient()
+  const { toast } = useToast()
+  const { t } = useTranslation()
+
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: StudyData }) =>
-      notesApi.update(id, { study_data: data }),
-    onSuccess: (note) => {
-      queryClient.setQueryData(QUERY_KEYS.note(note.id), note)
+    scope: { id: `quiz-attempt-${noteId}` },
+    mutationFn: ({ attemptId, answers }: { attemptId: string; answers: (QuizAnswer | null)[] }) =>
+      studyApi.saveQuizAttempt(noteId, attemptId, answers),
+    onSuccess: (attempts) => {
+      queryClient.setQueryData<NoteResponse>(
+        QUERY_KEYS.note(noteId),
+        (note) => note && { ...note, study_data: { ...note.study_data, attempts } }
+      )
+      queryClient.invalidateQueries({ queryKey: ['mistakes'] })
     },
+    onError: (error: unknown) => {
+      toast({
+        title: t('study.saveAnswerFailed'),
+        description: getApiErrorKey(error, t('study.saveAnswerFailed')),
+        variant: 'destructive',
+      })
+    },
+  })
+}
+
+/** Mistakes made in the notebook's quizzes, counted afresh each time it opens. */
+export function useNotebookMistakes(notebookId: string) {
+  return useQuery({
+    queryKey: ['mistakes', notebookId],
+    queryFn: () => studyApi.mistakes(notebookId),
+    staleTime: 0,
   })
 }
