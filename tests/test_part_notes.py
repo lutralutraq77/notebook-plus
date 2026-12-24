@@ -261,6 +261,18 @@ class TestShortenDocuments:
         assert await _kept(db) == 0
 
     @pytest.mark.asyncio
+    async def test_a_failure_stops_the_other_parts(self, use):
+        model = use(FakeModel())
+        model.fail_on = "w0"
+        with pytest.raises(RateLimitError):
+            await part_notes.shorten_documents(
+                [Document("Book", _text(200_000))], 50_000, None
+            )
+        started = len(model.systems)
+        await asyncio.sleep(0.05)
+        assert len(model.systems) == started < 7
+
+    @pytest.mark.asyncio
     async def test_empty_notes_are_an_error(self, use):
         model = use(FakeModel())
         with (
@@ -350,16 +362,19 @@ class TestKeptNotes:
         model = use(FakeModel())
         text = _text(200_000)
         model.fail_on = part_notes._split(text, part_notes.PART_TOKENS)[4].split()[0]
-        with pytest.raises(RateLimitError):
+        # One at a time, so that nothing else is half done when part 5 fails.
+        with (
+            patch.object(part_notes, "_PARALLEL", 1),
+            pytest.raises(RateLimitError),
+        ):
             await self._read(text)
-        kept = await _kept(db)
-        assert kept >= 3
-        assert len(model.parts) < 8  # the rest wasn't paid for
+        assert len(model.parts) == 5
+        assert await _kept(db) == 4
         model.fail_on = None
         model.parts.clear()
         await self._read(text)
         total = len(part_notes._split(text, part_notes.PART_TOKENS))
-        assert len(model.parts) == total - kept
+        assert len(model.parts) == total - 4
 
     @pytest.mark.asyncio
     async def test_notes_on_an_older_text_go(self, db, use):

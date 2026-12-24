@@ -243,6 +243,7 @@ async def _notes(
         # After a failure, don't pay for the parts that haven't been read.
         for task in tasks:
             task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def _take_notes(
