@@ -23,6 +23,7 @@ DEFINE FIELD title ON note TYPE string PERMISSIONS FULL;
 DEFINE EVENT gone ON note WHEN $event = "CREATE" THEN (CREATE log);
 INSERT [ { id: note:a, title: 'line\nbreak; INSERT [ é 日本', n: 1.5dec, at: d'2026-12-24T18:45:12.179535427Z', no: NULL }, { id: note:⟨b c⟩, title: "it's" } ];
 INSERT [ { id: note:c, title: 'third', vector: [0.1f, 0.30000000000000004f] } ];
+DEFINE TABLE empty TYPE ANY SCHEMALESS PERMISSIONS NONE;
 DEFINE TABLE notebook TYPE ANY SCHEMALESS PERMISSIONS NONE;
 INSERT [ { id: notebook:n } ];
 DEFINE TABLE artifact TYPE RELATION SCHEMALESS PERMISSIONS NONE;
@@ -30,7 +31,7 @@ DEFINE FIELD in ON artifact TYPE record PERMISSIONS FULL;
 DEFINE FIELD out ON artifact TYPE record PERMISSIONS FULL;
 INSERT RELATION [ { __: true, id: artifact:x, in: note:a, out: notebook:n } ];
 """
-COUNTS = {"note": 3, "notebook": 1, "artifact": 1}
+COUNTS = {"note": 3, "notebook": 1, "artifact": 1, "empty": 0}
 
 
 @pytest.fixture(autouse=True)

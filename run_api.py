@@ -63,10 +63,7 @@ def serve_unix(path: str, ui_host: str, ui_port: str | None) -> None:
     if ui_port:
         sockets.append(listen(ui_host, int(ui_port)))
         print(f"Web interface on {ui_host}:{ui_port}")
-    try:
-        uvicorn.Server(uvicorn.Config("api.main:app")).run(sockets=sockets)
-    finally:
-        Path(path).unlink(missing_ok=True)
+    uvicorn.Server(uvicorn.Config("api.main:app")).run(sockets=sockets)
 
 
 def main() -> None:

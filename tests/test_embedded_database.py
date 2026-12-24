@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 import pytest
 from surreal_commands import CommandInput, CommandOutput, command, submit_command
@@ -58,6 +59,7 @@ async def test_records_are_kept_after_closing_and_reopening(database):
     [created] = await repository.repo_query("SELECT * FROM note")
     await repository.close_idle_connections()
     embedded.close_engine(database)
+    embedded.lock_folder(Path(database[len(embedded.SCHEME) :])).close()  # it's free
     [note] = await repository.repo_query("SELECT * FROM note")
     assert note == created
     assert note["title"] == "Zellen é 日本"
