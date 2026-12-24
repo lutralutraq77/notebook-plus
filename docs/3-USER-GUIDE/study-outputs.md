@@ -82,12 +82,12 @@ The outline is the note's content, so **Edit** changes the map: edit the text an
 
 The model writes a [Marp](https://marp.app/) slide deck: about 10 slides, a title and at most 5 bullet points each, with speaker notes. Use **Next** and **Previous** (or the arrow keys) to step through the preview; the notes for each slide show underneath, with their citations.
 
-**PDF** and **PowerPoint** export the deck on the server with Marp CLI, using one clean built-in theme. PowerPoint files contain one picture per slide plus the speaker notes. Export needs:
+Both exports work without installing anything:
 
-- **Marp CLI**: `scripts/run-local.sh` installs it into `scripts/marp` on first start (or run `npm ci --prefix scripts/marp`). In Docker, build the image with `--build-arg INSTALL_MARP=true`, which adds Marp, Node.js and Chromium (well over 450 MB). Marp runs on Node.js, which the Windows and Linux downloads don't include: install Marp CLI yourself there (`npm install -g @marp-team/marp-cli`).
-- **A Chrome-family browser** (Chrome, Chromium, Brave or Edge) to render the slides. One on your `PATH` is found automatically; otherwise set `MARP_BROWSER_PATH` to its executable.
+- **PDF** opens your browser's print window with one slide per page; choose **Save as PDF** there. It looks like the preview, and its text can be selected. The Linux desktop window saves the PDF to your downloads folder directly.
+- **PowerPoint** downloads a file with real titles, bullets, tables and equations you can edit, plus the speaker notes. The layout is close to the preview, not identical. Pictures are replaced by their description. LibreOffice, and other programs that don't read PowerPoint's equations, show formulas as a line of text such as 1/(1 − x).
 
-`uv run python scripts/setup_check.py` reports whether both were found. The deck is the note's content, so **Edit** changes the slides: slides are separated by a line with only `---`, and speaker notes are HTML comments (`<!-- ... -->`).
+The deck is the note's content, so **Edit** changes the slides: slides are separated by a line with only `---`, and speaker notes are HTML comments (`<!-- ... -->`).
 
 ## Your own transformations
 

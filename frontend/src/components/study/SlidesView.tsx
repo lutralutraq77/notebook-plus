@@ -9,19 +9,15 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { studyApi } from '@/lib/api/study'
 import { downloadBlob } from '@/lib/study/mindmap'
 import { safeFileName } from '@/lib/study/anki'
+import { renderDeck, type RenderedDeck } from '@/lib/study/slides-render'
+import { printSlides } from '@/lib/study/slides-print'
 import { StudyMarkdown } from './StudyMarkdown'
-
-interface Rendered {
-  html: string
-  css: string
-  notes: string[]
-}
 
 /** Preview of a Marp deck, one slide at a time, with speaker notes and exports. */
 export function SlidesView({ markdown, noteId, title }: { markdown: string; noteId: string; title: string }) {
   const { t } = useTranslation()
   const hostRef = useRef<HTMLDivElement>(null)
-  const [rendered, setRendered] = useState<Rendered | null>(null)
+  const [rendered, setRendered] = useState<RenderedDeck | null>(null)
   const [index, setIndex] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState<'pdf' | 'pptx' | null>(null)
@@ -31,13 +27,9 @@ export function SlidesView({ markdown, noteId, title }: { markdown: string; note
   useEffect(() => {
     if (!theme.data) return
     let cancelled = false
-    import('@marp-team/marp-core')
-      .then(({ Marp }) => {
-        // html: false escapes any raw HTML in the (model-written) deck.
-        const marp = new Marp({ html: false, math: 'mathjax', script: false })
-        marp.themeSet.add(theme.data)
-        const { html, css, comments } = marp.render(markdown)
-        if (!cancelled) setRendered({ html, css, notes: comments.map(c => c.join('\n\n')) })
+    renderDeck(markdown, theme.data)
+      .then(deck => {
+        if (!cancelled) setRendered(deck)
       })
       .catch(e => {
         console.error('Slide render failed', e)
@@ -85,8 +77,13 @@ div.marpit>svg.active{display:block}
     setExporting(format)
     setError(null)
     try {
-      const blob = await studyApi.exportSlides(noteId, format)
-      downloadBlob(safeFileName(title, format), blob)
+      if (format === 'pdf') {
+        if (!theme.data) return
+        const deck = await renderDeck(markdown, theme.data, { forPrint: true })
+        await printSlides(deck.html, deck.css, safeFileName(title, 'pdf').replace(/\.pdf$/, ''))
+      } else {
+        downloadBlob(safeFileName(title, 'pptx'), await studyApi.exportSlides(noteId))
+      }
     } catch (e) {
       console.error(e)
       setError(t('study.slidesExportFailed'))
@@ -104,7 +101,7 @@ div.marpit>svg.active{display:block}
           {count > 0 && t('study.slideOf', { current: current + 1, total: count })}
         </span>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => exportDeck('pdf')} disabled={!!exporting}>
+          <Button variant="outline" size="sm" title={t('study.slidesPdfHint')} onClick={() => exportDeck('pdf')} disabled={!!exporting || !rendered}>
             {exporting === 'pdf' ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <Download className="h-4 w-4 mr-1" />}
             PDF
           </Button>

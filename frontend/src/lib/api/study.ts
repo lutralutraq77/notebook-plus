@@ -15,9 +15,10 @@ export const studyApi = {
     return response.data
   },
 
-  exportSlides: async (noteId: string, format: 'pdf' | 'pptx') => {
+  /** The deck as a PowerPoint file. The PDF is printed in the browser instead. */
+  exportSlides: async (noteId: string) => {
     const response = await apiClient.get<Blob>(`/notes/${encodeURIComponent(noteId)}/slides/export`, {
-      params: { format },
+      params: { format: 'pptx' },
       responseType: 'blob',
     })
     return response.data

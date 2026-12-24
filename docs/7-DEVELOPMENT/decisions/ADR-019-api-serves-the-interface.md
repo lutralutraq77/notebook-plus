@@ -23,4 +23,4 @@ Every page is a client component that talks to the API, but a Next.js server ran
 - The bundle and the Docker image carry no Node.js, and the browser has one origin, so CORS and proxy setup mostly disappear.
 - No server features of Next.js in production: route handlers, `proxy.ts`, rewrites, server actions, server-side `useParams` values. Server-side needs go in `api/web_ui.py`.
 - Pages with an id in the address are built once for a placeholder. They read the id with `useRouteId()` and need a `layout.tsx` with `generateStaticParams` and `RemountOnNavigate`, or state leaks from one id to the next; new ones must be added to `_ID_PAGE` in `api/web_ui.py`.
-- Slide export with Marp needs a Node.js of its own (`INSTALL_MARP=true` installs one in Docker).
+- Slide export with Marp needed a Node.js of its own, until [ADR-021](ADR-021-slide-export-without-marp-cli.md) removed Marp CLI.
