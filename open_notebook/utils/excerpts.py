@@ -13,7 +13,8 @@ EXCERPTS_NOTICE = (
     "best match the user's message, not the full text. Answer from them. If "
     "they don't contain the answer, say that you only saw parts of the "
     "documents and suggest asking with more specific words; never conclude "
-    "that something isn't in the documents because it isn't in these passages."
+    "that something isn't in the documents because it isn't in these passages. "
+    "Cite documents by their id only, never by a part number."
 )
 
 # Smaller than any budget, also when the embedding chunk size is set larger.
@@ -89,7 +90,7 @@ def pick_excerpts(
             shown = (
                 part
                 if len(parts) == 1
-                else f"[Passage {number + 1} of {len(parts)}]\n{part}"
+                else f"--- part {number + 1} of {len(parts)} ---\n{part}"
             )
             tokens = token_count(shown + PASSAGE_BREAK)
             chunks.append(_Chunk(text_index, number, part, shown, tokens))

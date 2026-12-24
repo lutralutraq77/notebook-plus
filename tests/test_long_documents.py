@@ -129,7 +129,7 @@ class TestPickExcerpts:
         )
         assert NEEDLE in found
         assert token_count(found) <= 2_050  # joins between passages aren't counted
-        assert "[Passage 1 of " in found  # the opening says what the text is
+        assert "--- part 1 of " in found  # the opening says what the text is
 
     def test_passages_stay_in_document_order(self):
         text = f"alpha start\n\n{_filler(3000)}\n\nomega end"
@@ -181,14 +181,14 @@ class TestPickExcerpts:
         searches = Searches(["kiwi", "plum"])
         [found] = pick_excerpts([LongText(text)], searches, 500)
         assert "kiwi plum" in found
-        assert found.count("[Passage") == 1  # no room for another
+        assert found.count("--- part ") == 1  # no room for another
 
     def test_openings_leave_room_for_matches(self):
         texts = [LongText(f"opening{i} {_filler(1000, f't{i}x')}") for i in range(30)]
         found = "".join(pick_excerpts(texts, Searches(["t29x9"]), 4_000))
         openings = found.count("opening")
         assert 1 < openings < 30
-        assert token_count(found.split("[Passage 2 of")[0]) <= 1_100
+        assert token_count(found.split("--- part 2 of")[0]) <= 1_100
 
     @pytest.mark.parametrize("budget", [1_000, 4_000, 5_200, 11_000])
     def test_full_budgets_are_not_exceeded(self, budget):
@@ -473,6 +473,8 @@ class TestSourceChat:
         assert NEEDLE in prompt
         assert EXCERPTS_NOTICE in prompt
         assert "source_insight:1" in prompt
+        # "[Passage 3 of 9]" looked like a citation: a model cited "passage:3".
+        assert "--- part " in prompt and "[Passage" not in prompt
         assert token_count(prompt) < 35_000
         assert result["context_indicators"]["sources"] == ["source:a"]
 
