@@ -527,7 +527,7 @@ def test_slide_rules_are_enforced(deck, message):
 def test_export_refuses_notes_that_are_not_slides(client):
     note = MagicMock(kind="quiz", content="x", title="Quiz")
     with patch("api.routers.study.Note.get", AsyncMock(return_value=note)):
-        response = client.get("/api/notes/note:x/slides/export?format=pdf")
+        response = client.get("/api/notes/note:x/slides/export")
     assert response.status_code == 400
 
 
@@ -535,18 +535,16 @@ def test_export_returns_the_file_with_a_safe_name(client):
     note = MagicMock(kind="slides", content="deck", title='Slides: "Lecture" 4/5')
     with (
         patch("api.routers.study.Note.get", AsyncMock(return_value=note)),
-        patch(
-            "api.routers.study.export_deck", AsyncMock(return_value=b"%PDF-1.7")
-        ) as export,
+        patch("api.routers.study.export_pptx", AsyncMock(return_value=b"PK")) as export,
     ):
-        response = client.get("/api/notes/note:x/slides/export?format=pdf")
+        response = client.get("/api/notes/note:x/slides/export")
     assert response.status_code == 200
-    assert response.content == b"%PDF-1.7"
-    assert response.headers["content-type"] == "application/pdf"
+    assert response.content == b"PK"
+    assert response.headers["content-type"].endswith("presentation")
     assert (
-        'filename="Slides Lecture 4 5.pdf"' in response.headers["content-disposition"]
+        'filename="Slides Lecture 4 5.pptx"' in response.headers["content-disposition"]
     )
-    export.assert_awaited_once_with("deck", "pdf")
+    export.assert_awaited_once_with("deck", 'Slides: "Lecture" 4/5')
 
 
 def test_theme_is_served_as_css(client):
@@ -554,15 +552,6 @@ def test_theme_is_served_as_css(client):
     assert response.status_code == 200
     assert "@theme open-notebook" in response.text
     assert response.headers["content-type"].startswith("text/css")
-
-
-def test_marp_and_browser_lookup_honour_environment(monkeypatch):
-    from open_notebook.study import slides
-
-    monkeypatch.setenv("MARP_CLI", "/opt/marp")
-    monkeypatch.setenv("MARP_BROWSER_PATH", "/opt/browser")
-    assert slides.find_marp() == "/opt/marp"
-    assert slides.find_browser() == "/opt/browser"
 
 
 # ---------------------------------------------------------------------------

@@ -9,7 +9,7 @@ Endpoints:
   after every answer
 - GET /notebooks/{notebook_id}/mistakes - mistakes made in the notebook's quizzes
 - GET /study-outputs/slides/theme.css - the slide deck theme (for the preview)
-- GET /notes/{note_id}/slides/export?format=pdf|pptx - export a slide deck
+- GET /notes/{note_id}/slides/export - a slide deck as a PowerPoint file
 """
 
 import re
@@ -40,7 +40,7 @@ from open_notebook.study.generate import (
 )
 from open_notebook.study.mistakes import notebook_mistakes, save_attempt
 from open_notebook.study.outputs import KINDS
-from open_notebook.study.slides import export_deck, theme_css
+from open_notebook.study.slides import export_pptx, theme_css
 
 router = APIRouter()
 
@@ -161,31 +161,27 @@ async def list_mistakes(notebook_id: str):
 
 @router.get("/study-outputs/slides/theme.css")
 async def slides_theme():
-    """The Marp theme slide decks use, so the preview matches the export."""
+    """The Marp theme of slide decks, used by the preview and the printed PDF."""
     return Response(content=theme_css(), media_type="text/css")
-
-
-_MEDIA_TYPES = {
-    "pdf": "application/pdf",
-    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-}
 
 
 @router.get("/notes/{note_id}/slides/export")
 async def export_slides(
-    note_id: str, format: Literal["pdf", "pptx"] = Query("pdf")
+    note_id: str, format: Literal["pptx"] = Query("pptx")
 ) -> Response:
-    """Export a slide deck note to PDF or PowerPoint with Marp CLI."""
+    """Export a slide deck note to PowerPoint. The browser prints the PDF itself."""
     note = await Note.get(note_id)
     if note.kind != "slides" or not note.content:
         raise InvalidInputError("Only slide decks can be exported")
-    data = await export_deck(note.content, format)
+    data = await export_pptx(note.content, note.title or "")
     title = re.sub(r'[\\/:*?"<>|\s]+', " ", note.title or "slides").strip()
     filename = f"{title[:80] or 'slides'}.{format}"
     ascii_name = filename.encode("ascii", "ignore").decode() or f"slides.{format}"
     return Response(
         content=data,
-        media_type=_MEDIA_TYPES[format],
+        media_type=(
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        ),
         headers={
             "Content-Disposition": (
                 f'attachment; filename="{ascii_name}"; '

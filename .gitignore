@@ -158,6 +158,3 @@ history.txt
 # oss-maintainer local state
 .maintainer/profile.local.toml
 .maintainer/state/
-
-# Marp CLI for slide export (npm ci --prefix scripts/marp)
-scripts/marp/node_modules/

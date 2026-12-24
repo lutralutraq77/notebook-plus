@@ -138,18 +138,9 @@ build_frontend() {
   fi
 }
 
-install_marp() {
-  # Marp CLI exports study slide decks to PDF and PowerPoint (optional).
-  [ -x scripts/marp/node_modules/.bin/marp ] && return
-  echo "  installing Marp CLI for slide export (once)..."
-  npm ci --prefix scripts/marp --no-audit --no-fund >>"$LOG_DIR/marp-install.log" 2>&1 ||
-    echo "  warning: Marp CLI install failed (slide export off); see data/logs/marp-install.log" >&2
-}
-
 cmd_start() {
   check_env
   mkdir -p "$LOG_DIR"
-  install_marp
   launch_backend
   # A rebuild (only after the frontend changed) overlaps the API's start-up.
   build_frontend
@@ -161,7 +152,6 @@ cmd_start() {
 cmd_dev() {
   check_env
   mkdir -p "$LOG_DIR"
-  install_marp
   launch_backend
   (cd frontend &&
     launch frontend npx next dev --hostname "$BIND" --port "$DEV_UI_PORT")

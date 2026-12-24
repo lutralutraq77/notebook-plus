@@ -2,7 +2,7 @@
 
 /*
  * The default theme for study slide decks: plain, readable, high contrast.
- * Used by the slide preview in the browser and by the PDF/PowerPoint export.
+ * Used by the slide preview in the browser and by the PDF printed from it.
  */
 
 @import 'default';

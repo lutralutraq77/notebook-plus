@@ -255,6 +255,7 @@ class NotebookWindow(Gtk.ApplicationWindow):
         web.connect("decide-policy", self.on_policy)
         web.connect("create", self.on_create)
         web.connect("load-failed", self.on_load_failed)
+        web.connect("print", self.on_print)
         web.connect("notify::title", lambda view, _: self.set_title(
             TITLE if not view.get_title() or view.get_title() == TITLE else f"{view.get_title()} – {TITLE}"))
         return web
@@ -354,6 +355,35 @@ class NotebookWindow(Gtk.ApplicationWindow):
             destination = Gio.File.new_for_uri(destination).get_path()
         if destination and os.path.exists(destination):
             self.notify(f"Saved to {DOWNLOADS.name}: {Path(destination).name}")
+
+    # --- slides as PDF --------------------------------------------------------
+
+    def on_print(self, view, operation):
+        """The app prints only slide decks: save those as a PDF, with no dialog."""
+        DOWNLOADS.mkdir(parents=True, exist_ok=True)
+        # The page's title is the deck's name while it prints.
+        name = (view.get_title() or "Slides").replace("/", " ")
+        path = unique_path(DOWNLOADS, f"{name}.pdf")
+        settings = Gtk.PrintSettings()
+        # GTK knows this printer by its translated name.
+        settings.set_printer(GLib.dgettext("gtk30", "Print to File"))
+        settings.set(Gtk.PRINT_SETTINGS_OUTPUT_FILE_FORMAT, "pdf")
+        settings.set(Gtk.PRINT_SETTINGS_OUTPUT_URI, path.as_uri())
+        # A slide is 1280 x 720 CSS pixels, which is 960 x 540 points.
+        page = Gtk.PageSetup()
+        page.set_paper_size(Gtk.PaperSize.new_custom("slide", "Slide", 960, 540, Gtk.Unit.POINTS))
+        for set_margin in (page.set_top_margin, page.set_bottom_margin,
+                           page.set_left_margin, page.set_right_margin):
+            set_margin(0, Gtk.Unit.POINTS)
+        operation.set_print_settings(settings)
+        operation.set_page_setup(page)
+        failures = []
+        operation.connect("failed", lambda _, error: failures.append(error.message))
+        operation.connect("finished", lambda _: self.notify(
+            f"The PDF couldn't be saved: {failures[0]}" if failures
+            else f"Saved to {DOWNLOADS.name}: {path.name}"))
+        operation.print_()
+        return True
 
     def notify(self, message):
         self.toast_label.set_text(message)
