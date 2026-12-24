@@ -22,7 +22,7 @@ A manual source install runs four processes, each in its own terminal (`scripts/
 
 ## Run without Docker
 
-To use Open Notebook on your own machine without Docker, `scripts/run-local.sh` starts everything for you: SurrealDB, the API (with background jobs running inside it) and the built web UI, all at once, in about three seconds. It needs the [`surreal`](https://surrealdb.com/docs/surrealdb/installation) binary (v2) on your `PATH` instead of Docker, plus uv and Node.js.
+To use Open Notebook on your own machine without Docker, `scripts/run-local.sh` starts everything for you: SurrealDB, the API (with background jobs running inside it) and the built web UI, all at once, in about three seconds. It needs the [`surreal`](https://surrealdb.com/docs/surrealdb/installation) binary (v2) on your `PATH` instead of Docker, plus uv and Node.js (to build the web UI; the API serves the result).
 
 ```bash
 uv sync --extra claude-code       # the extra adds Claude through your Claude plan
@@ -36,7 +36,7 @@ Then open http://localhost:8502 and sign in with `OPEN_NOTEBOOK_PASSWORD` from `
 
 `setup_check.py --configure` sets up [Claude through your Claude plan](../5-CONFIGURATION/claude-code.md); without `--configure` it only checks the setup. Run it whenever something doesn't work.
 
-**Using a desktop app instead of the browser (optional).** If you open Open Notebook in a desktop window that registers the `open-notebook:` link scheme and adds `EmberOpenNotebook/` to its user agent, set `OPEN_NOTEBOOK_DESKTOP_APP=true` in `.env`. A browser on the same computer then shows a short page and opens the same page in the app instead. Other devices, such as a phone through Tailscale, still get the web UI. The logic is in `frontend/src/lib/desktop-handoff.ts`.
+**Using a desktop app instead of the browser (optional).** If you open Open Notebook in a desktop window that registers the `open-notebook:` link scheme and adds `EmberOpenNotebook/` to its user agent, set `OPEN_NOTEBOOK_DESKTOP_APP=true` in `.env`. A browser on the same computer then shows a short page and opens the same page in the app instead. Other devices, such as a phone through Tailscale, still get the web UI. The logic is in `api/web_ui.py`.
 
 ## 1. Clone the repository
 
@@ -164,7 +164,7 @@ The development workflow is described in the [Development Setup](../7-DEVELOPMEN
 
 **Sources stay queued.** The worker isn't running, or it crashed; check its terminal.
 
-**Port 5055 already in use.** Something else is on that port. Set `API_PORT` in `.env` to move the API. The frontend then needs both `API_URL=http://localhost:<port>` (used by the browser) and `INTERNAL_API_URL=http://localhost:<port>` (used by the Next.js server to proxy `/api` requests) in its environment, for example in `frontend/.env.local`.
+**Port 5055 already in use.** Something else is on that port. Set `API_PORT` in `.env` to move the API. The development server then needs `INTERNAL_API_URL=http://localhost:<port>` in its environment, for example in `frontend/.env.local`.
 
 ---
 

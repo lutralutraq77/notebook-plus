@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useParams } from 'next/navigation'
 import { AppShell } from '@/components/layout/AppShell'
 import { NotebookMenu } from '../components/NotebookHeader'
 import { HeaderButton } from '@/components/layout/HeaderBar'
@@ -9,6 +8,7 @@ import { ReferenceTitlesProvider } from '@/lib/hooks/use-reference-titles'
 import { SourcesColumn } from '../components/SourcesColumn'
 import { NotesColumn } from '../components/NotesColumn'
 import { ChatColumn } from '../components/ChatColumn'
+import { useRouteId } from '@/lib/hooks/use-route-id'
 import { useNotebook } from '@/lib/hooks/use-notebooks'
 import { useNotebookSources } from '@/lib/hooks/use-sources'
 import { useNotes } from '@/lib/hooks/use-notes'
@@ -38,11 +38,8 @@ export type { ContextMode, ContextSelections, NoteContextMode }
 
 export default function NotebookPage() {
   const { t } = useTranslation()
-  const params = useParams()
   const router = useRouter()
-
-  // Ensure the notebook ID is properly decoded from URL
-  const notebookId = params?.id ? decodeURIComponent(params.id as string) : ''
+  const notebookId = useRouteId()
 
   const { data: notebook, isLoading: notebookLoading } = useNotebook(notebookId)
   const {

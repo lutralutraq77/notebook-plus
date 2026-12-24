@@ -3,7 +3,7 @@
 When the pieces of Open Notebook can't reach each other. There are three hops:
 
 ```
-Browser ──> Web UI (8502) ──> API (5055) ──> SurrealDB (8000)
+Browser ──> Web UI and API (8502) ──> SurrealDB (8000)
 ```
 
 With the shipped `docker-compose.yml` there are two services: `surrealdb`, and `open_notebook`, which runs the UI, the API and the background worker together. Commands on this page use those names.
@@ -22,7 +22,7 @@ docker compose logs --tail 50 open_notebook
 - **Not running or restarting:** read the log. The API waits for the database before the UI starts, so a database problem can keep the UI down too (see [Database Connection Failed](#database-connection-failed)).
 - **Running, but the port isn't published:** `docker compose ps` must show `0.0.0.0:8502->8502/tcp`. If you changed the mapping, use the host port you chose.
 - **"Bind for 0.0.0.0:8502 failed: port is already allocated"** when starting: another program uses the port. Find it with `lsof -i :8502` (or `sudo ss -ltnp | grep 8502`), or map a different host port (`"8503:8502"`) and run `docker compose up -d`.
-- **From another machine:** the server's firewall must allow 8502 (and 5055, see below).
+- **From another machine:** the server's firewall must allow 8502.
 
 The first start after enabling `OPEN_NOTEBOOK_ENABLE_DOCLING` or `OPEN_NOTEBOOK_ENABLE_CRAWL4AI` installs large packages before anything else starts; the log shows `[entrypoint] Installing ...`. Wait for it to finish.
 
@@ -45,11 +45,7 @@ No answer: check `docker compose logs open_notebook` for API errors. A database 
 
 **2. Can the browser reach the Attempted URL?**
 
-When `API_URL` is not set, the browser uses the host from the address bar plus port 5055. Opening `http://192.168.1.50:8502` makes it call `http://192.168.1.50:5055`. So:
-
-- Port 5055 must be published (`"5055:5055"` in the shipped file) and allowed by the server's firewall.
-- Behind a reverse proxy, the auto-detected `https://your-domain:5055` usually doesn't exist. Set `API_URL=https://your-domain` (no `/api`) in the `open_notebook` environment and run `docker compose up -d`. See [Reverse Proxy](../5-CONFIGURATION/reverse-proxy.md#how-the-browser-finds-the-api).
-- If you published the API on another host port, set `API_URL` to match (`http://<host>:<port>`).
+When `API_URL` is not set, the browser uses the address you opened, so this only fails when `API_URL` is set to an address the browser can't reach. Remove it unless the API has its own public address. See [Reverse Proxy](../5-CONFIGURATION/reverse-proxy.md#how-the-browser-finds-the-api).
 
 Check what the container received with `docker compose exec open_notebook printenv API_URL`. Changes need `docker compose up -d`; `docker compose restart` keeps the old environment.
 

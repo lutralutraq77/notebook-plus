@@ -61,21 +61,7 @@ services:
       - "5055:5055"
 ```
 
-The API address is still auto-detected as `<host>:5055`, so nothing else changes.
-
-### Changing the API port
-
-```yaml
-services:
-  open_notebook:
-    ports:
-      - "8502:8502"
-      - "5056:5055"   # API published on 5056
-    environment:
-      - API_URL=http://localhost:5056   # the address the browser uses
-```
-
-Auto-detection assumes port 5055, so set `API_URL` whenever the API is published elsewhere. Inside the container the API always listens on 5055.
+The browser calls the API at the address it loaded the interface from, so nothing else changes. Port 5055 is only needed by other programs that use the API; you can publish it on another port, or not at all.
 
 ### Changing the SurrealDB port
 
@@ -111,7 +97,7 @@ This covers model calls and the credential **Test Connection** and model discove
 
 ### Application logs
 
-All three processes (API, worker, frontend) log to the container output:
+Both processes (the API, which also serves the interface, and the worker) log to the container output:
 
 ```bash
 docker compose logs -f open_notebook
@@ -235,12 +221,12 @@ Copy the backup archive, your `docker-compose.yml` (with the same `OPEN_NOTEBOOK
 
 ## Container Management
 
-The shipped compose file has two services: `surrealdb` and `open_notebook`. The API, worker and frontend are processes inside `open_notebook`, so they are started, stopped and logged together.
+The shipped compose file has two services: `surrealdb` and `open_notebook`. The API (which also serves the interface) and the worker are processes inside `open_notebook`, so they are started, stopped and logged together.
 
 ```bash
 docker compose up -d                    # start, or apply changes to docker-compose.yml
 docker compose ps                       # status
-docker compose logs -f open_notebook    # app logs (API, worker, frontend)
+docker compose logs -f open_notebook    # app logs (API, worker)
 docker compose logs -f surrealdb        # database logs
 docker compose restart open_notebook    # restart without changing configuration
 docker compose down                     # stop (data in ./notebook_data and ./surreal_data stays)

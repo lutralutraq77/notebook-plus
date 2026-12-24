@@ -183,7 +183,7 @@ CORS_ORIGINS=https://notebook.example.com,http://192.168.1.10:8502
 
 Include the scheme and any non-default port. Restart the API after changing it (`docker compose up -d`). With the default wildcard, the API does not allow credentialed cross-origin requests; once you list origins, it does, for those origins only. Error responses carry CORS headers only for allowed origins.
 
-By default the UI calls the API on port 5055 of the host you opened it from, which is a different origin from port 8502, so CORS applies to every install. The defaults above allow that case. If the UI starts failing with CORS errors, the origin you are browsing from is not allowed. That happens without a password when the UI and the API are served from different host names (for example `notebook.example.com` and `api.example.com` behind a reverse proxy): add the UI origin to `CORS_ORIGINS`, or set a password.
+By default the UI calls the API at the address you opened, which is the same origin, so CORS does not apply. It matters when `API_URL` sends the UI to another address, and for other web pages or programs that call the API. If the UI then fails with CORS errors, the origin you are browsing from is not allowed (without a password, that happens when the two have different host names, for example `notebook.example.com` and `api.example.com`): add the UI origin to `CORS_ORIGINS`, or set a password.
 
 ### Other measures
 

@@ -1,10 +1,14 @@
 """
-Let pytubefix use the Node.js that Notebook+ already runs on.
+Let pytubefix run without its own copy of Node.js.
 
 content-core falls back to pytubefix for YouTube transcripts, and pytubefix
 takes its Node.js from the ``nodejs-wheel-binaries`` package: a second, 200 MB
 copy. pyproject.toml leaves that package out, and this module stands in for the
 one attribute pytubefix reads from it (``nodejs_wheel.executable.ROOT_DIR``).
+
+pytubefix needs that attribute to import at all, but starts Node.js only to
+decode video streams. Reading captions, all we use it for, never does, so the
+stand-in is registered with or without a Node.js on PATH.
 """
 
 import importlib.util
@@ -13,8 +17,6 @@ import shutil
 import sys
 from types import ModuleType
 from typing import Optional
-
-from loguru import logger
 
 
 def node_root() -> Optional[str]:
@@ -38,14 +40,10 @@ def provide_node_to_pytubefix() -> None:
         or importlib.util.find_spec("nodejs_wheel") is not None
     ):
         return
-    root = node_root()
-    if root is None:
-        logger.debug("Node.js is not on PATH: no pytubefix fallback for YouTube")
-        return
     package = ModuleType("nodejs_wheel")
     package.__path__ = []
     executable = ModuleType("nodejs_wheel.executable")
-    setattr(executable, "ROOT_DIR", root)
+    setattr(executable, "ROOT_DIR", node_root() or "")
     setattr(package, "executable", executable)
     sys.modules["nodejs_wheel"] = package
     sys.modules["nodejs_wheel.executable"] = executable

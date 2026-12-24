@@ -6,7 +6,7 @@ This file holds the project-wide rules every coding session needs. Component rul
 
 ## Stack, ports, startup order
 
-Three tiers: Next.js frontend (3000) → FastAPI (5055) → SurrealDB (8000).
+Three tiers: Next.js frontend (3000) → FastAPI (5055) → SurrealDB (8000). The Next.js server is for development only: a production build is plain files that the API serves on 8502 ([ADR-019](docs/7-DEVELOPMENT/decisions/ADR-019-api-serves-the-interface.md)).
 
 Start in this order — each tier depends on the one below:
 

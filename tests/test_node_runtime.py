@@ -1,5 +1,7 @@
-"""pytubefix runs on the Node.js on PATH instead of a second copy."""
+"""pytubefix works without its own copy of Node.js."""
 
+import io
+import json
 import os
 import sys
 
@@ -32,7 +34,29 @@ def test_pytubefix_gets_the_node_on_path(no_node_package, monkeypatch, tmp_path)
     assert nodejs_wheel.executable.ROOT_DIR == str(tmp_path)
 
 
-def test_without_node_nothing_is_registered(no_node_package, monkeypatch, tmp_path):
+def test_pytubefix_reads_captions_without_node(no_node_package, monkeypatch, tmp_path):
+    """The YouTube fallback works on a computer that has no Node.js."""
+    for name in [n for n in sys.modules if n.split(".")[0] == "pytubefix"]:
+        monkeypatch.delitem(sys.modules, name)
     monkeypatch.setenv("PATH", str(tmp_path))
     node_runtime.provide_node_to_pytubefix()
-    assert "nodejs_wheel" not in sys.modules
+
+    from pytubefix import YouTube, request
+
+    track = {
+        "baseUrl": "https://example.com/captions?v=1",
+        "name": {"simpleText": "English"},
+        "languageCode": "en",
+        "vssId": ".en",
+    }
+    player = {
+        "playabilityStatus": {"status": "OK"},
+        "captions": {"playerCaptionsTracklistRenderer": {"captionTracks": [track]}},
+    }
+    monkeypatch.setattr(
+        request,
+        "_execute_request",
+        lambda *args, **kwargs: io.BytesIO(json.dumps(player).encode()),
+    )
+    captions = YouTube("https://www.youtube.com/watch?v=dQw4w9WgXcQ").captions
+    assert [caption.code for caption in captions] == ["en"]

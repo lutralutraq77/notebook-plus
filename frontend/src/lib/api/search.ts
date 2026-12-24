@@ -14,8 +14,7 @@ export const searchApi = {
     // Get auth token using the same logic as apiClient interceptor
     const token = getAuthToken()
 
-    // Use relative URL to leverage Next.js rewrites
-    // This works both in dev (Next.js proxy) and production (Docker network)
+    // Same address as the page: the API serves it (in dev, Next.js forwards /api/*)
     const url = '/api/search/ask'
 
     // Use fetch with ReadableStream for SSE

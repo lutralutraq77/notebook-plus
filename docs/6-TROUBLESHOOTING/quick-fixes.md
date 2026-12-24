@@ -18,7 +18,7 @@ curl http://localhost:5055/health     # expect {"status":"healthy"}
 docker compose ps                     # open_notebook must be Up
 ```
 
-If the API answers locally but not from the browser: port 5055 must be reachable from your machine, or, behind a reverse proxy, `API_URL` must be set to your public URL. → [Connection Issues](connection-issues.md#unable-to-connect-to-api-server)
+If the API answers locally but not from the browser: if `API_URL` is set, it must be an address your browser can reach; usually it can be removed. → [Connection Issues](connection-issues.md#unable-to-connect-to-api-server)
 
 ---
 
@@ -37,7 +37,7 @@ You can't save provider credentials until `OPEN_NOTEBOOK_ENCRYPTION_KEY` is set 
 ## #4: "Cannot process file" or "Unsupported format"
 
 - Rejected on upload with "… (detected type: …)": the file type can't be extracted. Convert it (PDF, DOCX, TXT…). Images and scanned PDFs need `OPEN_NOTEBOOK_ENABLE_DOCLING=true`.
-- Rejected with "Request body exceeds the maximum allowed upload size": the file is over `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` (default 100 MB). Raise it; if `API_URL` points at the frontend's own address, the frontend proxy also caps uploads at 100 MB.
+- Rejected with "Request body exceeds the maximum allowed upload size": the file is over `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` (default 100 MB). Raise it.
 - Uploaded, then **Failed**: the reason is in the worker log and the source's status. → [Processing Issues → Failed sources](processing-issues.md#failed-sources)
 
 ---

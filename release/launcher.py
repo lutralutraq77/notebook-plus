@@ -43,7 +43,7 @@ NAME = "Notebook+"
 MAX_LOG_BYTES = 5_000_000
 
 SURREAL = BIN / ("surreal.exe" if WINDOWS else "surreal")
-NODE = BIN / "node" / ("node.exe" if WINDOWS else "bin/node")
+UI_INDEX = APP / "frontend" / "out" / "index.html"
 LOCAL = urllib.request.build_opener(
     urllib.request.ProxyHandler({})
 )  # never proxy 127.0.0.1
@@ -284,9 +284,9 @@ def start(background: bool) -> None:
     created = ensure_env()
     values = env_values()
     ui, api, db = port("UI", 8502), port("API", 5055), port("DB", 8000)
-    if not SURREAL.exists() or not NODE.exists():
+    if not SURREAL.exists() or not UI_INDEX.exists():
         raise SystemExit(
-            f"This bundle is incomplete: {SURREAL.name} or Node.js is missing from {BIN}."
+            f"This bundle is incomplete: {SURREAL} or {UI_INDEX} is missing."
         )
 
     base = {
@@ -326,31 +326,18 @@ def start(background: bool) -> None:
         "LOGURU_LEVEL": "INFO",
         **base,
         **values,
-        # The bundled Node.js, after the user's own: the YouTube fallback uses it.
-        "PATH": os.pathsep.join(
-            p for p in (base.get("PATH", ""), str(NODE.parent)) if p
-        ),
         "SURREAL_URL": f"ws://{HOST}:{db}/rpc",
         "API_HOST": HOST,
         "API_PORT": str(api),
+        # The API process serves the web interface too, on its own port.
+        "UI_PORT": str(ui),
+        "FRONTEND_BIND_HOST": HOST,
         "API_RELOAD": "false",
         "OPEN_NOTEBOOK_EMBEDDED_WORKER": "true",
         "OPEN_NOTEBOOK_UPDATE_CHECK": "false",
         "PYTHONUTF8": "1",
     }
     launch("api", [sys.executable, str(APP / "run_api.py")], APP, api_env, background)
-    ui_env = {
-        **base,
-        "HOSTNAME": HOST,
-        "PORT": str(ui),
-        "NODE_ENV": "production",
-        "INTERNAL_API_URL": f"http://{HOST}:{api}",
-        "OPEN_NOTEBOOK_DESKTOP_APP": values.get("OPEN_NOTEBOOK_DESKTOP_APP", ""),
-    }
-    if api != 5055:
-        ui_env["API_URL"] = f"http://{HOST}:{api}"
-    launch("frontend", [str(NODE), "server.js"], APP / "frontend", ui_env, background)
-
     wait_for(f"http://{HOST}:{db}/health", 60, "The database")
     wait_for(f"http://{HOST}:{api}/health", 300, "The API")
     wait_for(f"http://{HOST}:{ui}/login", 120, "The web interface")
@@ -361,12 +348,12 @@ def start(background: bool) -> None:
 
 
 def stop() -> None:
-    for name in ("frontend", "api", "surrealdb"):
+    for name in ("api", "surrealdb"):
         stop_one(name)
 
 
 def status() -> None:
-    for name in ("surrealdb", "api", "frontend"):
+    for name in ("surrealdb", "api"):
         print(f"  {name}: {'running' if running(name) else 'stopped'}")
 
 
@@ -387,7 +374,7 @@ def run() -> None:
         start(background=False)
         webbrowser.open(f"http://localhost:{port('UI', 8502)}")
         print(f"Close this window or press Ctrl+C to stop {NAME}.")
-        names = ("surrealdb", "api", "frontend")
+        names = ("surrealdb", "api")
         while all(running(n) for n in names):
             time.sleep(2)
         print("A part of Notebook+ stopped; see the logs in", LOG_DIR)

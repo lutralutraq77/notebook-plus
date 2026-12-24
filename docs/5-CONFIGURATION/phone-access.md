@@ -25,7 +25,7 @@ tailscale serve --bg 8502
 
 Tailscale prints the address, for example `https://studio.tail1234.ts.net`. `tailscale serve status` shows it again; `tailscale serve --https=443 off` stops serving.
 
-Only port 8502 needs to be served: the web UI forwards API calls to the API on the same machine, so the phone never talks to port 5055.
+Only port 8502 needs to be served: it carries the web UI and the API, so the phone never talks to port 5055.
 
 ## 3. Open it and install it
 

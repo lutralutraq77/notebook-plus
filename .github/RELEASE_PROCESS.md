@@ -162,9 +162,10 @@ accepted improvements immediately — update this document, the scripts under
   commit AND the version images must be rebuilt — a stale tag or stale registry
   image will otherwise be what publication promotes to `v1-latest`. The exact
   sequence is in `.maintainer/release/runbook.md` → "Re-cut after a post-tag fix" (v1.14.0 lesson).
-- **RC stack on non-default ports needs `API_URL`** or the browser talks to
-  `host:5055` — on a dev machine that is the development API (data crossover).
-  `rc-stack.sh` sets it; remember this for any custom setup.
+- **The browser calls the API at the address it opened**, so a stack on
+  non-default ports needs no `API_URL`. Images up to v1.16.0 do: without it
+  they send the browser to `host:5055`, on a dev machine the development API
+  (data crossover). `rc-stack.sh` sets it either way.
 - **Containerized app + host services**: credentials pointing at local
   services (Ollama, LM Studio) need `http://host.docker.internal:<port>`.
 - **SurrealDB import**: `OVERWRITE` goes after the type keyword

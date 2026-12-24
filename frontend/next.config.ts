@@ -1,73 +1,47 @@
 import type { NextConfig } from "next";
-import { PROXY_MAX_UPLOAD_MB } from "./src/lib/upload-limits";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
+
+// `next build` writes the interface to out/ as plain files, which the API
+// serves (api/web_ui.py): no Node.js server in production.
+const production: NextConfig = {
+  output: "export",
+  images: { unoptimized: true },
+};
 
 // Next.js dev server blocks cross-origin requests (including the HMR
 // websocket) from any host not in this list, to guard against DNS
 // rebinding. Set NEXT_ALLOWED_DEV_ORIGINS (comma-separated hostnames, no
 // protocol/port) to access the dev server from a LAN IP or custom hostname.
-const allowedDevOrigins = process.env.NEXT_ALLOWED_DEV_ORIGINS
-  ? process.env.NEXT_ALLOWED_DEV_ORIGINS.split(",").map((s) => s.trim()).filter(Boolean)
-  : undefined;
+const allowedDevOrigins = (process.env.NEXT_ALLOWED_DEV_ORIGINS ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
-const nextConfig: NextConfig = {
-  // Enable standalone output for optimized Docker deployment
-  output: "standalone",
-
-  // The app has no next/image, so the server needs no image optimizer (sharp
-  // and its native libraries, 47 MB).
+// `next dev` runs next to the API and forwards /api/* and /config to it.
+const development: NextConfig = {
   images: { unoptimized: true },
-  outputFileTracingExcludes: {
-    "/*": ["node_modules/sharp/**", "node_modules/@img/**"],
-    "next-server": ["node_modules/sharp/**", "node_modules/@img/**"],
-  },
-
-  ...(allowedDevOrigins && allowedDevOrigins.length > 0 ? { allowedDevOrigins } : {}),
-
-  // Experimental features
-  // Type assertion needed: proxyClientMaxBodySize is valid in Next.js 15 but types lag behind
+  ...(allowedDevOrigins.length > 0 ? { allowedDevOrigins } : {}),
   experimental: {
-    // Increase proxy body size limit for file uploads (default is 10MB)
-    // This allows larger files to be uploaded through the /api/* rewrite proxy to FastAPI.
-    // The Add Source dialog checks against the same value before uploading.
-    proxyClientMaxBodySize: `${PROXY_MAX_UPLOAD_MB}mb`,
-    // The rewrites proxy defaults to 30s (proxyTimeout || 30000 in
-    // router-utils/proxy-request.js), which is shorter than the browser
-    // client's own budget (DEFAULT_API_TIMEOUT_MS = 600000 in
-    // src/lib/api/client.ts). Slow text searches then abort with
-    // "Failed to proxy ... socket hang up" even though the API finishes.
+    // Uploads go through the forwarding too; the default limit is 10 MB.
+    proxyClientMaxBodySize: "100mb",
+    // The default of 30s is shorter than the browser client's own budget
+    // (DEFAULT_API_TIMEOUT_MS = 600000 in src/lib/api/client.ts).
     proxyTimeout: 600_000,
-  } as NextConfig['experimental'],
-
-  // API Rewrites: Proxy /api/* requests to FastAPI backend
-  // This simplifies reverse proxy configuration - users only need to proxy to port 8502
-  // Next.js handles internal routing to the API backend on port 5055
+  } as NextConfig["experimental"],
   async rewrites() {
-    // INTERNAL_API_URL: Where Next.js server-side should proxy API requests
-    // Default: http://localhost:5055 (single-container deployment)
-    // Override for multi-container: INTERNAL_API_URL=http://api-service:5055
-    const internalApiUrl = process.env.INTERNAL_API_URL || 'http://localhost:5055'
-
-    console.log(`[Next.js Rewrites] Proxying /api/* to ${internalApiUrl}/api/*`)
-
+    const api = process.env.INTERNAL_API_URL || "http://localhost:5055";
     return [
-      {
-        source: '/api/:path*',
-        destination: `${internalApiUrl}/api/:path*`,
-      },
-    ]
+      { source: "/api/:path*", destination: `${api}/api/:path*` },
+      { source: "/config", destination: `${api}/config` },
+    ];
   },
-
-  // Redirect the legacy credentials route to the canonical "Models" route so
-  // existing bookmarks and links keep working.
   async redirects() {
     return [
-      {
-        source: '/settings/api-keys',
-        destination: '/settings/models',
-        permanent: true,
-      },
-    ]
+      { source: "/settings/api-keys", destination: "/settings/models", permanent: true },
+    ];
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  return phase === PHASE_DEVELOPMENT_SERVER ? development : production;
+}

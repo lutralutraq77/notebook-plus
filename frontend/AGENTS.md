@@ -19,6 +19,9 @@ Normative rules for working on the Next.js frontend. Architecture and flow walkt
 - FormData requests: nested objects/arrays must be `JSON.stringify`-ed before appending; the interceptor strips Content-Type so the browser sets the multipart boundary — don't re-add it.
 - No automatic request retry — handle failures in the consuming code (podcast retry is an explicit endpoint/hook, not a client retry).
 
+- **No server code**: `npm run build` exports plain files that the API serves (`api/web_ui.py`, [ADR-019](../docs/7-DEVELOPMENT/decisions/ADR-019-api-serves-the-interface.md)). Route handlers, `proxy.ts`, rewrites, redirects and server actions don't exist in production; put server-side needs in `api/web_ui.py`.
+- **Pages with an id in the address** are built once for every id. Read it with `useRouteId()`, never `useParams()`, and give the page a `layout.tsx` like `notebooks/[id]/layout.tsx`. A new one also goes into `_ID_PAGE` in `api/web_ui.py`.
+
 ## Gotchas
 
 - Zustand stores with `persist`: check `hasHydrated` before rendering persisted state (SSR hydration mismatch), and keep each store's `name` key unique (localStorage collision).

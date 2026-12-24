@@ -97,29 +97,24 @@ start "Frontend" cmd /k "cd /d %ROOT%\frontend && npm run dev"
 
 Then open http://127.0.0.1:3000.
 
-## Optional: production frontend build
+## Optional: built web UI
 
-`npm run dev` is the development server: it compiles pages on demand and runs
-with development overhead, unlike what the Docker image runs. For day-to-day use you can build once and serve the
-standalone output, which is exactly what the container does (`node server.js`):
+`npm run dev` is the development server: it compiles pages on demand and is
+slower than what the Docker image runs. For day-to-day use, build the web UI
+once and let the API serve it, with no Node.js running:
 
 ```batch
-cd frontend
+cd /d %ROOT%\frontend
 npm run build
 
-REM The standalone output does not include static assets — copy them in
-REM (the Dockerfile does the same with COPY). Without this the UI loads unstyled.
-xcopy .next\static .next\standalone\.next\static /E /I /Y
-xcopy public .next\standalone\public /E /I /Y
-
-cd .next\standalone
-set PORT=8502
-set HOSTNAME=127.0.0.1
-node server.js
+cd /d %ROOT%
+set UI_PORT=8502
+set API_RELOAD=false
+uv run --env-file .env run_api.py
 ```
 
-Then open http://127.0.0.1:8502. Re-run the build and both `xcopy` lines after
-every upgrade.
+Then open http://127.0.0.1:8502. Run the build again after every upgrade; the
+"Frontend" line in the start script above is no longer needed.
 
 ## Critical Windows Fixes
 
@@ -282,7 +277,7 @@ will not find it for those older sources. New uploads are fine.
 ### Frontend can't connect to API
 
 - Verify the API is running: http://127.0.0.1:5055/docs
-- Open the UI at `http://127.0.0.1:3000`. The frontend derives the API address from the address you use (`http://127.0.0.1:5055`), and the API only listens on `127.0.0.1` by default.
+- Open the UI at `http://127.0.0.1:3000`. The development server forwards API calls to `http://localhost:5055`; if the API runs on another port, set `INTERNAL_API_URL` in `frontend/.env.local`.
 
 ### Worker not processing commands
 

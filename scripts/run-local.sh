@@ -2,7 +2,7 @@
 # Run Open Notebook from source on this machine, without Docker.
 #
 #   scripts/run-local.sh init     create .env with a generated password and key
-#   scripts/run-local.sh start    database, API, worker and the built web UI
+#   scripts/run-local.sh start    database and API, which also serves the built web UI
 #   scripts/run-local.sh dev      the same, with the Next.js dev server instead
 #   scripts/run-local.sh stop     stop everything this script started
 #   scripts/run-local.sh status   show what is running
@@ -13,7 +13,7 @@
 # its data in data/surreal. Logs go to data/logs.
 #
 # OPEN_NOTEBOOK_DESKTOP_APP=true in .env sends a browser on this computer to a
-# desktop app that handles open-notebook: links (frontend/src/lib/desktop-handoff.ts).
+# desktop app that handles open-notebook: links (api/web_ui.py).
 #
 # Ports: web UI 8502 (dev: 3000), API 5055, SurrealDB 8000. See
 # docs/1-INSTALLATION/from-source.md#run-without-docker.
@@ -118,7 +118,7 @@ launch_backend() {
   launch surrealdb surreal start --log warn --bind "$BIND:8000" \
     --user "${user:-root}" --pass "${pass:-root}" "rocksdb:$DB_DIR/open-notebook.db"
   # No GitHub update check: it delays the first page load and needs the internet.
-  API_HOST=$BIND API_RELOAD=false OPEN_NOTEBOOK_EMBEDDED_WORKER=true OPEN_NOTEBOOK_UPDATE_CHECK=false \
+  API_HOST=$BIND UI_PORT=$UI_PORT FRONTEND_BIND_HOST=$BIND API_RELOAD=false OPEN_NOTEBOOK_EMBEDDED_WORKER=true OPEN_NOTEBOOK_UPDATE_CHECK=false \
     OPEN_NOTEBOOK_WORKER_MAX_TASKS="${tasks:-1}" launch api uv run --env-file .env run_api.py
 }
 
@@ -128,21 +128,13 @@ wait_backend() {
 }
 
 build_frontend() {
-  local standalone=frontend/.next/standalone/server.js
-  if [ ! -f "$standalone" ] || [ -n "$(find frontend/src frontend/public frontend/package.json \
-      -newer "$standalone" -print -quit 2>/dev/null)" ]; then
+  # Plain files that the API serves (api/web_ui.py); it needs no restart.
+  local built=frontend/out/index.html
+  if [ ! -f "$built" ] || [ -n "$(find frontend/src frontend/public frontend/package.json \
+      frontend/next.config.ts -newer "$built" -print -quit 2>/dev/null)" ]; then
     echo "  building the web UI (first run or sources changed)..."
     (cd frontend && npm run build >>"$LOG_DIR/frontend-build.log" 2>&1) ||
       die "web UI build failed; see data/logs/frontend-build.log"
-  fi
-  # The standalone server needs the static assets next to it (as in the Docker
-  # image). Copy them whenever they are missing or older than the build, also
-  # after a build made outside this script (npm run build).
-  local assets=frontend/.next/standalone/.next/static
-  if [ ! -d "$assets/chunks" ] || [ frontend/.next/BUILD_ID -nt "$assets" ]; then
-    rm -rf "$assets" frontend/.next/standalone/public
-    cp -r frontend/.next/static "$assets"
-    cp -r frontend/public frontend/.next/standalone/public
   fi
 }
 
@@ -161,13 +153,8 @@ cmd_start() {
   launch_backend
   # A rebuild (only after the frontend changed) overlaps the API's start-up.
   build_frontend
-  (cd frontend/.next/standalone &&
-    HOSTNAME=$BIND PORT=$UI_PORT NODE_ENV=production \
-      API_URL="$(cd "$ROOT" && env_value API_URL)" \
-      OPEN_NOTEBOOK_DESKTOP_APP="$(cd "$ROOT" && env_value OPEN_NOTEBOOK_DESKTOP_APP)" \
-      launch frontend node server.js)
   wait_backend
-  wait_for "http://$BIND:$UI_PORT" 60 "The web UI"
+  wait_for "http://$BIND:$UI_PORT/login" 60 "The web UI"
   echo "Open http://localhost:$UI_PORT"
 }
 
@@ -176,7 +163,7 @@ cmd_dev() {
   mkdir -p "$LOG_DIR"
   install_marp
   launch_backend
-  (cd frontend && OPEN_NOTEBOOK_DESKTOP_APP="$(cd "$ROOT" && env_value OPEN_NOTEBOOK_DESKTOP_APP)" \
+  (cd frontend &&
     launch frontend npx next dev --hostname "$BIND" --port "$DEV_UI_PORT")
   wait_backend
   echo "Open http://localhost:$DEV_UI_PORT (first page load compiles; give it a moment)"
@@ -205,6 +192,8 @@ cmd_stop() {
 cmd_status() {
   local name
   for name in surrealdb api frontend; do
+    # Only the `dev` command runs a separate web server.
+    [ "$name" != frontend ] || running frontend || continue
     if running "$name"; then
       echo "  $name: running (pid $(cat "$RUN_DIR/$name.pid"))"
     else
