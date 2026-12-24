@@ -11,6 +11,7 @@ Nothing here opens Open Notebook to the internet. Don't use `tailscale funnel`, 
 Open Notebook should listen on `127.0.0.1` and require a password:
 
 - `scripts/run-local.sh` already does both (it refuses to start without `OPEN_NOTEBOOK_PASSWORD`).
+- The Linux download bundle opens no port by default. Run `./notebook-plus browser on` once: it then listens on `127.0.0.1:8502`, with the password `./notebook-plus password` shows. `browser off` closes the port again.
 - With Docker Compose, bind the ports to `127.0.0.1` (`"127.0.0.1:8502:8502"` and `"127.0.0.1:5055:5055"`) and set `OPEN_NOTEBOOK_PASSWORD` in `.env`. See [Docker Compose](../1-INSTALLATION/docker-compose.md#step-3-decide-who-can-reach-it).
 
 ## 2. Serve it on your tailnet
@@ -21,7 +22,7 @@ Install Tailscale on the computer running Open Notebook and on your phone, and s
 tailscale serve --bg 8502
 ```
 
-(Use the web UI's port: 8502 for `scripts/run-local.sh start` and Docker, 3000 for `scripts/run-local.sh dev`.)
+(Use the web UI's port: 8502 for the download bundles, `scripts/run-local.sh start` and Docker, 3000 for `scripts/run-local.sh dev`.)
 
 Tailscale prints the address, for example `https://studio.tail1234.ts.net`. `tailscale serve status` shows it again; `tailscale serve --https=443 off` stops serving.
 

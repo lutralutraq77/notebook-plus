@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { BookOpen, Brain, FileText, HelpCircle, Layers, ListChecks, Loader2, Network, Presentation, Shuffle, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, BookOpen, Brain, FileText, HelpCircle, Layers, ListChecks, Loader2, Network, Presentation, Shuffle, type LucideIcon } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import {
   Dialog,
@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { SourceDetailContent } from '@/components/sources/SourceDetailContent'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { useGenerateStudyOutput } from '@/lib/hooks/use-study'
@@ -64,6 +65,17 @@ export function GenerateStudyDialog({
   // starts with all processed sources selected.
   const [selected, setSelected] = useState<Set<string>>(() => new Set(ready.map(s => s.id)))
 
+  const selectedCount = ready.filter(s => selected.has(s.id)).length
+  // The source whose text, insights and details are shown in place of the form,
+  // and the last one shown, whose button gets the focus back.
+  const [viewing, setViewing] = useState<string | null>(null)
+  const [lastViewed, setLastViewed] = useState<string | null>(null)
+
+  const viewSource = (id: string) => {
+    setViewing(id)
+    setLastViewed(id)
+  }
+
   const toggle = (id: string) => {
     setSelected(prev => {
       const next = new Set(prev)
@@ -84,6 +96,35 @@ export function GenerateStudyDialog({
           onCreated(note)
         },
       }
+    )
+  }
+
+  if (viewing) {
+    return (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-4xl h-[90vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="sr-only">{t('sources.detailsTitle')}</DialogTitle>
+            <DialogDescription className="sr-only">{t('study.generateTitle')}</DialogDescription>
+            <Button autoFocus variant="ghost" size="sm" className="self-start -ml-2" onClick={() => setViewing(null)}>
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              {t('common.back')}
+            </Button>
+          </DialogHeader>
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <SourceDetailContent
+              sourceId={viewing}
+              inStudyMenu
+              showChatButton
+              onChatClick={() => {
+                onOpenChange(false)
+                router.push(`/sources/${viewing}`)
+              }}
+              onClose={() => setViewing(null)}
+            />
+          </div>
+        </DialogContent>
+      </Dialog>
     )
   }
 
@@ -148,7 +189,7 @@ export function GenerateStudyDialog({
             <legend className="text-sm font-medium">{t('study.fromSources')}</legend>
             <div className="flex items-center gap-3 text-xs">
               <span className="text-muted-foreground">
-                {t('study.selectedCount', { selected: selected.size, total: ready.length })}
+                {t('study.selectedCount', { selected: selectedCount, total: ready.length })}
               </span>
               <button type="button" className="text-primary hover:underline" onClick={() => setSelected(new Set(ready.map(s => s.id)))}>
                 {t('study.selectAll')}
@@ -158,17 +199,45 @@ export function GenerateStudyDialog({
               </button>
             </div>
           </div>
-          {ready.length === 0 ? (
+          {ready.length === 0 && (
             <p className="text-sm text-muted-foreground">{t('study.noReadySources')}</p>
-          ) : (
-            <div className="max-h-56 overflow-y-auto rounded-md border divide-y">
-              {ready.map(source => (
-                <label key={source.id} className="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-accent/40">
-                  <Checkbox checked={selected.has(source.id)} onCheckedChange={() => toggle(source.id)} />
-                  <span className="truncate">{source.title || t('sources.untitledSource')}</span>
-                </label>
-              ))}
-            </div>
+          )}
+          {/* Sources that aren't processed can't be used yet, but can be opened */}
+          {sources.length > 0 && (
+            <ul className="max-h-56 overflow-y-auto rounded-md border divide-y">
+              {sources.map(source => {
+                const title = source.title || t('sources.untitledSource')
+                const usable = ready.includes(source)
+                return (
+                  <li key={source.id} className="flex items-center gap-2 pr-2 hover:bg-accent/40">
+                    <label
+                      className={cn(
+                        'flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-sm',
+                        usable ? 'cursor-pointer' : 'text-muted-foreground'
+                      )}
+                    >
+                      <Checkbox
+                        checked={usable && selected.has(source.id)}
+                        disabled={!usable}
+                        onCheckedChange={() => toggle(source.id)}
+                      />
+                      <span className="truncate">{title}</span>
+                    </label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 shrink-0 text-xs"
+                      autoFocus={source.id === lastViewed}
+                      aria-label={`${t('sources.details')}: ${title}`}
+                      onClick={() => viewSource(source.id)}
+                    >
+                      {t('sources.details')}
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
           )}
         </fieldset>
 
@@ -179,7 +248,7 @@ export function GenerateStudyDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={generate.isPending}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={submit} disabled={generate.isPending || selected.size === 0}>
+          <Button onClick={submit} disabled={generate.isPending || selectedCount === 0}>
             {generate.isPending ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />

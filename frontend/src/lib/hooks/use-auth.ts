@@ -60,7 +60,9 @@ export function useAuth() {
 
   return {
     isAuthenticated,
-    isLoading: isLoading || !hasHydrated, // Treat lack of hydration as loading
+    // Also loading: before hydration, and until the server has said whether a
+    // password is needed. Otherwise the sign-in page flashes on a first visit.
+    isLoading: isLoading || !hasHydrated || (authRequired === null && !isAuthenticated && !error),
     error,
     login: handleLogin,
     logout: handleLogout

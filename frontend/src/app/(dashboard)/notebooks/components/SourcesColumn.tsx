@@ -19,7 +19,6 @@ import { AddExistingSourceDialog } from '@/components/sources/AddExistingSourceD
 import { SourceCard } from '@/components/sources/SourceCard'
 import { useDeleteSource, useRetrySource, useRemoveSourceFromNotebook } from '@/lib/hooks/use-sources'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { ContextMode } from '../[id]/page'
 import type { SourceBulkAction } from '@/lib/utils/source-context'
 import { CollapsibleColumn, PaneHeader } from '@/components/notebooks/CollapsibleColumn'
@@ -61,7 +60,6 @@ export function SourcesColumn({
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false)
   const [sourceToRemove, setSourceToRemove] = useState<string | null>(null)
 
-  const { openModal } = useModalManager()
   const deleteSource = useDeleteSource()
   const retrySource = useRetrySource()
   const removeFromNotebook = useRemoveSourceFromNotebook()
@@ -142,10 +140,6 @@ export function SourcesColumn({
     }
   }
 
-  const handleSourceClick = (sourceId: string) => {
-    openModal('source', sourceId)
-  }
-
   return (
     <>
       <CollapsibleColumn
@@ -206,7 +200,6 @@ export function SourcesColumn({
                   <SourceCard
                     key={source.id}
                     source={source}
-                    onClick={handleSourceClick}
                     onDelete={handleDeleteClick}
                     onRetry={handleRetry}
                     onRefreshContent={handleRetry}

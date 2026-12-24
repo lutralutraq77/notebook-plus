@@ -58,6 +58,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
+- **The Linux bundle uses no network ports.** Notebook+ opens in its own window, which reaches the app through a private socket file, and the database runs inside the app. One program runs instead of two, and it uses less memory. Windows, Docker and source installs work as before. See [release/README.txt](release/README.txt).
+  - `./notebook-plus browser on` opens one port (8502, on your computer only) for your phone or a browser; `browser off` closes it. It is off after upgrading, too. Ports 5055 and 8000 are gone.
+  - The first start moves existing notebooks to the new database format, checks that every record arrived and keeps the old copy.
+  - The window needs GTK 3 and WebKitGTK 4.1, also for a plain `./notebook-plus`, which used to open the browser. Its theme and layout choices start fresh once.
+- **A source's text, insights and details moved into Generate study material.** Clicking a source in a notebook no longer opens a window. **Details** next to each source in the Generate dialog shows them instead, and **Back** returns to your choices.
+  - Left out there because they repeat: running a transformation (choose it in the dialog) and **Delete Source** (the source's ⋮ menu). Saving a transformation as an insight on one source is on the source's own page.
+  - Sources that are still processing or failed are listed too; they can be opened but not selected.
+  - Citations and search results open only the source's text, at the cited passage.
 - **Ask finds better passages without an embedding model.** Rare words now count more than common ones, and English word forms match each other: in a test of 500 questions on a 254,000-word text, the right passage was among the top three for 93% instead of 86%.
 - **PDFs are read many times faster, and more cleanly.** A 98-page test paper takes about 2.5 seconds instead of 25, and 40 MB of memory instead of over 1 GB.
   - Two-column pages are read one column at a time instead of line by line across both, small print keeps the spaces between its words, and Arabic comes out in the right order.
@@ -132,6 +140,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Typed errors keep their message.** Errors that already carry a user-facing message (such as a plan limit with its reset time) are no longer replaced by a generic one
 
 ### Fixed
+- **The main screen no longer flickers on startup.**
+  - The Linux desktop window goes from "Starting…" straight to your notebooks, without a white flash.
+  - Loading spinners on the main screen appear only when loading takes longer than half a second.
+  - Without a password set, the sign-in page no longer flashes on a first visit.
 - **Opening a source while it is still importing no longer stalls the import.** Noting when you last viewed it could clash with saving its text, and the whole import then started over after a wait that grew each time (18 seconds for a small PDF in one test). Now only the save is repeated, within a fraction of a second. The same goes for other clashing database writes.
 - **Notebook chat works when the API port is changed** (`NOTEBOOK_PLUS_API_PORT`): it always went to port 5055.
 - **Opening and closing a source, note or insight is quick again** (it took one to several seconds on a notebook with a long chat): the dialog's address change no longer goes through the router (no server round trip) and no longer redraws every chat message, and opening or closing a dialog no longer re-styles the whole page (the dim layer no longer adds a page-scroll lock style sheet, and the page keeps its pointer events while the overlay blocks clicks). The note editor is loaded in the background while search results that open notes are shown.

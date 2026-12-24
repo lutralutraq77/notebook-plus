@@ -1,7 +1,7 @@
 -- Migration 34: notes on the parts of long sources
 -- A source too long to send whole to a model is read in parts, and what the
 -- model noted about each part is kept so the next quiz, study guide or
--- transformation doesn't read the whole source again (ADR-023). Rows are a
+-- transformation doesn't read the whole source again (ADR-024). Rows are a
 -- cache: they can be deleted at any time. The id is a
 -- hash of the part, the model and the task; text_hash is that of the source's
 -- whole text, so notes on an older text can be found and deleted.

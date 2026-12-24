@@ -4,12 +4,17 @@
 
 Uses the bundle's own start file, so the first start installs Python and the
 packages exactly as it does for users. Ports follow NOTEBOOK_PLUS_*_PORT.
+
+On Linux the same checks run over the app's socket file, since it opens no
+port, and the browser port is checked before, during and after `browser on`.
 """
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -26,6 +31,35 @@ stub = (
 ui = int(os.environ.get("NOTEBOOK_PLUS_UI_PORT", 8502))
 api = int(os.environ.get("NOTEBOOK_PLUS_API_PORT", 5055))
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+class SocketConnection(http.client.HTTPConnection):
+    def connect(self) -> None:
+        path = (bundle / "app" / "data" / "run" / "socket").read_text(encoding="utf-8")
+        self.sock = socket.socket(getattr(socket, "AF_UNIX"))
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(path)
+
+
+def get_from_socket(path: str, token: str | None = None) -> tuple[int, str]:
+    connection = SocketConnection("localhost", timeout=30)
+    connection.request(
+        "GET", path, headers={"Authorization": f"Bearer {token}"} if token else {}
+    )
+    response = connection.getresponse()
+    return response.status, response.read().decode("utf-8", "replace")
+
+
+def port_open(number: int) -> bool:
+    with socket.socket() as probe:
+        probe.settimeout(2)
+        return probe.connect_ex(("127.0.0.1", number)) == 0
+
+
+def ask(path: str, token: str | None = None, from_ui: bool = False) -> tuple[int, str]:
+    if windows:
+        return get(f"http://127.0.0.1:{ui if from_ui else api}{path}", token)
+    return get_from_socket(path, token)
 
 
 def get(url: str, token: str | None = None) -> tuple[int, str]:
@@ -64,11 +98,11 @@ try:
         .splitlines()[-1]
     )
     checks = {
-        "api health": get(f"http://127.0.0.1:{api}/health"),
-        "login page": get(f"http://127.0.0.1:{ui}/login"),
-        "auth required": get(f"http://127.0.0.1:{api}/api/notebooks"),
-        "signed-in api": get(f"http://127.0.0.1:{api}/api/notebooks", password),
-        "providers": get(f"http://127.0.0.1:{api}/api/providers", password),
+        "api health": ask("/health"),
+        "login page": ask("/login", from_ui=True),
+        "auth required": ask("/api/notebooks"),
+        "signed-in api": ask("/api/notebooks", password),
+        "providers": ask("/api/providers", password),
     }
     for name, (code, body) in checks.items():
         print(f"{name}: {code}")
@@ -87,6 +121,17 @@ try:
         names = {p.get("name") for p in items}
     if not {"claude_code", "codex"} <= names:
         failures.append("subscription providers missing")
+    if not windows:
+        database_port = int(os.environ.get("NOTEBOOK_PLUS_DB_PORT", 8000))
+        if any(port_open(number) for number in (ui, api, database_port)):
+            failures.append("a network port is open")
+        for choice, expected in (("on", True), ("off", False)):
+            subprocess.run(
+                stub + ["browser", choice], timeout=600, stdin=subprocess.DEVNULL
+            )
+            print(f"browser {choice}: port open = {port_open(ui)}")
+            if port_open(ui) != expected:
+                failures.append(f"browser {choice}")
 finally:
     subprocess.run(stub + ["stop"], timeout=300, stdin=subprocess.DEVNULL)
     if failures:

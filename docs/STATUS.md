@@ -13,5 +13,5 @@ Finished when: a book-length source can be chatted with, asked about, summarized
 ## Decisions
 
 - Pieces 1 and 2 first (chosen 2026-12-24). They don't touch the database.
-- Piece 3 needs no background job after all: notes on the parts are kept, so trying again continues where it stopped ([ADR-023](7-DEVELOPMENT/decisions/ADR-023-notes-on-parts-of-long-documents.md)).
+- Piece 3 needs no background job after all: notes on the parts are kept, so trying again continues where it stopped ([ADR-024](7-DEVELOPMENT/decisions/ADR-024-notes-on-parts-of-long-documents.md)).
 - How it works and what else was considered: [ADR-022](7-DEVELOPMENT/decisions/ADR-022-excerpts-for-long-chat-context.md).

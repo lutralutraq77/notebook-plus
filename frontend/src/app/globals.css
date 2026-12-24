@@ -405,6 +405,16 @@
     color-scheme: dark;
   }
 
+  .appear-delayed {
+    animation: appear 0s 500ms both;
+  }
+
+  @keyframes appear {
+    from {
+      visibility: hidden;
+    }
+  }
+
   /* Ensure sidebar gets proper theme */
   .app-sidebar {
     background-color: var(--sidebar);

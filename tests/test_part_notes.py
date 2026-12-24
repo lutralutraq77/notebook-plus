@@ -1,4 +1,4 @@
-"""Documents too long to send whole are read in parts (ADR-023).
+"""Documents too long to send whole are read in parts (ADR-024).
 
 The models are fakes that record what they are sent, and the kept notes live in
 a real in-memory database with every migration applied.

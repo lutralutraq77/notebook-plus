@@ -28,7 +28,7 @@ Provider tree in `app/layout.tsx` (outermost → innermost): ErrorBoundary → T
 
 ## Flow walkthrough: file upload
 
-1. `SourceDialog` collects the file; `useFileUpload` builds FormData — nested JSON fields are stringified.
+1. `AddSourceDialog` collects the file; `useFileUpload` builds FormData — nested JSON fields are stringified.
 2. The client interceptor deletes the Content-Type header so the browser sets the multipart boundary.
 3. On success, `queryClient.invalidateQueries(['sources'])` refetches lists; `useSourceStatus` polls every 2s while the source is processing.
 

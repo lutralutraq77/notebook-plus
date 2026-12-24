@@ -30,6 +30,8 @@ SurrealDB ───────── :8000 ◄───────────
 
 The Docker image runs the API and worker under supervisord (`supervisord.conf`); the `-single` image also runs SurrealDB.
 
+The Linux download bundle is one process without network ports: the API with the worker and the database inside it, reached by its window over a Unix socket ([ADR-023](decisions/ADR-023-linux-bundle-without-ports.md)).
+
 ## Backend layout
 
 | Path | What lives there |
@@ -58,7 +60,7 @@ Defined by the migrations in `open_notebook/database/migrations/` (read them for
 | `source` | `title`, `full_text`, `asset` (file path or URL), `topics`, `command` (the processing job) |
 | `source_embedding` | One chunk of a source: `source`, `order`, `content`, `embedding` |
 | `source_insight` | Transformation output for a source: `source`, `insight_type`, `content`, `embedding` |
-| `source_part_notes` | Kept notes on one part of a long source: `source`, `text_hash`, `notes` ([ADR-023](decisions/ADR-023-notes-on-parts-of-long-documents.md)) |
+| `source_part_notes` | Kept notes on one part of a long source: `source`, `text_hash`, `notes` ([ADR-024](decisions/ADR-024-notes-on-parts-of-long-documents.md)) |
 | `note` | Title, content, `note_type`, `embedding` |
 | `chat_session` | Session metadata only; messages live in the SQLite checkpoint, keyed by session id |
 | `transformation` | Prompt-based transformations: `name`, `title`, `prompt`, `apply_default`, optional `model_id` |

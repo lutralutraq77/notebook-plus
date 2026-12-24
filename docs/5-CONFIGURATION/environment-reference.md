@@ -88,6 +88,7 @@ With Docker Compose, the shipped compose file reads `OPEN_NOTEBOOK_ENCRYPTION_KE
 | `API_RELOAD` | `true` | API (from source only) | Auto-reload on code changes when started with `run_api.py`. Must be `false` when `UI_PORT` is set |
 | `UI_PORT` | none (`8502` in the image) | API (from source only) | A second port for `run_api.py`, so the interface has its own address. Both ports serve the interface and the API |
 | `FRONTEND_BIND_HOST` | `0.0.0.0` in the image; `API_HOST` from source | API | Network interface the port in `UI_PORT` binds to |
+| `API_SOCKET` | none | API (from source only) | Linux and macOS: `run_api.py` listens on this Unix socket file, which only your user can open, instead of on `API_PORT`. With `UI_PORT` it also listens on that port. The Linux bundle sets it |
 | `NEXT_ALLOWED_DEV_ORIGINS` | none | Frontend (dev server only) | Comma-separated hostnames allowed to reach `npm run dev` from another machine (LAN IP, custom hostname) |
 | `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` | `100` | API | Largest request body the API accepts. Larger requests get `413 Request body exceeds the maximum allowed upload size`. This is the app's only limit; a reverse proxy's own limit (nginx `client_max_body_size`) also applies |
 

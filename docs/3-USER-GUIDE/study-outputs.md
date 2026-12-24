@@ -18,7 +18,7 @@ Turn the sources in a notebook into revision material. Each output is saved as a
 
 1. Open a notebook and click **Generate** at the top of the Notes column.
 2. Choose what to make.
-3. Choose the sources to use. All processed sources are selected at first; untick the ones you don't want.
+3. Choose the sources to use. All processed sources are selected at first; untick the ones you don't want. **Details** next to a source shows its text, insights and details; **Back** returns to your choices.
 4. Click **Generate**. It usually takes 10 to 60 seconds. The new note opens when it's ready.
 
 The sources are sent whole, not as search results, so the output covers everything in them. Sources that are too long to send whole are read in parts ([Long documents](#long-documents)).

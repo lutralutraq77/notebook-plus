@@ -3,7 +3,7 @@
 Quizzes, study guides, transformations and podcasts are about a document as a
 whole, so picking a few passages (what the chats do) would miss most of it.
 Instead the model reads the document part by part and takes notes, and the
-output is written from the notes. See ADR-023.
+output is written from the notes. See ADR-024.
 """
 
 import asyncio

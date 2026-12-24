@@ -1,4 +1,4 @@
-# ADR-023: Long documents are read in parts for quizzes, transformations and podcasts
+# ADR-024: Long documents are read in parts for quizzes, transformations and podcasts
 
 - **Status**: Accepted
 - **Date**: 2026-12

@@ -11,10 +11,10 @@ const modal = vi.hoisted(() => ({
 const loaded = vi.hoisted(() => ({ source: false }))
 
 vi.mock('@/lib/hooks/use-modal-manager', () => ({ useModalManager: () => modal }))
-vi.mock('@/components/sources/SourceDialog', () => {
+vi.mock('@/components/sources/SourceTextDialog', () => {
   loaded.source = true
   return {
-    SourceDialog: ({ open, sourceId }: { open: boolean; sourceId: string | null }) => (
+    SourceTextDialog: ({ open, sourceId }: { open: boolean; sourceId: string | null }) => (
       <div>{open ? `open ${sourceId}` : 'closed'}</div>
     ),
   }
