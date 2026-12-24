@@ -9,7 +9,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from surreal_commands import submit_command
 from surrealdb import RecordID
 
-from open_notebook.database.repository import ensure_record_id, repo_query
+from open_notebook.database.repository import (
+    ensure_record_id,
+    is_transaction_conflict,
+    repo_query,
+)
 from open_notebook.domain.base import ObjectModel
 from open_notebook.exceptions import (
     DatabaseOperationError,
@@ -21,16 +25,6 @@ from open_notebook.exceptions import (
 # Retry budget for SurrealDB transaction conflicts when deleting a source
 SOURCE_DELETE_MAX_ATTEMPTS = 3
 SOURCE_DELETE_RETRY_DELAY_SECONDS = 0.5
-
-
-def _is_transaction_conflict(error: BaseException) -> bool:
-    """True if SurrealDB rejected the query with a retryable transaction conflict.
-
-    Checks the wrapped cause too: ObjectModel.delete() re-raises DB errors as a
-    generic DatabaseOperationError.
-    """
-    cause = error.__cause__ or error.__context__
-    return any("can be retried" in str(err).lower() for err in (error, cause) if err)
 
 
 class Notebook(ObjectModel):
@@ -714,7 +708,7 @@ class Source(ObjectModel):
                 deleted = await super().delete()
                 break
             except Exception as e:
-                conflict = _is_transaction_conflict(e)
+                conflict = is_transaction_conflict(e)
                 if conflict and attempt < SOURCE_DELETE_MAX_ATTEMPTS:
                     logger.debug(
                         f"Transaction conflict deleting source {self.id} "

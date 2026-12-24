@@ -49,7 +49,7 @@ Normative rules for working on the Python backend. Architecture and design ratio
 
 - New migration = new file `open_notebook/database/migrations/N.surrealql` (+ `N_down.surrealql`) **and** an edit to `AsyncMigrationManager` — migrations are hard-coded, not auto-discovered. They run automatically on API startup.
 - No connection pooling — each `repo_*` call opens/closes a connection.
-- Transaction-conflict `RuntimeError`s are retriable and logged at DEBUG (don't "fix" the missing stack trace).
+- Transaction-conflict `RuntimeError`s are retriable and logged at DEBUG (don't "fix" the missing stack trace). `repo_create`/`update`/`upsert`/`relate`/`insert` retry them for about 2 seconds; `repo_query` doesn't, because it may hold several statements.
 - Bind values as `$params`, never f-string user input into SurrealQL ([security.md](../docs/7-DEVELOPMENT/security.md#database-queries-surrealql-injection)); see the [SurrealQL docs](https://surrealdb.com/docs/surrealql) for syntax.
 
 ## Background commands (`commands/`)
