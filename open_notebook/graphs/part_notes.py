@@ -281,6 +281,17 @@ async def _take_notes(
         raise error_class(message) from e
     notes = clean_thinking_content(extract_text_content(response.content)).strip()
     if reached_output_limit(response):
+        # Small models copy the text instead of keeping to the length asked for.
+        halves = _split(part, token_count(part) // 2 + _JOIN_TOKENS)
+        if token_count(part) >= 2 * MIN_TOKENS and len(halves) > 1:
+            logger.info(f"Notes on part {number} of '{title}' ran over; halving it")
+            notes_on_halves = [
+                await _take_notes(
+                    title, half, number, count, max(50, words // 2), model_id, purpose
+                )
+                for half in halves
+            ]
+            return "\n\n".join(notes_on_halves)
         raise IncompleteGenerationError(
             f"The model reached its generation limit in its notes on part {number} "
             f"of '{title}'. Try again, or choose another model."

@@ -2,13 +2,13 @@
 
 Updated: 2026-12-24
 
-## Pieces: 2 of 3 done
+## Pieces: 3 of 3 done
 
 Finished when: a book-length source can be chatted with, asked about, summarized and turned into a quiz, with no embedding model set.
 
 1. Chats read the matching passages when the text is too long to send whole: done
 2. Ask picks better passages by word search: done
-3. Study outputs, transformations and podcasts read long documents in parts: in progress (left: review and merge)
+3. Study outputs, transformations and podcasts read long documents in parts: done
 
 ## Decisions
 

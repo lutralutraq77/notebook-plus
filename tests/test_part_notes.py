@@ -218,6 +218,40 @@ class TestShortenDocuments:
             assert token_count(system + part) <= 8192 * 3 // 4
 
     @pytest.mark.asyncio
+    async def test_parts_leave_room_for_long_instructions(self, use):
+        model = use(FakeModel(num_ctx=8192))
+        text = _text(30_000)
+        await part_notes.shorten_documents([Document("Book", text)], 5_000, None)
+        assert len(model.parts) == 6
+        await part_notes.shorten_documents(
+            [Document("Book", text)], 5_000, None, _text(2_000, "rule")
+        )
+        for system, part in zip(model.systems, model.parts):
+            assert token_count(system + part) <= 8192 * 3 // 4
+
+    @pytest.mark.asyncio
+    async def test_notes_get_the_room_that_other_sources_leave(self, use):
+        model = use(FakeModel(num_ctx=8192))
+        documents = [
+            Document("Short", _text(1_500, "s")),
+            Document("Long", _text(30_000, "l")),
+        ]
+        await part_notes.shorten_documents(documents, 7_000, None)
+        found = re.search(r"At most (\d+) words", model.systems[0])
+        assert found
+        note_tokens = int(found[1]) / part_notes._WORDS_PER_TOKEN
+        assert 5_000 < note_tokens * len(model.parts) < 5_700
+
+    @pytest.mark.asyncio
+    async def test_the_highest_number_of_parts_is_still_read(self, use):
+        model = use(FakeModel())
+        text = _text(100_000)
+        count = len(part_notes._split(text, part_notes.PART_TOKENS))
+        with patch.object(part_notes, "MAX_PARTS", count):
+            await part_notes.shorten_documents([Document("Book", text)], 50_000, None)
+        assert len(model.parts) == count
+
+    @pytest.mark.asyncio
     async def test_the_purpose_and_length_reach_the_model(self, use):
         model = use(FakeModel())
         await part_notes.shorten_documents(
@@ -271,6 +305,32 @@ class TestShortenDocuments:
         started = len(model.systems)
         await asyncio.sleep(0.05)
         assert len(model.systems) == started < 7
+
+    @pytest.mark.asyncio
+    async def test_a_part_whose_notes_run_over_is_halved(self, db, use):
+        """A small model copied its part and stopped halfway through it."""
+        model = use(FakeModel())
+        read = model.ainvoke
+
+        async def runs_over_on_long_parts(messages: list) -> AIMessage:
+            reply = await read(messages)
+            if token_count(str(messages[1].content)) > 16_000:
+                reply.response_metadata = {"finish_reason": "length"}
+            return reply
+
+        text = _text(60_000)
+        with patch.object(model, "ainvoke", runs_over_on_long_parts):
+            [short] = await part_notes.shorten_documents(
+                [Document("Book", text, SOURCE)], 50_000, None
+            )
+        parts = part_notes._split(text, part_notes.PART_TOKENS)
+        read_whole = [p for p in model.parts if token_count(p) <= 16_000]
+        read_whole.sort(key=text.index)
+        assert "\n\n".join(read_whole) == text
+        noted = re.findall(r"noted (w\d+)", short.text)
+        assert noted == [p.split(" ", 1)[0] for p in read_whole]
+        assert await _kept(db) == len(parts) < len(read_whole)
+        assert any("At most 1050 words" in system for system in model.systems)
 
     @pytest.mark.asyncio
     async def test_empty_notes_are_an_error(self, use):
@@ -332,7 +392,7 @@ class TestRoom:
 
         main = runnable(None)
         both = main.with_fallbacks([runnable(8_192)])
-        assert part_notes.without_small_fallbacks(both, 6_000) is both
+        assert part_notes.without_small_fallbacks(both, 6_144) is both
         assert part_notes.without_small_fallbacks(both, 30_000) is main
         assert part_notes.without_small_fallbacks(main, 30_000) is main
 
@@ -356,6 +416,18 @@ class TestKeptNotes:
         assert len(model.parts) == 2 * count
         await self._read(text, model_id="model:y")
         assert len(model.parts) == 3 * count
+
+    @pytest.mark.asyncio
+    async def test_another_default_model_reads_again(self, db, settings, use):
+        """Without a Transformation Model, the default chat model does the work."""
+        model = use(FakeModel())
+        settings.default_transformation_model = None
+        document = Document("Book", _text(60_000), SOURCE)
+        for chat_model, reads in (("model:c", 1), ("model:c", 1), ("model:d", 2)):
+            settings.default_chat_model = chat_model
+            await part_notes.shorten_documents([document], 50_000, None)
+            count = len(part_notes._split(document.text, part_notes.PART_TOKENS))
+            assert len(model.parts) == reads * count
 
     @pytest.mark.asyncio
     async def test_a_failure_keeps_what_was_read(self, db, use):
