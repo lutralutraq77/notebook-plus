@@ -181,6 +181,16 @@ def test_compacting_frees_space_and_keeps_everything(data, monkeypatch):
     assert not embedded_store.needs_compacting(folder)
 
 
+def test_odd_line_ends_survive_converting_and_compacting(data, monkeypatch):
+    export = EXPORT.replace("'third'", "'one\rtwo'")
+    embedded_store.prepare(data, surreal(data, export=export))
+    folder = data / embedded_store.NAME
+    before = contents(folder)
+    assert "one\rtwo" in "".join(before["note"][0]).replace("\\r", "\r")
+    embedded_store.compact(folder)
+    assert contents(folder) == before
+
+
 def test_a_compaction_that_cannot_be_swapped_in_changes_nothing(
     data, monkeypatch, capsys
 ):
