@@ -58,6 +58,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `./notebook-plus browser on` opens one port (8502, on your computer only) for your phone or a browser; `browser off` closes it. It is off after upgrading, too. Ports 5055 and 8000 are gone.
   - The first start moves existing notebooks to the new database format, checks that every record arrived and keeps the old copy.
   - The window needs GTK 3 and WebKitGTK 4.1, also for a plain `./notebook-plus`, which used to open the browser. Its theme and layout choices start fresh once.
+- **A source's text, insights and details moved into Generate study material.** Clicking a source in a notebook no longer opens a window. **Details** next to each source in the Generate dialog shows them instead, and **Back** returns to your choices.
+  - Left out there because they repeat: running a transformation (choose it in the dialog) and **Delete Source** (the source's ⋮ menu). Saving a transformation as an insight on one source is on the source's own page.
+  - Sources that are still processing or failed are listed too; they can be opened but not selected.
+  - Citations and search results open only the source's text, at the cited passage.
 - **Ask finds better passages without an embedding model.** Rare words now count more than common ones, and English word forms match each other: in a test of 500 questions on a 254,000-word text, the right passage was among the top three for 93% instead of 86%.
 - **PDFs are read many times faster, and more cleanly.** A 98-page test paper takes about 2.5 seconds instead of 25, and 40 MB of memory instead of over 1 GB.
   - Two-column pages are read one column at a time instead of line by line across both, small print keeps the spaces between its words, and Arabic comes out in the right order.

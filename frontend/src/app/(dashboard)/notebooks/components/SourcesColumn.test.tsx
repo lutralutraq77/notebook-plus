@@ -234,3 +234,20 @@ it('sends an unready source as excluded and includes it after completion', async
     context_config: { sources: { 'source:test': 'full content' }, notes: {} },
   }))
 })
+
+it('opens nothing when a source is clicked, and keeps its actions in the ⋮ menu', async () => {
+  const pushState = vi.spyOn(window.history, 'pushState')
+  const { getByText, getByRole, findByRole, queryByRole } = render(
+    <SourcesColumn sources={[{ ...source, status: 'completed' }]} isLoading={false} notebookId="notebook:test" />,
+    { wrapper },
+  )
+
+  fireEvent.click(getByText('Test source'))
+  expect(pushState).not.toHaveBeenCalled()
+  expect(queryByRole('dialog')).not.toBeInTheDocument()
+
+  fireEvent.keyDown(getByRole('button', { name: 'common.actions' }), { key: 'Enter' })
+  expect(await findByRole('menuitem', { name: 'sources.removeFromNotebook' })).toBeInTheDocument()
+  expect(await findByRole('menuitem', { name: 'sources.deleteSource' })).toBeInTheDocument()
+  pushState.mockRestore()
+})

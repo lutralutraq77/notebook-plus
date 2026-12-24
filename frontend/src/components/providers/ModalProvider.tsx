@@ -12,8 +12,8 @@ const NoteEditorDialog = dynamic(() =>
 const SourceInsightDialog = dynamic(() =>
   import('@/components/sources/SourceInsightDialog').then((m) => m.SourceInsightDialog)
 )
-const SourceDialog = dynamic(() =>
-  import('@/components/sources/SourceDialog').then((m) => m.SourceDialog)
+const SourceTextDialog = dynamic(() =>
+  import('@/components/sources/SourceTextDialog').then((m) => m.SourceTextDialog)
 )
 
 /**
@@ -23,7 +23,7 @@ const SourceDialog = dynamic(() =>
  * Manages modal state through the useModalManager hook
  *
  * Supported modal types:
- * - source: Source detail modal
+ * - source: A source's text, at the cited passage
  * - note: Note editor modal
  * - insight: Source insight modal
  */
@@ -36,7 +36,7 @@ export function ModalProvider() {
   return (
     <>
       {/* Source Modal */}
-      {showSource && <SourceDialog
+      {showSource && <SourceTextDialog
         open={modalType === 'source'}
         onOpenChange={(open) => {
           if (!open) closeModal()
