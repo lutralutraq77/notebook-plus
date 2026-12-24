@@ -1,5 +1,7 @@
 import type { MetadataRoute } from 'next'
 
+export const dynamic = 'force-static'
+
 /** Web app manifest: lets phones install Open Notebook to the home screen. */
 export default function manifest(): MetadataRoute.Manifest {
   return {

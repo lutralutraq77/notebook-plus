@@ -84,7 +84,7 @@ The model writes a [Marp](https://marp.app/) slide deck: about 10 slides, a titl
 
 **PDF** and **PowerPoint** export the deck on the server with Marp CLI, using one clean built-in theme. PowerPoint files contain one picture per slide plus the speaker notes. Export needs:
 
-- **Marp CLI**: `scripts/run-local.sh` installs it into `scripts/marp` on first start (or run `npm ci --prefix scripts/marp`). In Docker, build the image with `--build-arg INSTALL_MARP=true`, which adds Marp and Chromium (about 450 MB).
+- **Marp CLI**: `scripts/run-local.sh` installs it into `scripts/marp` on first start (or run `npm ci --prefix scripts/marp`). In Docker, build the image with `--build-arg INSTALL_MARP=true`, which adds Marp, Node.js and Chromium (well over 450 MB). Marp runs on Node.js, which the Windows and Linux downloads don't include: install Marp CLI yourself there (`npm install -g @marp-team/marp-cli`).
 - **A Chrome-family browser** (Chrome, Chromium, Brave or Edge) to render the slides. One on your `PATH` is found automatically; otherwise set `MARP_BROWSER_PATH` to its executable.
 
 `uv run python scripts/setup_check.py` reports whether both were found. The deck is the note's content, so **Edit** changes the slides: slides are separated by a line with only `---`, and speaker notes are HTML comments (`<!-- ... -->`).

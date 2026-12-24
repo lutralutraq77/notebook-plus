@@ -2,9 +2,8 @@
 
     python release/make_bundle.py --target linux-x64 --version v1.0.0 [--out dist]
 
-Run it after `npm run build` in frontend/ (on the target OS: the web UI's
-server includes native packages). The bundle holds the Python app, the built
-web UI, SurrealDB, Node.js and uv; uv installs Python and the Python packages
+Run it after `npm run build` in frontend/. The bundle holds the Python app, the
+built web UI (plain files the app serves), SurrealDB and uv; uv installs Python and the Python packages
 on first start. See release/README.txt for what users get.
 """
 
@@ -25,19 +24,16 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 RELEASE = REPO / "release"
 
-NODE_VERSION = "22.23.5"
 SURREAL_VERSION = "2.7.0"
 UV_VERSION = "0.13.9"
 
 TARGETS = {
     "linux-x64": {
-        "node": f"node-v{NODE_VERSION}-linux-x64.tar.xz",
         "surreal": f"surreal-v{SURREAL_VERSION}.linux-amd64.tgz",
         "uv": "uv-x86_64-unknown-linux-gnu.tar.gz",
         "archive": "tar.gz",
     },
     "windows-x64": {
-        "node": f"node-v{NODE_VERSION}-win-x64.zip",
         "surreal": f"surreal-v{SURREAL_VERSION}.windows-amd64.exe",
         "uv": "uv-x86_64-pc-windows-msvc.zip",
         "archive": "zip",
@@ -88,15 +84,6 @@ def checked(url: str, expected: str | None) -> bytes:
     return data
 
 
-def node_sha(name: str) -> str:
-    sums = download(f"https://nodejs.org/dist/v{NODE_VERSION}/SHASUMS256.txt").decode()
-    for line in sums.splitlines():
-        digest, _, file = line.partition("  ")
-        if file.strip() == name:
-            return digest
-    raise SystemExit(f"{name} is not in Node's SHASUMS256.txt")
-
-
 def tracked(path: str) -> list[str]:
     out = subprocess.run(
         ["git", "ls-files", "-z", "--", path], cwd=REPO, capture_output=True, check=True
@@ -113,23 +100,12 @@ def copy_app(app: Path) -> None:
 
 
 def copy_frontend(app: Path) -> None:
-    built = REPO / "frontend" / ".next"
-    standalone = built / "standalone"
-    if not (standalone / "server.js").exists():
+    built = REPO / "frontend" / "out"
+    if not (built / "index.html").exists():
         raise SystemExit(
             "Build the web UI first: cd frontend && npm ci && npm run build"
         )
-    dest = app / "frontend"
-    shutil.copytree(
-        standalone,
-        dest,
-        symlinks=False,
-        ignore=shutil.ignore_patterns(".env", ".env.*", "data"),
-    )
-    shutil.rmtree(dest / ".next" / "static", ignore_errors=True)
-    shutil.copytree(built / "static", dest / ".next" / "static")
-    shutil.rmtree(dest / "public", ignore_errors=True)
-    shutil.copytree(REPO / "frontend" / "public", dest / "public")
+    shutil.copytree(built, app / "frontend" / "out")
 
 
 def unpack_member(archive_bytes: bytes, kind: str, wanted: str, dest: Path) -> None:
@@ -172,20 +148,6 @@ def add_runtimes(root: Path, target: str) -> None:
     else:
         unpack_member(surreal, "tar", "surreal", bin_dir / "surreal")
 
-    node_url = f"https://nodejs.org/dist/v{NODE_VERSION}/{spec['node']}"
-    node_bytes = checked(node_url, node_sha(spec["node"]))
-    node_dir = bin_dir / "node"
-    node_dir.mkdir(exist_ok=True)
-    if windows:
-        unpack_member(node_bytes, "zip", "node.exe", node_dir / "node.exe")
-        (node_dir / "LICENSE").write_text(
-            "Node.js licence: https://github.com/nodejs/node/blob/main/LICENSE\n"
-        )
-    else:
-        (node_dir / "bin").mkdir(exist_ok=True)
-        unpack_member(node_bytes, "tar", "node", node_dir / "bin" / "node")
-        unpack_member(node_bytes, "tar", "LICENSE", node_dir / "LICENSE")
-
 
 def make_executable(path: Path) -> None:
     path.chmod(path.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
@@ -223,7 +185,6 @@ def main() -> None:
             root / "bin" / "uv",
             root / "bin" / "uvx",
             root / "bin" / "surreal",
-            root / "bin" / "node" / "bin" / "node",
         ):
             make_executable(exe)
 

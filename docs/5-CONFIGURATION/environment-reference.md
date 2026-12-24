@@ -31,16 +31,16 @@ Editing those four lines in `docker-compose.yml` is a valid alternative. The com
 
 **From source:** put backend variables in `.env` in the project root and restart the API and the worker (`make api`, `make worker-start` both load `.env`). The exception is `OPEN_NOTEBOOK_WORKER_MAX_TASKS`: `make worker-start` reads it from your shell before `.env` is loaded, so `export` it.
 
-Variables read by the frontend (`API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_*`, `NEXT_ALLOWED_DEV_ORIGINS`) are different: `make frontend` runs `npm run dev` inside `frontend/`, and Next.js only loads env files from that directory (`frontend/.env.local`, `frontend/.env`), not the root `.env`. Put them in `frontend/.env.local` or export them in the shell before `make frontend`, then restart it. `NEXT_PUBLIC_*` values are compiled in, so they take effect on the next `npm run dev` or `npm run build`. Most local setups need none of them: without `API_URL`, the browser calls the API directly at `<the host you opened>:5055` (auto-detected, see [Reverse Proxy](reverse-proxy.md#how-the-browser-finds-the-api)). `INTERNAL_API_URL` (default `http://localhost:5055`) only matters for requests that reach the Next.js server's `/api/*` forwarding, for example when `API_URL` points at the frontend's own public URL behind a reverse proxy.
+`API_URL` is read by the API, so it goes in the same place. Variables for the development server (`INTERNAL_API_URL`, `NEXT_PUBLIC_*`, `NEXT_ALLOWED_DEV_ORIGINS`) are different: `make frontend` runs `npm run dev` inside `frontend/`, and Next.js only loads env files from that directory (`frontend/.env.local`, `frontend/.env`), not the root `.env`. Put them in `frontend/.env.local` or export them in the shell before `make frontend`, then restart it. `NEXT_PUBLIC_*` values are compiled in, so they take effect on the next `npm run dev` or `npm run build`. Most local setups need none of them.
 
 ### The "Read by" column
 
 | Value | Meaning |
 |-------|---------|
-| API | The FastAPI process (port 5055) |
+| API | The FastAPI process (ports 5055 and 8502), which also serves the built interface |
 | Worker | The background worker that processes sources, embeddings, insights and podcasts |
 | API + Worker | Both. In the Docker image they share the container environment |
-| Frontend | The Next.js server, at runtime |
+| Frontend | The Next.js development server (`npm run dev`) only; the built interface has no server of its own |
 | Frontend build | Compiled into the frontend when it is built. Setting it on the published image does nothing |
 | Container | The image's entrypoint or supervisord, at container start |
 
@@ -80,15 +80,16 @@ With Docker Compose, the shipped compose file reads `OPEN_NOTEBOOK_ENCRYPTION_KE
 
 | Variable | Default | Read by | Description |
 |----------|---------|---------|-------------|
-| `API_URL` | auto-detected | Frontend | The API address **as the browser reaches it**. When unset, the frontend uses the host the page was loaded from plus port 5055 (`http://<host>:5055`). Set it behind a reverse proxy (`https://notebook.example.com`, no `/api` suffix) or when the API is not on port 5055. See [Reverse Proxy](reverse-proxy.md#how-the-browser-finds-the-api) |
-| `NEXT_PUBLIC_API_URL` | none | Frontend, Frontend build | Older name for `API_URL`, used only when `API_URL` is unset |
-| `INTERNAL_API_URL` | `http://localhost:5055` | Frontend | Where the Next.js server forwards `/api/*` requests. Only change it if the API is not in the same container |
+| `API_URL` | none | API | The API address **as the browser reaches it**. When unset, the browser uses the address it loaded the interface from, which is right for almost every setup, reverse proxies included. Set it only when the API has a different public address (`https://api.example.com`, no `/api` suffix). See [Reverse Proxy](reverse-proxy.md#how-the-browser-finds-the-api) |
+| `NEXT_PUBLIC_API_URL` | none | API, Frontend build | Older name for `API_URL`, used only when `API_URL` is unset |
+| `INTERNAL_API_URL` | `http://localhost:5055` | Frontend | Where the development server forwards `/api/*` requests. Only change it if the API runs elsewhere |
 | `API_HOST` | `0.0.0.0` in the image; `127.0.0.1` from source | API | Interface the API binds to. Set `::` for IPv6 dual-stack |
 | `API_PORT` | `5055` | API (from source only) | Port for `run_api.py` (`make api`). The Docker image always uses 5055; change the host side of the port mapping instead |
-| `API_RELOAD` | `true` | API (from source only) | Auto-reload on code changes when started with `run_api.py` |
-| `FRONTEND_BIND_HOST` | `0.0.0.0` | Container | Interface the Next.js server binds to inside the container. Replaces `HOSTNAME`, which runtimes such as Podman overwrite |
+| `API_RELOAD` | `true` | API (from source only) | Auto-reload on code changes when started with `run_api.py`. Must be `false` when `UI_PORT` is set |
+| `UI_PORT` | none (`8502` in the image) | API (from source only) | A second port for `run_api.py`, so the interface has its own address. Both ports serve the interface and the API |
+| `FRONTEND_BIND_HOST` | `0.0.0.0` in the image; `API_HOST` from source | API | Network interface the port in `UI_PORT` binds to |
 | `NEXT_ALLOWED_DEV_ORIGINS` | none | Frontend (dev server only) | Comma-separated hostnames allowed to reach `npm run dev` from another machine (LAN IP, custom hostname) |
-| `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` | `100` | API | Largest request body the API accepts. Larger requests get `413 Request body exceeds the maximum allowed upload size`. By default the browser uploads straight to the API (port 5055), so this is the app's only limit. When `API_URL` points at the frontend's own URL, uploads go through the Next.js `/api/*` forwarding instead, which is capped at 100 MB in the build. A reverse proxy's own limit (nginx `client_max_body_size`) also applies |
+| `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` | `100` | API | Largest request body the API accepts. Larger requests get `413 Request body exceeds the maximum allowed upload size`. This is the app's only limit; a reverse proxy's own limit (nginx `client_max_body_size`) also applies |
 
 ### Outbound proxy
 

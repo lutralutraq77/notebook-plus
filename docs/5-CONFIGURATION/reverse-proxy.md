@@ -6,33 +6,19 @@ Run Open Notebook behind nginx, Caddy, Traefik or a hosting platform, with your 
 
 ## How It Works
 
-The `lfnovo/open_notebook` image runs three processes in one container: the Next.js frontend on port 8502, the API on port 5055 and the background worker. The Next.js server forwards every `/api/*` request it receives to the API (`INTERNAL_API_URL`, default `http://localhost:5055`).
+The image runs one web process, the API, which also serves the built interface. It listens on two ports, 8502 and 5055, and both serve both. There is no separate frontend server.
 
 So a reverse proxy only needs to reach **port 8502**:
 
 ```
-Browser ──HTTPS──> Reverse proxy ──> :8502 Next.js ──/api/*──> :5055 API
+Browser ──HTTPS──> Reverse proxy ──> :8502 (interface and /api/*)
 ```
-
-For this to work, the browser must send its API calls to your public URL too. That is what `API_URL` does.
 
 ### How the browser finds the API
 
-When the UI loads, it asks the Next.js server (`GET /config`) where the API is:
+The browser calls the API at the address it loaded the interface from, so **nothing needs setting behind a reverse proxy**. A page opened at `https://notebook.example.com` calls `https://notebook.example.com/api/...`.
 
-1. If `API_URL` is set, that value is used. (`NEXT_PUBLIC_API_URL` is accepted as an older name.)
-2. Otherwise the server builds it from the request: the `X-Forwarded-Proto` header (or the request's own scheme), the hostname from the `Host` header, and **port 5055**. A page loaded from `http://192.168.1.50:8502` calls the API at `http://192.168.1.50:5055`.
-
-Auto-detection is fine when the browser can reach port 5055 directly (localhost, a LAN). Behind a reverse proxy it produces `https://notebook.example.com:5055`, which usually doesn't exist. **Behind a reverse proxy, set `API_URL` to your public URL**, without `/api`:
-
-```yaml
-services:
-  open_notebook:
-    environment:
-      - API_URL=https://notebook.example.com
-```
-
-Apply it with `docker compose up -d`. When auto-detection is used, the container log shows `[runtime-config] Auto-detected API URL: ...`, which tells you what the browser was given.
+Set `API_URL` only when the API has a *different* public address, for example [its own subdomain](#api-on-its-own-subdomain). Leave out `/api`. The interface reads it from `GET /config` on every load, so `docker compose up -d` is enough to apply a change. An `API_URL` from an earlier version that points at your public URL still works; you can also remove it.
 
 All variables mentioned here are listed in the [Environment Reference](environment-reference.md#network-ports-and-urls).
 
@@ -85,7 +71,6 @@ services:
   open_notebook:
     image: lfnovo/open_notebook:v1-latest
     environment:
-      - API_URL=https://notebook.example.com
       - OPEN_NOTEBOOK_ENCRYPTION_KEY=<generated-key>
       - OPEN_NOTEBOOK_PASSWORD=<generated-password>
       # plus the SURREAL_* variables from the shipped file
@@ -136,9 +121,7 @@ Caddy obtains and renews certificates automatically.
 services:
   open_notebook:
     image: lfnovo/open_notebook:v1-latest
-    environment:
-      - API_URL=https://notebook.example.com
-      # plus the variables from the shipped docker-compose.yml
+    # plus the environment from the shipped docker-compose.yml
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.notebook.rule=Host(`notebook.example.com`)"
@@ -164,32 +147,13 @@ serversTransport:
 
 1. Deploy the [Docker Compose](../1-INSTALLATION/docker-compose.md) setup.
 2. Point the platform's domain at port **8502** of the `open_notebook` service.
-3. Add `API_URL=https://your-domain.com` to the service's environment.
-4. Enable HTTPS in the platform.
+3. Enable HTTPS in the platform.
 
 ---
 
 ## Exposing the API to other clients
 
-Browser traffic only needs port 8502. Scripts and integrations can use the same public URL (`https://notebook.example.com/api/...`), which goes through Next.js. To route API calls straight to the API instead, add a location for `/api/`:
-
-```nginx
-location /api/ {
-    proxy_pass http://open_notebook:5055/api/;
-    proxy_http_version 1.1;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-    proxy_read_timeout 600s;
-}
-
-location / {
-    proxy_pass http://open_notebook:8502;
-    # ... same headers as above
-}
-```
-
-Routing `/api/` directly also avoids the 100 MB upload cap of the Next.js proxy (see [Upload size](#upload-size-413-errors)).
+Scripts and integrations use the same public URL as the browser (`https://notebook.example.com/api/...`).
 
 ### API on its own subdomain
 
@@ -199,17 +163,14 @@ Serve the UI at `notebook.example.com` and the API at `api.notebook.example.com`
 
 ## Access from other machines without a proxy
 
-On a LAN you can skip the proxy. Publish both ports (the shipped compose file does) and open `http://<server-ip>:8502`. Auto-detection sends API calls to `http://<server-ip>:5055`, so port 5055 must be reachable from the client:
+On a LAN you can skip the proxy. Publish port 8502 and open `http://<server-ip>:8502`:
 
 ```bash
 # On the server, if a firewall is active: allow only your LAN (adjust the subnet)
 sudo ufw allow from 192.168.1.0/24 to any port 8502 proto tcp
-sudo ufw allow from 192.168.1.0/24 to any port 5055 proto tcp
 ```
 
 Without a reverse proxy, traffic is plain HTTP, including the password header. Only do this on a network you trust, set `OPEN_NOTEBOOK_PASSWORD`, and never open these ports to the internet. Docker publishes ports through its own iptables rules, which can bypass UFW; to keep a port private, bind it to `127.0.0.1` in `docker-compose.yml` instead.
-
-If you changed the host side of the API port mapping (for example `"5056:5055"`), auto-detection still assumes 5055: set `API_URL=http://<server-ip>:5056`.
 
 ---
 
@@ -223,15 +184,14 @@ For slow models, raise `ESPERANTO_LLM_TIMEOUT` (keep it below 600). See [Environ
 
 ## Upload size (413 errors)
 
-Three limits apply to uploads from the UI, and the smallest wins:
+Two limits apply to uploads from the UI, and the smallest wins:
 
 | Limit | Default | Where to change it |
 |-------|---------|--------------------|
 | Your reverse proxy | nginx: 1 MB | `client_max_body_size`, Caddy `request_body max_size`, Traefik buffering middleware |
-| Next.js proxy for `/api/*` | 100 MB | Fixed in the frontend build |
 | API | 100 MB | `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` |
 
-When the proxy rejects a file, the response doesn't come from Open Notebook, so it has no CORS headers and the browser reports a CORS error with status 413. When the API rejects it, the message is `Request body exceeds the maximum allowed upload size`. To upload files larger than 100 MB, raise `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB` and send them to the API directly (port 5055, or a `/api/` location routed to 5055 as above).
+When the proxy rejects a file, the response doesn't come from Open Notebook, so it has no CORS headers and the browser reports a CORS error with status 413. When the API rejects it, the message is `Request body exceeds the maximum allowed upload size`. To upload files larger than 100 MB, raise both.
 
 Traefik example (dynamic file configuration):
 
@@ -262,8 +222,8 @@ Kubernetes ingress-nginx: annotation `nginx.ingress.kubernetes.io/proxy-body-siz
 
 The UI loaded but its first API call failed. The overlay's **Show Technical Details** shows the **Attempted URL**.
 
-- Attempted URL ends in `:5055` behind a proxy → `API_URL` isn't set (or the container wasn't recreated after setting it). Check with `docker compose exec open_notebook printenv API_URL`, then `docker compose up -d`.
-- Attempted URL is `http://...` on an HTTPS page → the browser blocks it as mixed content. Set `API_URL` with `https://`, or make sure the proxy sends `X-Forwarded-Proto`.
+- Attempted URL is not the address you opened → `API_URL` is set to something else. Check with `docker compose exec open_notebook printenv API_URL`, remove it, then `docker compose up -d`.
+- Attempted URL is `http://...` on an HTTPS page → the browser blocks it as mixed content. Remove `API_URL`, or set it with `https://`.
 - Attempted URL looks right → test it: `curl https://notebook.example.com/api/config`. A healthy instance answers without a password:
 
 ```json
@@ -293,14 +253,14 @@ The proxy and API are fine; the API can't reach SurrealDB. See [Connection Issue
 
 ### Browser console logs
 
-The `[Config]` messages in the browser console only appear in development builds (`npm run dev`). On the Docker image, use the container log line `[runtime-config] Auto-detected API URL` and the **Attempted URL** in the error overlay instead.
+The `[Config]` messages in the browser console only appear in development builds (`npm run dev`). Otherwise use the **Attempted URL** in the error overlay.
 
 ---
 
 ## Checklist
 
 1. HTTPS in front, app ports bound to `127.0.0.1` or not published.
-2. `API_URL` set to the public URL (no `/api`), applied with `docker compose up -d`.
+2. `API_URL` unset, unless the API has its own public address.
 3. Proxy timeouts of at least 600 seconds.
 4. Proxy body limit matching `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB`.
 5. `OPEN_NOTEBOOK_PASSWORD` set, and `CORS_ORIGINS` set to your domain.

@@ -39,7 +39,7 @@ Editing those four lines in `docker-compose.yml` is a valid alternative. The com
 
 Put backend variables in `.env` in the project root (start from `.env.example`) and restart the API and the worker (`make api` and `make worker-start` load it). The exception is `OPEN_NOTEBOOK_WORKER_MAX_TASKS`, which `make worker-start` reads from your shell: `export` it first.
 
-Frontend variables (`API_URL`, `INTERNAL_API_URL`, `NEXT_PUBLIC_*`) are not read from the root `.env`; see [Environment Reference → How to set a variable](environment-reference.md#how-to-set-a-variable).
+Development-server variables (`INTERNAL_API_URL`, `NEXT_PUBLIC_*`) are not read from the root `.env`; see [Environment Reference → How to set a variable](environment-reference.md#how-to-set-a-variable).
 
 ---
 
@@ -73,7 +73,7 @@ Details for each provider: [AI Providers](ai-providers.md). Local options: [Olla
 
 ### API URL (usually not needed)
 
-The browser finds the API automatically at `<the host you opened>:5055`. Set `API_URL` only when that's wrong: behind a reverse proxy (`API_URL=https://notebook.example.com`) or when the API is published on another port. See [Reverse Proxy](reverse-proxy.md#how-the-browser-finds-the-api).
+The browser calls the API at the address it loaded the interface from, also behind a reverse proxy. Set `API_URL` only when the API has a different public address. See [Reverse Proxy](reverse-proxy.md#how-the-browser-finds-the-api).
 
 ### Password
 
@@ -113,7 +113,7 @@ Set `OPEN_NOTEBOOK_PASSWORD` for anything reachable beyond your own machine. Wit
 | No encryption key | "Encryption key not configured" in **Manage → Models** | Set `OPEN_NOTEBOOK_ENCRYPTION_KEY` |
 | Encryption key changed | "Decryption Error" on saved credentials | Restore the old key, or delete and re-create the credentials |
 | No default chat model | Chat fails with "No model configured for default for type=chat" | Manage → Models → Default Model Assignments |
-| Port 5055 not reachable from the browser | "Unable to Connect to API Server" | Publish 5055, or set `API_URL` behind a proxy |
+| `API_URL` points at an address the browser can't reach | "Unable to Connect to API Server" | Remove it, unless the API has its own public address |
 | `SURREAL_URL` uses `localhost` inside Docker | API won't start, "Database is not reachable yet" in the log | Use the service name: `ws://surrealdb:8000/rpc` |
 
 More in [Troubleshooting](../6-TROUBLESHOOTING/index.md).

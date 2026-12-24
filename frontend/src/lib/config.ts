@@ -15,9 +15,9 @@ let configPromise: Promise<AppConfig> | null = null
  * Get the API URL to use for requests.
  *
  * Priority:
- * 1. Runtime config from API server (/api/config endpoint)
+ * 1. API_URL, as the server reports it (/config endpoint)
  * 2. Environment variable (NEXT_PUBLIC_API_URL)
- * 3. Default fallback (http://localhost:5055)
+ * 3. The address the page was loaded from
  */
 export async function getApiUrl(): Promise<string> {
   // If we already have config, return it
@@ -64,7 +64,7 @@ async function fetchConfig(): Promise<AppConfig> {
     console.log('🔧 [Config] Build time:', BUILD_TIME)
   }
 
-  // STEP 1: Try to get runtime config from Next.js server-side endpoint
+  // STEP 1: Try to get runtime config from the server that sent this page (api/web_ui.py)
   // This allows API_URL to be set at runtime (not baked into build)
   // Note: Endpoint is at /config (not /api/config) to avoid reverse proxy conflicts
   let runtimeApiUrl: string | null = null
@@ -92,12 +92,12 @@ async function fetchConfig(): Promise<AppConfig> {
   const envApiUrl = process.env.NEXT_PUBLIC_API_URL
   if (isDev) console.log('🔧 [Config] NEXT_PUBLIC_API_URL from build:', envApiUrl || '(not set)')
 
-  // STEP 3: Smart default - prefer relative path to use Next.js Rewrites
-  // This avoids CORS issues and port mapping complexities by proxying through Next.js
+  // STEP 3: Smart default - the address this page came from, which serves the API too
+  // (in development, Next.js forwards /api/* to it)
   const defaultApiUrl = ''
 
   if (typeof window !== 'undefined' && isDev) {
-      console.log('🔧 [Config] Using relative path (rewrites) as default')
+      console.log('🔧 [Config] Using relative path as default')
   }
 
   // Priority: Runtime config > Build-time env var > Smart default
