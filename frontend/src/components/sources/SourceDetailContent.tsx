@@ -427,8 +427,9 @@ function SourceDetailContentInner({
     <div className="flex flex-col h-full">
       {/* Header */}
       <div className="pb-5 pr-10">
-        <div className="flex items-start justify-between">
-          <div className="flex-1">
+        {/* On a phone the buttons go below the title instead of squeezing it */}
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-[1_1_12rem]">
             <InlineEdit
               value={source.title || ''}
               onSave={handleUpdateTitle}
