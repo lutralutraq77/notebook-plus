@@ -18,7 +18,7 @@ import asyncio
 import os
 import threading
 import time
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 from loguru import logger
 
@@ -44,10 +44,31 @@ def max_tasks() -> int:
 JOB_CHECK_SECONDS = 10.0
 
 
-async def _listen_in_process(tasks: int) -> None:
-    """surreal-commands' ``listen_for_commands`` without its live query."""
+async def _run_job(job: Dict[str, Any], semaphore: asyncio.Semaphore) -> None:
     from surreal_commands.core.worker import execute_command_with_semaphore
 
+    job_id = job["id"]
+    try:
+        await execute_command_with_semaphore(
+            job_id,
+            f"{job['app']}.{job['name']}",
+            job["args"],
+            job.get("context"),
+            semaphore,
+        )
+    except Exception as e:
+        # Only a job that couldn't even begin ends up here (one that began
+        # records its own failure). Left "new", it would be tried forever.
+        logger.error(f"Background job {job_id} could not run: {e}")
+        async with db_connection() as db:
+            await db.query(
+                "UPDATE $job SET status = 'failed', error_message = $error",
+                {"job": job_id, "error": str(e)},
+            )
+
+
+async def _listen_in_process(tasks: int) -> None:
+    """surreal-commands' ``listen_for_commands`` without its live query."""
     loop = asyncio.get_running_loop()
     new_job = asyncio.Event()
 
@@ -62,23 +83,18 @@ async def _listen_in_process(tasks: int) -> None:
     while True:
         new_job.clear()
         started = {key: task for key, task in started.items() if not task.done()}
-        async with db_connection() as db:
-            jobs = await db.query(
-                "SELECT * FROM command WHERE status = 'new' ORDER BY created ASC"
-            )
+        try:
+            async with db_connection() as db:
+                jobs = await db.query(
+                    "SELECT * FROM command WHERE status = 'new' ORDER BY created ASC"
+                )
+        except Exception as e:  # ending here would cancel the running jobs
+            logger.error(f"Could not look for background jobs: {e}")
+            jobs = []
         for job in jobs:
             key = str(job["id"])
-            if key in started:
-                continue
-            started[key] = asyncio.create_task(
-                execute_command_with_semaphore(
-                    job["id"],
-                    f"{job['app']}.{job['name']}",
-                    job["args"],
-                    job.get("context"),
-                    semaphore,
-                )
-            )
+            if key not in started:
+                started[key] = asyncio.create_task(_run_job(job, semaphore))
         try:
             await asyncio.wait_for(new_job.wait(), JOB_CHECK_SECONDS)
         except asyncio.TimeoutError:

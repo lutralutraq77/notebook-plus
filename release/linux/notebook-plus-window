@@ -22,11 +22,13 @@ computer is handed over to the app that way instead of showing Open Notebook.
 import http.client
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 from pathlib import Path
 
@@ -53,6 +55,7 @@ PAGE_SCHEME = "notebook-plus"
 URL = f"{PAGE_SCHEME}://app"
 START_PAGE = URL + "/notebooks"
 SOCKET_FILE = REPO / "data" / "run" / "socket"
+RESTARTING = SOCKET_FILE.with_name("restarting")  # there while `browser on|off` restarts it
 APP_ID = os.environ.get("EMBER_OPEN_NOTEBOOK_APP_ID", "io.github.notebookplus")
 DATA = Path(os.environ.get("EMBER_OPEN_NOTEBOOK_DATA", HOME / ".local/share/notebook-plus"))
 DOWNLOADS = Path(
@@ -102,12 +105,15 @@ def is_running():
 
 
 # WebKitGTK crashes when it is asked for a request body that holds a file, so
-# the page turns such bodies into plain bytes before sending them.
+# the page turns such bodies into plain bytes before sending them. WebKitGTK
+# doesn't tell their length either, and Notebook+ needs it to refuse an upload
+# that is too large, so the page adds that too.
 PLAIN_BODIES_SCRIPT = """(() => {
   const holdsFile = (body) => body instanceof FormData || body instanceof Blob;
   const plain = async (body) => {
     const encoded = new Response(body);
-    return [new Uint8Array(await encoded.arrayBuffer()), encoded.headers.get('content-type')];
+    const bytes = new Uint8Array(await encoded.arrayBuffer());
+    return [bytes, encoded.headers.get('content-type')];
   };
   const fetch = window.fetch;
   window.fetch = async (resource, options) => {
@@ -115,6 +121,7 @@ PLAIN_BODIES_SCRIPT = """(() => {
     const [body, type] = await plain(options.body);
     const headers = new Headers(options.headers);
     if (type && !headers.has('content-type')) headers.set('content-type', type);
+    headers.set('x-body-length', body.length);
     return fetch(resource, { ...options, body, headers });
   };
   const send = XMLHttpRequest.prototype.send;
@@ -123,6 +130,7 @@ PLAIN_BODIES_SCRIPT = """(() => {
     plain(body).then(([bytes, type]) => {
       if (this.readyState !== XMLHttpRequest.OPENED) return;  // aborted meanwhile
       if (type) this.setRequestHeader('content-type', type);
+      this.setRequestHeader('x-body-length', bytes.length);
       send.call(this, bytes);
     }, () => this.dispatchEvent(new ProgressEvent('error')));
   };
@@ -130,6 +138,9 @@ PLAIN_BODIES_SCRIPT = """(() => {
 
 # Set anew for the hop to Notebook+, or meaningless there.
 OWN_HEADERS = {"host", "origin", "connection", "content-length", "transfer-encoding", "accept-encoding"}
+
+
+LENGTH_HEADER = "x-body-length"  # see PLAIN_BODIES_SCRIPT
 
 
 def body_pieces(stream):
@@ -150,6 +161,8 @@ def answer_page_request(request, on_unreachable):
         sent.foreach(lambda name, value: headers.setdefault(name, value))
     headers = {k: v for k, v in headers.items() if k.lower() not in OWN_HEADERS}
     body = request.get_http_body()
+    for name in [name for name in headers if name.lower() == LENGTH_HEADER]:
+        headers["Content-Length"] = headers.pop(name)
 
     def fail(message):
         request.finish_error(GLib.Error(message))
@@ -179,7 +192,10 @@ def answer_page_request(request, on_unreachable):
     def work():
         connection = AppConnection()
         try:
-            connection.request(method, path, body=body_pieces(body) if body else None, headers=headers)
+            try:
+                connection.request(method, path, body=body_pieces(body) if body else None, headers=headers)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # an upload that is too large is refused before all of it is sent
             response = connection.getresponse()
         except (OSError, GLib.Error, http.client.HTTPException) as error:
             connection.close()
@@ -443,6 +459,9 @@ class NotebookWindow(Gtk.ApplicationWindow):
     def check_server(self):
         """After a request that couldn't be passed on: is Notebook+ gone?"""
         def check():
+            end = time.monotonic() + 60
+            while RESTARTING.exists() and time.monotonic() < end:
+                time.sleep(0.25)
             if not is_running():
                 GLib.idle_add(self.server_gone)
 
@@ -550,9 +569,13 @@ class NotebookApp(Gtk.Application):
         self.window = None
         self.started_here = False
         self.starting = False
+        self.starter = None  # the running `notebook-plus start`
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
+        # Ctrl+C, a closed terminal and logging out: close as the window would.
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, self.stop_and_quit)
         install_style()
 
     def do_activate(self):
@@ -589,13 +612,14 @@ class NotebookApp(Gtk.Application):
             # Output goes to a file, not a pipe: a server the script leaves
             # running could otherwise hold the pipe open and hang this wait.
             with tempfile.TemporaryFile("w+") as output:
-                result = subprocess.run(
+                self.starter = subprocess.Popen(
                     [RUN, "start"], cwd=REPO, stdin=subprocess.DEVNULL, stdout=output,
-                    stderr=subprocess.STDOUT, timeout=START_TIMEOUT, start_new_session=True)
+                    stderr=subprocess.STDOUT, start_new_session=True)
+                self.starter.wait(START_TIMEOUT)
                 output.seek(0)
                 lines = [line for line in output.read().splitlines() if line.strip()]
-            ok = result.returncode == 0 and is_running()
-            message = lines[-1].strip() if lines else ""
+            ok = self.starter.returncode == 0 and is_running()
+            message = "\n".join(lines[-2:])  # what went wrong, and what it means
         except (OSError, subprocess.TimeoutExpired) as error:
             ok, message = False, str(error)
         if ok:
@@ -616,7 +640,12 @@ class NotebookApp(Gtk.Application):
         self.started_here = False
 
     def stop_and_quit(self):
-        if self.started_here:
+        starter = self.starter
+        cut_off = starter is not None and starter.poll() is None
+        if cut_off:  # still starting; a conversion begins anew next time
+            os.killpg(starter.pid, signal.SIGTERM)
+            starter.wait()
+        if self.started_here or cut_off:
             try:
                 subprocess.run([RUN, "stop"], cwd=REPO, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -624,6 +653,7 @@ class NotebookApp(Gtk.Application):
             except (OSError, subprocess.TimeoutExpired) as error:
                 print(f"Could not stop Open Notebook: {error}", file=sys.stderr)
         self.quit()
+        return False
 
 
 def main():

@@ -23,9 +23,10 @@ The Linux bundle is a desktop app with its own window, yet it listened on three 
 
 ## Consequences
 
-- The engine reads SurrealKV, not RocksDB. The first start converts existing notebooks through `surreal export`, compares the number of records in each table and leaves the old folder alone. **Opening a RocksDB folder with the engine shows an empty database and no error**, so the two never share a folder name.
+- The engine reads SurrealKV, not RocksDB. The first start converts existing notebooks through `surreal export`, compares the number of records in each table and leaves the old folder alone. **Opening a RocksDB folder with the engine shows an empty database and no error**, so the two never share a folder name. `notebook-plus.converted` records which old folder was converted, so that another one copied in later is noticed.
 - The engine is SurrealDB 2.3 (the server is 2.7), and updating the `surrealdb` package can change the storage format. Check that existing folders still open before raising it.
 - The engine never frees overwritten data. A folder above 300 MB that tripled since the last time is rewritten at start-up.
+- **It can lose a write without an error** when two requests change the same record at once (seen in half of the rounds with five writers; never with the server). So `embedded.py` sends one request at a time, from one thread. The price: a slow search, over a second in a library of thousands of passages, holds up other requests until it is done.
 - It lets a second process open the same folder, which would damage it; a lock file prevents that. So no separate worker: background jobs need `OPEN_NOTEBOOK_EMBEDDED_WORKER`.
 - Live queries report nothing in-process, so the worker is told about new jobs directly.
 - surreal-commands opens its own connections; `share_with_job_queue()` replaces them. Check it when updating that package.

@@ -161,6 +161,75 @@ def test_compacting_frees_space_and_keeps_everything(data, monkeypatch):
     assert not embedded_store.needs_compacting(folder)
 
 
+def test_a_compaction_that_cannot_be_swapped_in_changes_nothing(
+    data, monkeypatch, capsys
+):
+    embedded_store.prepare(data, surreal(data))
+    folder = data / embedded_store.NAME
+    before = contents(folder)
+    rename = Path.rename
+
+    def fail_for_the_copy(self, target):
+        if self.name.endswith(".partial"):
+            raise OSError("disk trouble")
+        return rename(self, target)
+
+    monkeypatch.setattr(embedded_store, "COMPACT_MIN_BYTES", 1)
+    Path(f"{folder}.size").unlink()
+    monkeypatch.setattr(Path, "rename", fail_for_the_copy)
+    embedded_store.prepare(data, data / "no-such-program")
+    assert "disk trouble" in capsys.readouterr().out
+    assert contents(folder) == before
+    assert not Path(f"{folder}.before").exists()
+
+
+def test_a_database_made_after_a_cut_off_swap_does_not_replace_yours(data):
+    embedded_store.prepare(data, surreal(data))
+    folder = data / embedded_store.NAME
+    before = contents(folder)
+    folder.rename(f"{folder}.before")
+    Path(f"{folder}.partial").mkdir()
+    folder.mkdir()
+    embedded_store.prepare(data, data / "no-such-program")
+    assert contents(folder) == before
+    assert len(list(data.glob("*.replaced-*"))) == 1
+
+
+def fill(folder: Path, statement: str) -> None:
+    async def run():
+        db = await embedded_store._open(folder)
+        await embedded_store._run(db, statement)
+        await db.close()
+
+    asyncio.run(run())
+
+
+def test_old_notebooks_copied_in_after_a_first_start_are_found(data):
+    folder = data / embedded_store.NAME
+    fill(folder, "CREATE model:default SET name = 'made at the first start'")
+    embedded_store.prepare(data, surreal(data))
+    assert len(contents(folder)["note"][0]) == 3
+    [aside] = data.glob("*.replaced-*")
+    assert "model" in contents(aside)["tables"]
+
+
+@pytest.mark.parametrize("table", ["notebook", "source", "note"])
+def test_two_sets_of_notebooks_are_never_mixed_or_hidden(data, table):
+    folder = data / embedded_store.NAME
+    fill(folder, f"CREATE {table}:new")
+    before = contents(folder)
+    with pytest.raises(embedded_store.StoreError, match="two sets of notebooks"):
+        embedded_store.prepare(data, surreal(data))
+    assert contents(folder) == before
+
+
+def test_other_old_notebooks_copied_over_converted_ones_are_noticed(data):
+    embedded_store.prepare(data, surreal(data))
+    (data / embedded_store.OLD_NAME / "CURRENT").write_text("other old data")
+    with pytest.raises(embedded_store.StoreError, match="two sets of notebooks"):
+        embedded_store.prepare(data, surreal(data))
+
+
 def test_a_compaction_cut_off_during_the_swap_is_undone(data):
     embedded_store.prepare(data, surreal(data))
     folder = data / embedded_store.NAME

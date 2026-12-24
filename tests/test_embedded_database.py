@@ -65,16 +65,36 @@ async def test_records_are_kept_after_closing_and_reopening(database):
 
 @pytest.mark.asyncio
 async def test_clashing_writes_all_arrive(database):
+    """Left to itself, the engine loses one in many of these without an error."""
+
+    async def add_one(counter):
+        await repository._retry_on_conflict(
+            lambda: repository.repo_query(f"UPDATE counter:{counter} SET n += 1")
+        )
+
+    for counter in range(60):
+        await repository.repo_query(f"CREATE counter:{counter} SET n = 0")
+        # From this event loop and from another, as the API and its worker do.
+        await asyncio.gather(
+            *[add_one(counter) for _ in range(4)],
+            asyncio.to_thread(lambda: asyncio.run(add_one(counter))),
+        )
+    rows = await repository.repo_query("SELECT VALUE n FROM counter")
+    assert rows == [5] * 60
+
+
+@pytest.mark.asyncio
+async def test_a_cancelled_request_still_finishes_before_the_next(database):
     await repository.repo_query("CREATE counter:one SET n = 0")
-    await asyncio.gather(
-        *[
-            repository._retry_on_conflict(
-                lambda: repository.repo_query("UPDATE counter:one SET n += 1")
-            )
-            for _ in range(5)
-        ]
-    )
-    assert (await repository.repo_query("SELECT n FROM counter"))[0]["n"] == 5
+    async with repository.db_connection() as db:
+        sent = asyncio.create_task(
+            db.query("RETURN sleep(200ms); UPDATE counter:one SET n = 1")
+        )
+        await asyncio.sleep(0.05)
+        sent.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await sent
+        assert await db.query("SELECT VALUE n FROM counter") == [1]
 
 
 @pytest.mark.asyncio
@@ -148,9 +168,61 @@ async def test_a_job_waiting_for_its_turn_is_started_once(database, monkeypatch)
         worker.cancel()
 
 
-def test_a_failure_in_the_helper_thread_reaches_the_caller():
+@pytest.mark.asyncio
+async def test_a_job_that_cannot_begin_fails_once(database, monkeypatch):
+    monkeypatch.setattr(embedded_worker, "JOB_CHECK_SECONDS", 0.05)
+    tries = []
+
+    async def broken(job_id, *_):
+        tries.append(job_id)
+        raise ValueError("no such command")
+
+    monkeypatch.setattr(
+        "surreal_commands.core.worker.execute_command_with_semaphore", broken
+    )
+    job = submit_command("embedded_test", "echo", {"text": "a"})
+    worker = asyncio.create_task(embedded_worker._listen_in_process(1))
+    try:
+        await asyncio.sleep(0.5)
+    finally:
+        worker.cancel()
+    assert len(tries) == 1
+    [row] = await repository.repo_query(f"SELECT * FROM {job}")
+    assert (row["status"], row["error_message"]) == ("failed", "no such command")
+
+
+@pytest.mark.asyncio
+async def test_a_failed_look_for_jobs_leaves_the_running_ones_alone(
+    database, monkeypatch
+):
+    monkeypatch.setattr(embedded_worker, "JOB_CHECK_SECONDS", 0.05)
+    done = asyncio.Event()
+
+    async def slow(*_):
+        await asyncio.sleep(0.3)
+        done.set()
+
+    monkeypatch.setattr(
+        "surreal_commands.core.worker.execute_command_with_semaphore", slow
+    )
+    submit_command("embedded_test", "echo", {"text": "a"})
+    worker = asyncio.create_task(embedded_worker._listen_in_process(1))
+    try:
+        await asyncio.sleep(0.15)
+
+        def unavailable():
+            raise RuntimeError("database is busy")
+
+        monkeypatch.setattr(embedded_worker, "db_connection", unavailable)
+        await asyncio.wait_for(done.wait(), 5)
+        assert not worker.done()
+    finally:
+        worker.cancel()
+
+
+def test_a_failure_in_the_database_thread_reaches_the_caller(database):
     async def fail():
         raise ValueError(threading.current_thread().name)
 
     with pytest.raises(ValueError, match="embedded-database"):
-        embedded.run_in_thread(fail)
+        embedded._engine(database).wait_for(fail)

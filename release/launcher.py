@@ -24,6 +24,7 @@ NOTEBOOK_PLUS_API_PORT (5055), NOTEBOOK_PLUS_DB_PORT (8000).
 
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import shutil
@@ -62,6 +63,7 @@ WINDOW_PACKAGES = (
     "  Debian/Ubuntu: sudo apt install python3-gi gir1.2-webkit2-4.1\n"
     "  Arch: sudo pacman -S python-gobject webkit2gtk-4.1"
 )
+RESTARTING = RUN_DIR / "restarting"  # there while `browser on|off` restarts it
 BROWSER_ACCESS = "NOTEBOOK_PLUS_BROWSER_ACCESS"
 UI_INDEX = APP / "frontend" / "out" / "index.html"
 LOCAL = urllib.request.build_opener(
@@ -92,6 +94,23 @@ def browser_access() -> bool:
     """Windows has no window of its own, so a browser always gets in there."""
     value = os.environ.get(BROWSER_ACCESS) or env_values().get(BROWSER_ACCESS, "")
     return WINDOWS or value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def browser_port_free() -> bool:
+    """Whether the browser port can be opened; says so if it can't."""
+    number = port("UI", 8502)
+    try:
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            probe.bind((HOST, number))
+        return True
+    except OSError as e:
+        print(
+            f"Browsers and phones can't reach {NAME}: port {number} is not free ({e}).\n"
+            f"To use another one, set NOTEBOOK_PLUS_UI_PORT in {ENV_FILE}.",
+            flush=True,
+        )
+        return False
 
 
 def set_env_value(key: str, value: str) -> None:
@@ -387,8 +406,8 @@ def start(background: bool) -> None:
     if WINDOWS:
         start_with_ports(base, values, api_env, background)
     else:
-        start_without_ports(api_env, background)
-    if browser_access():
+        browser = start_without_ports(api_env, background)
+    if WINDOWS or browser:
         print(f"\n{NAME} is running at http://localhost:{port('UI', 8502)}")
     else:
         print(f"\n{NAME} is running, in its own window only.")
@@ -397,14 +416,15 @@ def start(background: bool) -> None:
     )
 
 
-def start_without_ports(api_env: dict[str, str], background: bool) -> None:
-    """Linux: one process, with the database inside it, on a private socket."""
+def start_without_ports(api_env: dict[str, str], background: bool) -> bool:
+    """Linux: one process, with the database inside it, on a private socket.
+    True if browsers can reach it too."""
     if running("surrealdb"):  # started by a version that used ports
         stop()
     if running("api"):
         print("  api already running")
         wait_for_socket(300)
-        return
+        return browser_access()
     env = {
         # Write each change to the disk at once, and keep the engine's memory
         # small; it caches up to this many values.
@@ -416,17 +436,28 @@ def start_without_ports(api_env: dict[str, str], background: bool) -> None:
     env.pop("UI_PORT", None)
     prepare_database(env)
     env["API_SOCKET"] = str(choose_socket())
-    if browser_access():
+    # A taken port must not keep the window from opening.
+    browser = browser_access() and browser_port_free()
+    if browser:
         env["UI_PORT"] = str(port("UI", 8502))
     launch("api", [sys.executable, str(APP / "run_api.py")], APP, env, background)
     wait_for_socket(300)
+    return browser
 
 
 def database_needs_preparing(folder: Path) -> bool:
     """A quick look, so that a normal start doesn't load the code for it."""
-    store = folder / "notebook-plus.kv"
-    if not store.exists():
-        return (folder / "notebook-plus.db").exists() or any(folder.glob("*.before"))
+    store, old = folder / "notebook-plus.kv", folder / "notebook-plus.db"
+    if any(folder.glob("*.before")):
+        return True
+    if old.exists():  # already converted, or copied here since?
+        files = {f.name: f.stat().st_size for f in old.iterdir() if f.is_file()}
+        try:
+            converted = json.loads((folder / "notebook-plus.converted").read_text())
+        except (OSError, ValueError):
+            converted = None
+        if files != converted:
+            return True
     size = sum(f.stat().st_size for f in store.rglob("*") if f.is_file())
     return size >= 300_000_000  # COMPACT_MIN_BYTES; it decides the rest
 
@@ -526,13 +557,16 @@ def run_window() -> None:
             f"{WINDOW_PACKAGES}\n"
             "To use a browser instead: ./notebook-plus browser on"
         )
+    window = subprocess.Popen(
+        [SYSTEM_PYTHON, str(WINDOW)],
+        env={**os.environ, **{k: str(v) for k, v in WINDOW_SETTINGS.items()}},
+    )
     try:
-        subprocess.run(
-            [SYSTEM_PYTHON, str(WINDOW)],
-            env={**os.environ, **{k: str(v) for k, v in WINDOW_SETTINGS.items()}},
-        )
+        window.wait()
     except KeyboardInterrupt:
-        pass
+        # The window stops Notebook+ before it ends, if it started it.
+        window.terminate()
+        window.wait()
 
 
 def set_browser_access() -> None:
@@ -548,8 +582,14 @@ def set_browser_access() -> None:
     else:
         print(f"Browser access is off: {NAME} uses no network port.")
     if running("api"):
-        stop()
-        start(background=True)
+        RESTARTING.touch()  # so that a `run` elsewhere doesn't take it for a crash
+        try:
+            stop()
+            start(background=True)
+        finally:
+            RESTARTING.unlink(missing_ok=True)
+    elif choice == "on":
+        browser_port_free()
 
 
 def run() -> None:
@@ -569,11 +609,12 @@ def run() -> None:
         run_window()
         return
     try:
+        RESTARTING.unlink(missing_ok=True)  # left behind by a killed restart
         start(background=False)
         webbrowser.open(f"http://localhost:{port('UI', 8502)}")
         print(f"Close this window or press Ctrl+C to stop {NAME}.")
         names = ("surrealdb", "api") if WINDOWS else ("api",)
-        while all(running(n) for n in names):
+        while RESTARTING.exists() or all(running(n) for n in names):
             time.sleep(2)
         print("A part of Notebook+ stopped; see the logs in", LOG_DIR)
     except KeyboardInterrupt:

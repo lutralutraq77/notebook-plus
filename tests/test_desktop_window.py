@@ -5,6 +5,7 @@ GTK and WebKit are stand-ins here: they belong to the system's Python.
 
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler
 from importlib.machinery import SourceFileLoader
 from importlib.util import module_from_spec, spec_from_loader
@@ -45,7 +46,13 @@ def app(window, tmp_path):
 
     class Handler(BaseHTTPRequestHandler):
         def answer(self):
-            body = b""
+            if self.path == "/too-large":  # refused without reading it
+                self.send_response(413)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                self.close_connection = True
+                return
+            body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
             if self.headers.get("Transfer-Encoding") == "chunked":
                 while size := int(self.rfile.readline(), 16):
                     body += self.rfile.read(size)
@@ -80,7 +87,7 @@ def app(window, tmp_path):
     server.server_close()
 
 
-def ask(window, path, body=None, method="GET"):
+def ask(window, path, body=None, method="GET", length=None):
     """Send a page's request through the window; returns what it answered with."""
     answered = threading.Event()
     result: dict = {}
@@ -90,6 +97,7 @@ def ask(window, path, body=None, method="GET"):
     request.get_http_headers.return_value.foreach = lambda add: [
         add("Authorization", "Bearer x"),
         add("Origin", window.URL),
+        length and add("X-Body-Length", str(length)),
     ]
     pieces = [*(body or []), b""]
     stream = MagicMock()
@@ -136,6 +144,46 @@ def test_an_upload_arrives_whole(window, app):
     ask(window, "/api/sources", body=[b"first ", b"second"], method="POST")
     assert app[0][0] == "POST"
     assert app[0][3] == b"first second"
+
+
+def test_the_app_is_told_how_large_an_upload_is(window, app):
+    ask(window, "/api/sources", body=[b"first ", b"second"], method="POST", length=12)
+    _, _, headers, body = app[0]
+    assert body == b"first second"
+    assert headers["Content-Length"] == "12"
+    assert "Transfer-Encoding" not in headers
+
+
+def test_an_upload_refused_halfway_still_gets_its_answer(window, app):
+    ask(window, "/too-large", body=[b"x" * 1_000_000] * 20, method="POST")
+    answer = window.WebKit2.URISchemeResponse.new.return_value
+    assert answer.set_status.call_args.args[0] == 413
+
+
+def test_closing_the_window_while_it_starts_stops_the_start(
+    window, monkeypatch, tmp_path
+):
+    program = tmp_path / "notebook-plus"
+    program.write_text(
+        f'#!/bin/sh\necho $1 >> "{tmp_path}/calls"\n'
+        "if [ $1 = start ]; then sleep 30; fi\n"
+    )
+    program.chmod(0o755)
+    monkeypatch.setattr(window, "RUN", str(program))
+    app = window.NotebookApp.__new__(window.NotebookApp)
+    app.started_here, app.starting, app.starter = False, True, None
+    app.window, app.quit = MagicMock(), MagicMock()
+    starting = threading.Thread(target=app._start)
+    starting.start()
+    calls = tmp_path / "calls"
+    end = time.monotonic() + 10
+    while not calls.exists() and time.monotonic() < end:
+        time.sleep(0.02)
+    app.stop_and_quit()
+    starting.join(5)
+    assert not starting.is_alive()
+    assert calls.read_text().split() == ["start", "stop"]
+    assert app.quit.called
 
 
 def test_a_redirect_is_followed_by_the_page(window, app):

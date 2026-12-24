@@ -64,6 +64,8 @@ Run the setup check; it tells you what's wrong and how to fix it:
 uv run python scripts/setup_check.py
 ```
 
+The check needs a network port. With the Linux download bundle, run `./notebook-plus browser on` first and put `OPEN_NOTEBOOK_API=http://127.0.0.1:8502` in front of the command.
+
 | Message | Fix |
 |---|---|
 | "The Claude Code provider needs the claude-code extra" | `uv sync --extra claude-code`, then restart the API and the worker |

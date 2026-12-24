@@ -1,12 +1,20 @@
 """The download-and-run launcher: ports, start-up, log size and memory limits."""
 
 import importlib.util
+import json
+import os
+import shutil
+import signal
+import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 import pytest
+
+from open_notebook.database import embedded_store
 
 
 @pytest.fixture
@@ -47,6 +55,7 @@ def bundle(launcher, monkeypatch, tmp_path):
     monkeypatch.setattr(launcher, "RUN_DIR", data / "run")
     monkeypatch.setattr(launcher, "LOG_DIR", data / "logs")
     monkeypatch.setattr(launcher, "SOCKET_FILE", data / "run" / "socket")
+    monkeypatch.setattr(launcher, "RESTARTING", data / "run" / "restarting")
     monkeypatch.setattr(launcher, "ENV_FILE", tmp_path / ".env")
     monkeypatch.delenv(launcher.BROWSER_ACCESS, raising=False)
     monkeypatch.delenv("NOTEBOOK_PLUS_UI_PORT", raising=False)
@@ -108,6 +117,70 @@ def test_browser_access_opens_the_one_port_and_can_be_closed(
     assert bundle.ENV_FILE.stat().st_mode & 0o077 == 0
 
 
+@pytest.fixture
+def taken_port(monkeypatch):
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        monkeypatch.setenv("NOTEBOOK_PLUS_UI_PORT", str(other.getsockname()[1]))
+        yield other.getsockname()[1]
+
+
+def test_a_taken_browser_port_does_not_keep_the_app_from_starting(
+    bundle, launched, monkeypatch, capsys, taken_port
+):
+    monkeypatch.setenv(bundle.BROWSER_ACCESS, "true")
+    bundle.start(background=True)
+    assert "UI_PORT" not in launched["api"]
+    out = capsys.readouterr().out
+    assert f"port {taken_port} is not free" in out
+    assert "http://localhost" not in out
+
+
+def test_changing_browser_access_does_not_look_like_a_crash(bundle, monkeypatch):
+    """`run` in another terminal watches the program that gets replaced."""
+    seen = []
+    monkeypatch.setattr(bundle.sys, "argv", ["launcher.py", "browser", "off"])
+    monkeypatch.setattr(bundle, "running", lambda name: 1)
+    monkeypatch.setattr(bundle, "stop", lambda: seen.append(bundle.RESTARTING.exists()))
+    monkeypatch.setattr(
+        bundle, "start", lambda background: seen.append(bundle.RESTARTING.exists())
+    )
+    bundle.RUN_DIR.mkdir(parents=True)
+    bundle.set_browser_access()
+    assert seen == [True, True]
+    assert not bundle.RESTARTING.exists()
+
+
+def test_ctrl_c_waits_until_the_window_has_stopped_the_app(
+    bundle, monkeypatch, tmp_path
+):
+    window = tmp_path / "window.py"
+    window.write_text(
+        "import pathlib, signal, sys, time\n"
+        "def stop(*_):\n"
+        "    time.sleep(0.3)\n"
+        f"    pathlib.Path({str(tmp_path / 'stopped')!r}).touch()\n"
+        "    sys.exit()\n"
+        "signal.signal(signal.SIGTERM, stop)\n"
+        f"pathlib.Path({str(tmp_path / 'open')!r}).touch()\n"
+        "time.sleep(20)\n"
+    )
+    monkeypatch.setattr(bundle, "SYSTEM_PYTHON", sys.executable)
+    monkeypatch.setattr(bundle, "WINDOW", window)
+    monkeypatch.setattr(bundle, "can_open_window", lambda: True)
+
+    def press_ctrl_c():
+        end = time.monotonic() + 10
+        while not (tmp_path / "open").exists() and time.monotonic() < end:
+            time.sleep(0.02)
+        os.kill(os.getpid(), signal.SIGINT)
+
+    threading.Thread(target=press_ctrl_c).start()
+    bundle.run_window()
+    assert (tmp_path / "stopped").exists()
+
+
 def test_windows_keeps_its_ports_and_its_database_server(bundle, launched, monkeypatch):
     monkeypatch.setattr(bundle, "WINDOWS", True)
     bundle.start(background=True)
@@ -155,14 +228,19 @@ def test_only_old_or_large_databases_are_prepared(bundle, monkeypatch, tmp_path)
     assert not bundle.database_needs_preparing(folder)  # a new install
     (folder / "notebook-plus.db").mkdir()
     assert bundle.database_needs_preparing(folder)
+    (folder / "notebook-plus.db" / "CURRENT").write_text("old data")
     store = folder / "notebook-plus.kv"
     store.mkdir()
+    assert bundle.database_needs_preparing(folder)  # copied in after a first start
+    (folder / embedded_store.CONVERTED).write_text(
+        json.dumps(embedded_store.files_in(folder / "notebook-plus.db"))
+    )
     assert not bundle.database_needs_preparing(folder)
     with open(store / "log", "wb") as f:
         f.truncate(300_000_000)
     assert bundle.database_needs_preparing(folder)
     store.rename(folder / "notebook-plus.kv.before")  # cut off while tidying up
-    (folder / "notebook-plus.db").rmdir()
+    shutil.rmtree(folder / "notebook-plus.db")
     assert bundle.database_needs_preparing(folder)
 
 

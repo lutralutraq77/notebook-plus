@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, TextIO
 
@@ -33,6 +34,8 @@ from open_notebook.database.repository import (
 
 OLD_NAME = "notebook-plus.db"
 NAME = "notebook-plus.kv"
+CONVERTED = "notebook-plus.converted"  # which old files were converted
+USER_TABLES = ("notebook", "source", "note")
 BATCH = 50
 # Compact when the folder is this large and has grown this much since last time.
 COMPACT_MIN_BYTES = 300_000_000
@@ -45,6 +48,12 @@ class StoreError(RuntimeError):
 
 def folder_bytes(folder: Path) -> int:
     return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
+
+
+def files_in(folder: Path) -> Dict[str, int]:
+    """Names and sizes: enough to tell one old database from another, also
+    after copying it. The launcher compares the same (without this module)."""
+    return {f.name: f.stat().st_size for f in sorted(folder.iterdir()) if f.is_file()}
 
 
 async def _open(folder: Path) -> AsyncEmbeddedSurrealConnection:
@@ -229,7 +238,11 @@ def compact(folder: Path) -> None:
         copy.seek(0)
         _check(before, asyncio.run(_load(partial, copy)))
     folder.rename(before_swap)
-    partial.rename(folder)
+    try:
+        partial.rename(folder)
+    except OSError:
+        before_swap.rename(folder)
+        raise
     _remember_size(folder)
     shutil.rmtree(before_swap)
 
@@ -237,25 +250,64 @@ def compact(folder: Path) -> None:
 def _clean_up(folder: Path) -> None:
     """Undo a copy that was cut off."""
     before_swap = Path(f"{folder}.before")
+    partial = Path(f"{folder}.partial")
     if before_swap.exists():
-        if folder.exists():
+        if not partial.exists() and folder.exists():  # the swap was finished
             shutil.rmtree(before_swap)
         else:
+            if folder.exists():  # made by something else after the cut
+                _set_aside(folder)
             before_swap.rename(folder)
-    shutil.rmtree(f"{folder}.partial", ignore_errors=True)
+    shutil.rmtree(partial, ignore_errors=True)
+
+
+def _set_aside(folder: Path) -> Path:
+    aside = Path(f"{folder}.replaced-{time.time_ns()}")
+    folder.rename(aside)
+    return aside
+
+
+async def _has_notebooks(folder: Path) -> bool:
+    db = await _open(folder)
+    try:
+        counts = await _count_rows(db)
+    finally:
+        await db.close()
+    return any(counts.get(table) for table in USER_TABLES)
+
+
+def _is_converted(data: Path) -> bool:
+    try:
+        return json.loads((data / CONVERTED).read_text()) == files_in(data / OLD_NAME)
+    except (OSError, ValueError):
+        return False
+
+
+def _make_way(folder: Path, old: Path) -> None:
+    """Old notebooks arrived after this version was already used here."""
+    if asyncio.run(_has_notebooks(folder)):
+        raise StoreError(
+            f"There are two sets of notebooks in {folder.parent}: {folder.name}, in "
+            f"use now, and {old.name}, from an earlier version. Move {old.name} to "
+            f"another folder to keep the first, or {folder.name} to change to the second."
+        )
+    print(f"The empty database made before is now {_set_aside(folder).name}")
 
 
 def prepare(data: Path, program: Path) -> None:
     folder, old = data / NAME, data / OLD_NAME
     with lock_folder(folder):
         _clean_up(folder)
-        if not folder.exists():
-            if old.exists():
-                print("Moving your notebooks to the new database format, once.")
-                print("A large library can take several minutes.", flush=True)
-                rows = convert(program, old, folder)
-                print(f"Done: {rows} records. The old copy stays in {old}", flush=True)
-        elif needs_compacting(folder):
+        if old.exists() and not _is_converted(data):
+            if folder.exists():
+                _make_way(folder, old)
+            print("Moving your notebooks to the new database format, once.")
+            print("A large library can take several minutes.", flush=True)
+            rows = convert(program, old, folder)
+            # Reading the old files can change them a little, so note them now.
+            (data / CONVERTED).write_text(json.dumps(files_in(old)))
+            print(f"Done: {rows} records. The old copy stays in {old}", flush=True)
+        elif folder.exists() and needs_compacting(folder):
             print("Tidying up the database; this can take a few minutes.", flush=True)
             try:
                 compact(folder)
