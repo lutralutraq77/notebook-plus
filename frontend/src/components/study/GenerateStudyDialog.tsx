@@ -130,116 +130,121 @@ export function GenerateStudyDialog({
 
   return (
     <Dialog open={open} onOpenChange={o => !generate.isPending && onOpenChange(o)}>
-      <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl max-h-[92vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>{t('study.generateTitle')}</DialogTitle>
           <DialogDescription>{t('study.generateDescription')}</DialogDescription>
         </DialogHeader>
 
-        <fieldset className="space-y-2" disabled={generate.isPending}>
-          <legend className="text-sm font-medium mb-2">{t('study.whatToMake')}</legend>
-          {/* One choice across both lists: a study output or one of the user's transformations */}
-          <div className="space-y-3" role="radiogroup" aria-label={t('study.whatToMake')}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {STUDY_KINDS.map(k => (
-                <ChoiceButton
-                  key={k}
-                  icon={ICONS[k]}
-                  label={t(STUDY_KIND_LABEL_KEYS[k])}
-                  description={t(STUDY_KIND_DESCRIPTION_KEYS[k])}
-                  active={choice === k}
-                  onSelect={() => setChoice(k)}
-                />
-              ))}
-            </div>
-            <div className="flex items-center justify-between pt-1">
-              <span className="text-sm font-medium">{t('study.yourTransformations')}</span>
-              <button
-                type="button"
-                className="text-xs text-primary hover:underline"
-                onClick={() => {
-                  onOpenChange(false)
-                  router.push('/transformations')
-                }}
-              >
-                {t('study.manageTransformations')}
-              </button>
-            </div>
-            {ownTransformations.length === 0 ? (
-              <p className="text-xs text-muted-foreground">{t('study.noTransformationsHint')}</p>
-            ) : (
+        {/* Only the choices scroll, so Generate stays in view. A fieldset is never
+            narrower than its longest line unless told so (min-w-0): long source
+            titles made it wider than the dialog. The padding leaves room for focus rings. */}
+        <div className="-mx-1 min-h-0 flex-1 space-y-5 overflow-y-auto px-1 pb-1">
+          <fieldset className="min-w-0 space-y-2" disabled={generate.isPending}>
+            <legend className="text-sm font-medium mb-2">{t('study.whatToMake')}</legend>
+            {/* One choice across both lists: a study output or one of the user's transformations */}
+            <div className="space-y-3" role="radiogroup" aria-label={t('study.whatToMake')}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {ownTransformations.map(tr => (
+                {STUDY_KINDS.map(k => (
                   <ChoiceButton
-                    key={tr.id}
-                    icon={Shuffle}
-                    label={tr.title || tr.name}
-                    description={tr.description}
-                    active={choice === tr.id}
-                    onSelect={() => setChoice(tr.id)}
+                    key={k}
+                    icon={ICONS[k]}
+                    label={t(STUDY_KIND_LABEL_KEYS[k])}
+                    description={t(STUDY_KIND_DESCRIPTION_KEYS[k])}
+                    active={choice === k}
+                    onSelect={() => setChoice(k)}
                   />
                 ))}
               </div>
-            )}
-          </div>
-        </fieldset>
-
-        <fieldset className="space-y-2" disabled={generate.isPending}>
-          <div className="flex items-center justify-between">
-            <legend className="text-sm font-medium">{t('study.fromSources')}</legend>
-            <div className="flex items-center gap-3 text-xs">
-              <span className="text-muted-foreground">
-                {t('study.selectedCount', { selected: selectedCount, total: ready.length })}
-              </span>
-              <button type="button" className="text-primary hover:underline" onClick={() => setSelected(new Set(ready.map(s => s.id)))}>
-                {t('study.selectAll')}
-              </button>
-              <button type="button" className="text-primary hover:underline" onClick={() => setSelected(new Set())}>
-                {t('study.selectNone')}
-              </button>
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-sm font-medium">{t('study.yourTransformations')}</span>
+                <button
+                  type="button"
+                  className="text-xs text-primary hover:underline"
+                  onClick={() => {
+                    onOpenChange(false)
+                    router.push('/transformations')
+                  }}
+                >
+                  {t('study.manageTransformations')}
+                </button>
+              </div>
+              {ownTransformations.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t('study.noTransformationsHint')}</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {ownTransformations.map(tr => (
+                    <ChoiceButton
+                      key={tr.id}
+                      icon={Shuffle}
+                      label={tr.title || tr.name}
+                      description={tr.description}
+                      active={choice === tr.id}
+                      onSelect={() => setChoice(tr.id)}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-          {ready.length === 0 && (
-            <p className="text-sm text-muted-foreground">{t('study.noReadySources')}</p>
-          )}
-          {/* Sources that aren't processed can't be used yet, but can be opened */}
-          {sources.length > 0 && (
-            <ul className="max-h-56 overflow-y-auto rounded-md border divide-y">
-              {sources.map(source => {
-                const title = source.title || t('sources.untitledSource')
-                const usable = ready.includes(source)
-                return (
-                  <li key={source.id} className="flex items-center gap-2 pr-2 hover:bg-accent/40">
-                    <label
-                      className={cn(
-                        'flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-sm',
-                        usable ? 'cursor-pointer' : 'text-muted-foreground'
-                      )}
-                    >
-                      <Checkbox
-                        checked={usable && selected.has(source.id)}
-                        disabled={!usable}
-                        onCheckedChange={() => toggle(source.id)}
-                      />
-                      <span className="truncate">{title}</span>
-                    </label>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 shrink-0 text-xs"
-                      autoFocus={source.id === lastViewed}
-                      aria-label={`${t('sources.details')}: ${title}`}
-                      onClick={() => viewSource(source.id)}
-                    >
-                      {t('sources.details')}
-                    </Button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </fieldset>
+          </fieldset>
+
+          <fieldset className="min-w-0 space-y-2" disabled={generate.isPending}>
+            <div className="flex items-center justify-between">
+              <legend className="text-sm font-medium">{t('study.fromSources')}</legend>
+              <div className="flex items-center gap-3 text-xs">
+                <span className="text-muted-foreground">
+                  {t('study.selectedCount', { selected: selectedCount, total: ready.length })}
+                </span>
+                <button type="button" className="text-primary hover:underline" onClick={() => setSelected(new Set(ready.map(s => s.id)))}>
+                  {t('study.selectAll')}
+                </button>
+                <button type="button" className="text-primary hover:underline" onClick={() => setSelected(new Set())}>
+                  {t('study.selectNone')}
+                </button>
+              </div>
+            </div>
+            {ready.length === 0 && (
+              <p className="text-sm text-muted-foreground">{t('study.noReadySources')}</p>
+            )}
+            {/* Sources that aren't processed can't be used yet, but can be opened */}
+            {sources.length > 0 && (
+              <ul className="max-h-56 overflow-y-auto rounded-md border divide-y">
+                {sources.map(source => {
+                  const title = source.title || t('sources.untitledSource')
+                  const usable = ready.includes(source)
+                  return (
+                    <li key={source.id} className="flex items-center gap-2 pr-2 hover:bg-accent/40">
+                      <label
+                        className={cn(
+                          'flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-sm',
+                          usable ? 'cursor-pointer' : 'text-muted-foreground'
+                        )}
+                      >
+                        <Checkbox
+                          checked={usable && selected.has(source.id)}
+                          disabled={!usable}
+                          onCheckedChange={() => toggle(source.id)}
+                        />
+                        <span className="truncate">{title}</span>
+                      </label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 shrink-0 text-xs"
+                        autoFocus={source.id === lastViewed}
+                        aria-label={`${t('sources.details')}: ${title}`}
+                        onClick={() => viewSource(source.id)}
+                      >
+                        {t('sources.details')}
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </fieldset>
+        </div>
 
         <DialogFooter className="gap-2 sm:items-center">
           {generate.isPending && (
