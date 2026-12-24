@@ -110,4 +110,16 @@ describe('GenerateStudyDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'sources.details: Lecture 4' }))
     expect(screen.getByTestId('source-detail')).toHaveTextContent('source:a')
   })
+
+  // No layout in jsdom, so this checks the classes that keep it from being cut off.
+  it('lets long source titles shorten, and keeps Generate out of the part that scrolls', () => {
+    renderDialog(vi.fn(), [{ ...sources[0], title: 'From the implicit function theorem to differential manifolds '.repeat(4) }])
+    const groups = [...screen.getByRole('dialog').querySelectorAll('fieldset')]
+    expect(groups).toHaveLength(2)
+    groups.forEach((group) => expect(group).toHaveClass('min-w-0'))
+
+    const scroller = groups[0].closest('.overflow-y-auto')
+    expect(scroller).toContainElement(groups[1])
+    expect(scroller).not.toContainElement(screen.getByRole('button', { name: /study.generate$/ }))
+  })
 })
