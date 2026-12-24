@@ -36,7 +36,9 @@ apiClient.interceptors.request.use(async (config) => {
   // Set the base URL dynamically from runtime config
   if (!config.baseURL) {
     const apiUrl = await getApiUrl()
-    config.baseURL = `${apiUrl}/api`
+    // Paths the API hands out (such as an episode's audio_url) already start
+    // with /api. '/' keeps them on the page's own address, whatever its scheme.
+    config.baseURL = config.url?.startsWith('/api/') ? apiUrl || '/' : `${apiUrl}/api`
   }
 
   const token = getAuthToken()
