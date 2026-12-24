@@ -104,6 +104,24 @@ def sign_in_script(password):
     )
 
 
+# Tells the window, once, that the page has something to show: its layout is
+# there and its first content has loaded (or it is the sign-in form). Sends the
+# page's background colour along.
+READY_SCRIPT = """(() => {
+  const check = () => {
+    const main = document.querySelector('main');
+    const ready = main ? !main.querySelector('[data-testid="loading-spinner"]') : document.querySelector('form');
+    if (!ready) return false;
+    window.webkit.messageHandlers.ready.postMessage(getComputedStyle(document.body).backgroundColor);
+    return true;
+  };
+  if (check()) return;
+  const observer = new MutationObserver(() => { if (check()) observer.disconnect(); });
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+})();"""
+READY_TIMEOUT = 5  # seconds; then the page is shown as it is
+
+
 def script_pattern(url):
     """WebKit match pattern for the app's pages (patterns can't contain a port)."""
     parts = urllib.parse.urlsplit(url)
@@ -173,6 +191,7 @@ class NotebookWindow(Gtk.ApplicationWindow):
         super().__init__(application=app, title=TITLE)
         self.app = app
         self.pending_page = None  # a page to show once Open Notebook is up
+        self.ready_timer = 0  # set while a loading page waits behind the status page
         self.set_icon_name("notebook-plus")
         display = Gdk.Display.get_default()
         monitor = display.get_primary_monitor() or display.get_monitor(0)
@@ -246,6 +265,13 @@ class NotebookWindow(Gtk.ApplicationWindow):
                 WebKit2.UserContentInjectedFrames.TOP_FRAME,
                 WebKit2.UserScriptInjectionTime.START,
                 [script_pattern(URL)], None))
+        content.add_script(WebKit2.UserScript.new(
+            READY_SCRIPT,
+            WebKit2.UserContentInjectedFrames.TOP_FRAME,
+            WebKit2.UserScriptInjectionTime.END,
+            [script_pattern(URL)], None))
+        content.connect("script-message-received::ready", self.on_page_ready)
+        content.register_script_message_handler("ready")
         web = WebKit2.WebView(web_context=context, user_content_manager=content)
         settings = web.get_settings()
         settings.set_enable_developer_extras(bool(os.environ.get("EMBER_OPEN_NOTEBOOK_DEVTOOLS")))
@@ -261,16 +287,40 @@ class NotebookWindow(Gtk.ApplicationWindow):
         return web
 
     def show_notebook(self):
+        """Shows the page; a page that still has to load stays behind the
+        status page until it is drawn, so the window doesn't flash white."""
+        page = self.pending_page
+        if not page and self.web.get_uri() in (None, "", "about:blank"):
+            page = START_PAGE
+        self.pending_page = None
+        if not page:
+            self.reveal()
+            return
+        self.stop_waiting()
+        self.ready_timer = GLib.timeout_add_seconds(READY_TIMEOUT, self.reveal)
+        self.web.load_uri(page)
+
+    def on_page_ready(self, content, message):
+        colour = Gdk.RGBA()
+        if colour.parse(message.get_js_value().to_string()):
+            self.web.set_background_color(colour)  # instead of white between pages
+        if self.ready_timer:
+            self.reveal()
+
+    def stop_waiting(self):
+        if self.ready_timer:
+            GLib.source_remove(self.ready_timer)
+            self.ready_timer = 0
+
+    def reveal(self):
+        self.stop_waiting()
         self.spinner.stop()
-        if self.pending_page:
-            self.web.load_uri(self.pending_page)
-            self.pending_page = None
-        elif self.web.get_uri() in (None, "", "about:blank"):
-            self.web.load_uri(START_PAGE)
         self.stack.set_visible_child_name("web")
         self.web.grab_focus()
+        return False
 
     def show_status(self, headline, detail="", error=False):
+        self.stop_waiting()
         self.headline.set_text(headline)
         self.detail.set_text(detail)
         self.retry.set_visible(error)
@@ -447,6 +497,8 @@ class NotebookApp(Gtk.Application):
         self.do_activate()
         if fresh or self.starting or self.window.stack.get_visible_child_name() != "web":
             self.window.pending_page = page
+            if self.window.ready_timer:  # already up, first page still loading
+                self.window.show_notebook()
         else:
             self.window.web.load_uri(page)
 
