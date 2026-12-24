@@ -19,7 +19,9 @@ Whenever a user asks you a question, you need to identify the query context and 
 # CONTEXT
 
 The user has selected this context to help you with your response:
-
+{% if excerpts_notice %}
+{{excerpts_notice}}
+{% endif %}
 {{context}}
 {% endif %}
 

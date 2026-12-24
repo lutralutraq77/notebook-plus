@@ -27,7 +27,7 @@ Not good for: questions across hundreds of sources (context gets too large) or f
 
 ## Source Chat - Talk to One Source
 
-Each source has its own chat on its page. It always uses that source's text and insights, so there is nothing to configure. Long sources are truncated to fit about 50,000 tokens.
+Each source has its own chat on its page. It always uses that source's text and insights, so there is nothing to configure. For sources over about 50,000 tokens, the chat reads the passages that match your question.
 
 ## Ask - One Question Across Everything
 

@@ -14,7 +14,7 @@ Ask searched only with `vector_search`, so the API and the search page refused t
 **When no default embedding model is set, Ask uses keyword search.** `resolve_search_mode()` in `open_notebook/graphs/ask.py` chooses once per question, in the strategy stage:
 
 - The strategy prompt (`prompts/ask/entry.jinja`) gets `keyword_search` and, when it is true, tells the model that searches match words, not meaning: one to three words per term, synonyms and abbreviations as separate searches.
-- Each search calls `keyword_passage_search()` (`open_notebook/domain/notebook.py`): `text_search` for the ranking, one query for the hits' text, then `best_passages()` (`open_notebook/utils/keyword_passages.py`) keeps the chunks (same chunker as embedding) with the most distinct search words. Rows have the shape Ask already reads from `vector_search`.
+- Each search calls `keyword_passage_search()` (`open_notebook/domain/notebook.py`): `text_search` for the ranking, one query for the hits' text, then `best_passages()` (`open_notebook/utils/keyword_passages.py`) keeps the chunks (same chunker as embedding) with the most distinct search words (ranked by BM25 since [ADR-022](ADR-022-excerpts-for-long-chat-context.md)). Rows have the shape Ask already reads from `vector_search`.
 - The API's embedding-model checks for `/search/ask` and `/search/ask/simple` are removed, and the search page shows a note instead of blocking Ask.
 
 With an embedding model set, nothing changes.

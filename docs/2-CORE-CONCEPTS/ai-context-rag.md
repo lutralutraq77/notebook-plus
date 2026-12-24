@@ -38,7 +38,7 @@ How to change it is described in [Chat Effectively](../3-USER-GUIDE/chat-effecti
 
 ---
 
-## Chat: Full Content, No Retrieval
+## Chat: Full Content While It Fits
 
 When you send a message in notebook Chat, Open Notebook builds one prompt from:
 
@@ -46,13 +46,15 @@ When you send a message in notebook Chat, Open Notebook builds one prompt from:
 2. every source and note in context, at its context level,
 3. the conversation so far, and your new message.
 
-There is no search step: the model sees all of the selected content every time. This is why Chat is good for reading closely and comparing a few sources, and why large selections get expensive.
+While the content fits, there is no search step: the model sees all of the selected content every time. This is why Chat is good for reading closely and comparing a few sources, and why large selections get expensive.
 
 The model is your **Chat Model** default, or the model you picked for that chat session. If the prompt is larger than about 105,000 tokens, Open Notebook switches to the **Large Context Model** default instead (or the Chat Model if none is set), even if you picked a model for the session.
 
+**When it doesn't fit,** the model writes a few word searches for your question, and only the matching passages are sent, with a note to the model that it isn't seeing the full text. This works without an embedding model. The limits are in [Long documents](../3-USER-GUIDE/chat-effectively.md#long-documents).
+
 ### Source Chat
 
-Opening a source and using its chat (**Chat with Sources** on the source view) is a separate chat about that single source. It sends the source's full text and its insights, trimmed to fit a budget of about 50,000 tokens. Longer sources are truncated, with a notice to the model that the text was cut.
+Opening a source and using its chat (**Chat with Sources** on the source view) is a separate chat about that single source. It sends the source's full text and its insights, up to about 50,000 tokens. Of longer sources it sends the passages that match your question, as above.
 
 ---
 
