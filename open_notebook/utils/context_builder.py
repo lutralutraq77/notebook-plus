@@ -17,7 +17,7 @@ the frontend — do not change it here.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, Optional, Tuple
 
 from loguru import logger
 
@@ -360,7 +360,9 @@ async def build_notebook_context(
 
 
 async def build_source_context(
-    source_id: str, max_tokens: Optional[int] = None
+    source_id: str,
+    max_tokens: Optional[int] = None,
+    shorten: Optional[Callable[[str, int], Awaitable[str]]] = None,
 ) -> Dict[str, Any]:
     """Assemble a single source's full text plus its insights.
 
@@ -370,6 +372,10 @@ async def build_source_context(
     share is reserved for insights and the source is explicitly truncated into
     the remaining space instead of being dropped.
 
+    ``shorten(text, max_tokens)`` chooses what to keep of a source that is too
+    long, for example the passages that match a question. Without it, or when it
+    returns nothing or too much, the source's beginning is kept.
+
     Returns a dict with "sources", "notes" (always empty), "insights",
     "total_tokens", "total_items" and per-type counts in "metadata".
     """
@@ -377,6 +383,7 @@ async def build_source_context(
         sources: list = []
         insights: list = []
         source_truncated = False
+        source_shortened = False
         source_text_status = "not_found"
 
         try:
@@ -440,20 +447,40 @@ async def build_source_context(
                     insights.append(insight_content)
 
                 full_text = source_context.get("full_text")
-                encoded_source = (
-                    encoding.encode(full_text, disallowed_special=())
-                    if encoding is not None and isinstance(full_text, str)
-                    else None
-                )
+                shortened: Optional[Dict[str, Any]] = None
+                if shorten is not None and isinstance(full_text, str):
+                    room = max_tokens - _rendered_source_context_tokens(
+                        {**source_context, "full_text": ""}, insights, encoding
+                    )
+                    shortened = {
+                        **source_context,
+                        "full_text": await shorten(full_text, room),
+                    }
+                if (
+                    shortened is not None
+                    and shortened["full_text"].strip()
+                    and _rendered_source_context_tokens(shortened, insights, encoding)
+                    <= max_tokens
+                ):
+                    budgeted_source = shortened
+                    source_shortened = True
+                else:
+                    encoded_source = (
+                        encoding.encode(full_text, disallowed_special=())
+                        if encoding is not None and isinstance(full_text, str)
+                        else None
+                    )
 
-                budgeted_source, source_truncated = _truncate_source_to_token_budget(
-                    source_context,
-                    max_tokens,
-                    insights,
-                    encoding=encoding,
-                    source_tokens=encoded_source,
-                    source_is_over_budget=True,
-                )
+                    budgeted_source, source_truncated = (
+                        _truncate_source_to_token_budget(
+                            source_context,
+                            max_tokens,
+                            insights,
+                            encoding=encoding,
+                            source_tokens=encoded_source,
+                            source_is_over_budget=True,
+                        )
+                    )
             else:
                 for insight_content in insight_items:
                     candidate_insights = [*insights, insight_content]
@@ -474,7 +501,11 @@ async def build_source_context(
                 full_text = budgeted_source.get("full_text")
                 if isinstance(full_text, str) and full_text.strip():
                     source_text_status = (
-                        "truncated" if source_truncated else "available"
+                        "excerpts"
+                        if source_shortened
+                        else "truncated"
+                        if source_truncated
+                        else "available"
                     )
                 else:
                     source_text_status = "missing"
