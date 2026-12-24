@@ -37,7 +37,6 @@ interface SourceCardProps {
   onRetry?: (sourceId: string) => void
   onRefreshContent?: (sourceId: string) => void
   onRemoveFromNotebook?: (sourceId: string) => void
-  onClick?: (sourceId: string) => void
   onRefresh?: () => void
   className?: string
   showRemoveFromNotebook?: boolean
@@ -109,7 +108,6 @@ function getSourceType(source: SourceListResponse): 'link' | 'upload' | 'text' {
 
 function SourceCardImpl({
   source,
-  onClick,
   onDelete,
   onRetry,
   onRefreshContent,
@@ -229,12 +227,6 @@ function SourceCardImpl({
     }
   }
 
-  const handleCardClick = () => {
-    if (onClick) {
-      onClick(source.id)
-    }
-  }
-
   const isProcessing: boolean = currentStatus === 'new' || currentStatus === 'running' || currentStatus === 'queued'
   const isFailed: boolean = currentStatus === 'failed'
   const isCompleted: boolean = currentStatus === 'completed'
@@ -242,10 +234,9 @@ function SourceCardImpl({
   return (
     <Card
       className={cn(
-        'gap-0 rounded-md py-2.5 transition-colors duration-150 shadow-none hover:bg-foreground/[0.03] group relative cursor-pointer border',
+        'gap-0 rounded-md py-2.5 shadow-none group relative border',
         className
       )}
-      onClick={handleCardClick}
     >
       <CardContent className="px-3 py-1">
         {/* Header with status indicator */}
@@ -337,7 +328,6 @@ function SourceCardImpl({
                   variant="ghost"
                   size="sm"
                   className="h-7 w-7 p-0 text-muted-foreground"
-                  onClick={(e) => e.stopPropagation()}
                   aria-label={t('common.actions')}
                 >
                   <EllipsisVertical className="h-4 w-4" />
@@ -347,10 +337,7 @@ function SourceCardImpl({
               {showRemoveFromNotebook && (
                 <>
                   <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleRemoveFromNotebook()
-                    }}
+                    onClick={handleRemoveFromNotebook}
                     disabled={!onRemoveFromNotebook}
                   >
                     <Unlink className="h-4 w-4 mr-2" />
@@ -363,10 +350,7 @@ function SourceCardImpl({
               {sourceType === 'link' && isCompleted && onRefreshContent && (
                 <>
                   <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleRefreshContent()
-                    }}
+                    onClick={handleRefreshContent}
                   >
                     <RefreshCw className="h-4 w-4 mr-2" />
                     {t('sources.refreshContent')}
@@ -376,10 +360,7 @@ function SourceCardImpl({
               )}
 
               <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation()
-                  handleDelete()
-                }}
+                onClick={handleDelete}
                 disabled={!onDelete}
                 className="text-destructive focus:text-destructive"
               >
@@ -397,10 +378,7 @@ function SourceCardImpl({
             <Button
               variant="default"
               size="sm"
-              onClick={(e) => {
-                e.stopPropagation()
-                handleRetry()
-              }}
+              onClick={handleRetry}
               disabled={!onRetry}
               className="h-7 text-xs"
             >
