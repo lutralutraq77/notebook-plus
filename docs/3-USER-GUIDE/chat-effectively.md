@@ -42,7 +42,21 @@ Things to know:
 - Use *Full content* for the few sources you are reading closely or quoting.
 - Use *Insights only* for background sources. It's much smaller and usually enough for orientation.
 - Exclude anything unrelated to the current question. Less noise gives better answers.
-- If the context is very large (over about 105,000 tokens), Open Notebook switches to your **Large Context Model**.
+- If the context is very large (over about 105,000 tokens), Open Notebook switches to your **Large Context Model**. If it is too long even for that, the chat reads the passages that fit your question instead ([Long documents](#long-documents)).
+
+### Long documents
+
+When the selected text is too long to send whole, the chat model first writes a few searches for your question. Notebook+ finds the passages that contain those words and sends only them, up to about 30,000 tokens. This needs no embedding model.
+
+| Chat | Sent whole up to |
+|------|------------------|
+| Notebook chat | About 170,000 tokens. With a **Large Context Model** set: as much as that model accepts |
+| Source chat | About 50,000 tokens |
+| Either, with an Ollama model | Three quarters of its [context window](../5-CONFIGURATION/ollama.md#context-window-num_ctx) |
+
+- **Use the document's own words.** The search matches words (and English word forms), not meaning. If the answer says it saw only parts of the document, ask again with a term the document uses.
+- **Each question searches again**, so a follow-up can reach other parts. It costs one extra short call to the model.
+- **"Summarize this"** gets insights and passages spread over the whole text, not every page. For a full summary, use sections of the document or a model with a larger window.
 
 ---
 
@@ -81,7 +95,7 @@ Under each AI answer:
 
 Each source also has its own chat. Open the source and click **Chat with Sources**: the source page shows the content on the left and the chat on the right, with its own sessions and model choice.
 
-Source chat always uses that source's full text and insights; there are no context levels. Long sources are truncated to fit about 50,000 tokens, so questions about the later parts of a very long document may not be answerable there; use notebook chat with the source at *Full content* instead (large contexts switch to your Large Context Model). **Save to note** is not available in source chat (the source isn't tied to one notebook); use **Copy to clipboard**.
+Source chat always uses that source's full text and insights; there are no context levels. For sources over about 50,000 tokens, it reads the passages that fit your question instead of the whole text ([Long documents](#long-documents)). **Save to note** is not available in source chat (the source isn't tied to one notebook); use **Copy to clipboard**.
 
 ---
 

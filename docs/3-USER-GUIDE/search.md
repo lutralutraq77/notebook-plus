@@ -71,7 +71,7 @@ The search results for your question appear below the answer. Click **Save to No
 ### Requirements
 
 - **A Chat Model** must be set. All three stages use the **Tools Model** by default, or the Chat Model when no Tools Model is set.
-- **An Embedding Model** lets Ask find passages by meaning. Without one, Ask uses keyword search and the model picks the keywords.
+- **An Embedding Model** lets Ask find passages by meaning. Without one, Ask uses keyword search and the model picks the keywords; from each long document it reads the passages that match best, with rare words counting more than common ones.
 - With an Embedding Model, Ask only sees **embedded** content (sources added with embedding enabled, notes and insights).
 
 ### Choosing models
