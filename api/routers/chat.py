@@ -32,6 +32,7 @@ from open_notebook.graphs.chat import graph as chat_graph
 from open_notebook.utils import token_count
 from open_notebook.utils.context_builder import build_notebook_context
 from open_notebook.utils.graph_utils import (
+    delete_thread,
     get_session_message_count,
     invoke_chat_turn,
 )
@@ -306,9 +307,10 @@ async def delete_session(session_id: str):
     """Delete a chat session."""
     try:
         # Get session (normalizes the ID and 404s if missing)
-        _full_session_id, session = await get_session_or_404(session_id)
+        full_session_id, session = await get_session_or_404(session_id)
 
         await session.delete()
+        await delete_thread(chat_graph, full_session_id)
 
         return SuccessResponse(success=True, message="Session deleted successfully")
     except NotFoundError:

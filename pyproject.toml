@@ -100,6 +100,11 @@ ignore = [
 ]
 
 [tool.uv]
+# pytubefix (YouTube fallback) would bring its own 200 MB Node.js; it uses the
+# one on PATH instead (open_notebook/utils/node_runtime.py).
+override-dependencies = [
+    "nodejs-wheel-binaries ; sys_platform == 'never'",
+]
 # Security floors for transitive runtime, notebook and development dependencies,
 # so a future resolution cannot select versions with known advisories again
 # (raised in #1404; originally proposed in #1389).

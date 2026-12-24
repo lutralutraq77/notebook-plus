@@ -24,7 +24,14 @@ class FakeTextEmbedding:
     created: list = []
     missing = False
 
-    def __init__(self, model_name, cache_dir=None, local_files_only=False):
+    def __init__(
+        self,
+        model_name,
+        cache_dir=None,
+        local_files_only=False,
+        enable_cpu_mem_arena=True,
+    ):
+        assert not enable_cpu_mem_arena  # the arena doubles the memory used
         FakeTextEmbedding.created.append((model_name, cache_dir, local_files_only))
         if local_files_only and FakeTextEmbedding.missing:
             raise ValueError("not downloaded")
@@ -44,7 +51,28 @@ def fake_fastembed(monkeypatch, tmp_path):
     monkeypatch.setattr(fastembed, "TextEmbedding", FakeTextEmbedding)
     monkeypatch.setattr(local_embedding, "_loaded", {})
     monkeypatch.setenv("OPEN_NOTEBOOK_EMBEDDING_MODELS_DIR", str(tmp_path / "models"))
-    return FakeTextEmbedding
+    yield FakeTextEmbedding
+    if local_embedding._unload_timer:
+        local_embedding._unload_timer.cancel()
+
+
+def test_an_idle_model_leaves_memory_and_loads_again(fake_fastembed, monkeypatch):
+    monkeypatch.setenv("OPEN_NOTEBOOK_EMBEDDING_IDLE_SECONDS", "0.05")
+    model = LocalEmbeddingModel(model_name="BAAI/bge-small-en-v1.5")
+    model.embed(["a"])
+    assert local_embedding._loaded
+    timer = local_embedding._unload_timer
+    assert timer is not None
+    timer.join(5)
+    assert not local_embedding._loaded
+    assert model.embed(["a"]) == [[0.0, 0.0, 0.0]]
+    assert len(fake_fastembed.created) == 2
+
+
+def test_idle_seconds_zero_keeps_the_model(fake_fastembed, monkeypatch):
+    monkeypatch.setenv("OPEN_NOTEBOOK_EMBEDDING_IDLE_SECONDS", "0")
+    LocalEmbeddingModel(model_name="BAAI/bge-small-en-v1.5").embed(["a"])
+    assert local_embedding._loaded and local_embedding._unload_timer is None
 
 
 def test_registry_declares_an_embedding_only_provider():

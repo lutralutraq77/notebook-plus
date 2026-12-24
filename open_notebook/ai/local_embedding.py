@@ -2,6 +2,7 @@
 Built-in local embeddings: small ONNX models run on the CPU through fastembed.
 
 The model downloads once into ``data/embedding-models`` and then works offline.
+It leaves memory after a few idle minutes and reloads in a fraction of a second.
 Any language model can be paired with it, since embeddings are a separate
 setting from chat (Claude Code and Codex cannot embed).
 
@@ -12,6 +13,8 @@ may be for that model; rebuilding re-chunks every source to fit.
 """
 
 import asyncio
+import ctypes
+import gc
 import os
 import threading
 from dataclasses import dataclass
@@ -63,8 +66,48 @@ _SPECIAL_TOKENS = 2
 # Texts per ONNX run: keeps peak memory near 0.5 GB on a laptop CPU.
 _BATCH_SIZE = 16
 
+_DEFAULT_IDLE_SECONDS = 300.0
+
 _loaded: Dict[str, Any] = {}
 _load_lock = threading.Lock()
+_unload_timer: Optional[threading.Timer] = None
+
+
+def idle_seconds() -> float:
+    """How long an unused model stays in memory; 0 keeps it loaded."""
+    raw = os.getenv("OPEN_NOTEBOOK_EMBEDDING_IDLE_SECONDS", "").strip()
+    try:
+        return max(0.0, float(raw)) if raw else _DEFAULT_IDLE_SECONDS
+    except ValueError:
+        return _DEFAULT_IDLE_SECONDS
+
+
+def unload_models() -> None:
+    """Drop loaded models. A run in progress keeps its own reference."""
+    with _load_lock:
+        if not _loaded:
+            return
+        _loaded.clear()
+    gc.collect()
+    try:
+        # glibc keeps freed memory for itself unless asked to return it.
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass  # not glibc (Windows, macOS, musl)
+    logger.debug("Local embedding model unloaded after being idle")
+
+
+def _restart_unload_timer() -> None:
+    global _unload_timer
+    with _load_lock:
+        if _unload_timer is not None:
+            _unload_timer.cancel()
+            _unload_timer = None
+        delay = idle_seconds()
+        if delay and _loaded:
+            _unload_timer = threading.Timer(delay, unload_models)
+            _unload_timer.daemon = True
+            _unload_timer.start()
 
 
 def models_dir() -> Path:
@@ -102,17 +145,21 @@ def _load(model_name: str) -> Any:
             ) from e
         cache = models_dir()
         cache.mkdir(parents=True, exist_ok=True)
+        # Without ONNX's memory arena, which holds on to its peak size: half the
+        # memory (250 instead of 490 MB with MiniLM) at the same speed.
+        options: Dict[str, Any] = {
+            "cache_dir": str(cache),
+            "enable_cpu_mem_arena": False,
+        }
         try:
             # Already downloaded: load without touching the network.
-            model = TextEmbedding(
-                model_name, cache_dir=str(cache), local_files_only=True
-            )
+            model = TextEmbedding(model_name, local_files_only=True, **options)
         except Exception:
             logger.info(
                 f"Downloading local embedding model {model_name} "
                 f"(~{LOCAL_MODELS[model_name].download_mb} MB, once) into {cache}"
             )
-            model = TextEmbedding(model_name, cache_dir=str(cache))
+            model = TextEmbedding(model_name, **options)
         _loaded[model_name] = model
         return model
 
@@ -136,10 +183,13 @@ class LocalEmbeddingModel(EmbeddingModel):
         if not texts:
             return []
         model = _load(self.get_model_name())
-        return [
-            [float(x) for x in vector]
-            for vector in model.embed(list(texts), batch_size=_BATCH_SIZE)
-        ]
+        try:
+            return [
+                [float(x) for x in vector]
+                for vector in model.embed(list(texts), batch_size=_BATCH_SIZE)
+            ]
+        finally:
+            _restart_unload_timer()
 
     async def aembed(self, texts: List[str], **kwargs: Any) -> List[List[float]]:
         # ONNX inference is CPU-bound; keep the event loop responsive.

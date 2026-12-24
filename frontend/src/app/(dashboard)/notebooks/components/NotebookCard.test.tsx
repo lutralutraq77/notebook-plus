@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createInstance } from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { resources } from '@/lib/locales'
+import { resources } from '@/lib/locales/all'
 import { NotebookResponse } from '@/lib/types/api'
 import { NotebookCard } from './NotebookCard'
 

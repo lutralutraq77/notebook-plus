@@ -13,6 +13,14 @@ const nextConfig: NextConfig = {
   // Enable standalone output for optimized Docker deployment
   output: "standalone",
 
+  // The app has no next/image, so the server needs no image optimizer (sharp
+  // and its native libraries, 47 MB).
+  images: { unoptimized: true },
+  outputFileTracingExcludes: {
+    "/*": ["node_modules/sharp/**", "node_modules/@img/**"],
+    "next-server": ["node_modules/sharp/**", "node_modules/@img/**"],
+  },
+
   ...(allowedDevOrigins && allowedDevOrigins.length > 0 ? { allowedDevOrigins } : {}),
 
   // Experimental features

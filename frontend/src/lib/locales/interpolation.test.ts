@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { createInstance } from 'i18next'
-import { resources } from './index'
+import { resources } from './all'
 
 // Mirrors the interpolation config in src/lib/i18n.ts
 const i18n = createInstance()

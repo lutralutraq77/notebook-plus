@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { resources } from './index'
+import { resources } from './all'
 
 describe('Source deletion notifications (#1471)', () => {
   it.each(Object.entries(resources))(

@@ -41,3 +41,4 @@ A downloaded model loads from disk without touching the network. A model that is
 | Variable | Meaning |
 |---|---|
 | `OPEN_NOTEBOOK_EMBEDDING_MODELS_DIR` | Where models are stored (default `data/embedding-models`) |
+| `OPEN_NOTEBOOK_EMBEDDING_IDLE_SECONDS` | Seconds an unused model stays in memory (default `300`; `0` keeps it loaded) |

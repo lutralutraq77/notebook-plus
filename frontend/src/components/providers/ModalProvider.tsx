@@ -1,9 +1,20 @@
 'use client'
 
+import dynamic from 'next/dynamic'
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
-import { NoteEditorDialog } from '@/app/(dashboard)/notebooks/components/NoteEditorDialog'
-import { SourceInsightDialog } from '@/components/sources/SourceInsightDialog'
-import { SourceDialog } from '@/components/sources/SourceDialog'
+import { useOpenedOnce } from '@/lib/hooks/use-opened-once'
+
+// Loaded when first opened: they bring the Markdown and maths renderers, which
+// pages without them don't need.
+const NoteEditorDialog = dynamic(() =>
+  import('@/app/(dashboard)/notebooks/components/NoteEditorDialog').then((m) => m.NoteEditorDialog)
+)
+const SourceInsightDialog = dynamic(() =>
+  import('@/components/sources/SourceInsightDialog').then((m) => m.SourceInsightDialog)
+)
+const SourceDialog = dynamic(() =>
+  import('@/components/sources/SourceDialog').then((m) => m.SourceDialog)
+)
 
 /**
  * Modal Provider Component
@@ -18,21 +29,24 @@ import { SourceDialog } from '@/components/sources/SourceDialog'
  */
 export function ModalProvider() {
   const { modalType, modalId, modalQuote, closeModal } = useModalManager()
+  const showSource = useOpenedOnce(modalType === 'source')
+  const showNote = useOpenedOnce(modalType === 'note')
+  const showInsight = useOpenedOnce(modalType === 'insight')
 
   return (
     <>
       {/* Source Modal */}
-      <SourceDialog
+      {showSource && <SourceDialog
         open={modalType === 'source'}
         onOpenChange={(open) => {
           if (!open) closeModal()
         }}
         sourceId={modalId}
         highlightQuote={modalQuote}
-      />
+      />}
 
       {/* Note Modal */}
-      <NoteEditorDialog
+      {showNote && <NoteEditorDialog
         open={modalType === 'note'}
         onOpenChange={(open) => {
           if (!open) closeModal()
@@ -40,16 +54,16 @@ export function ModalProvider() {
         notebookId="" // Will need to be fetched or handled in Phase 9
         note={modalId ? { id: modalId, title: null, content: null } : undefined}
         highlightQuote={modalQuote}
-      />
+      />}
 
       {/* Source Insight Modal */}
-      <SourceInsightDialog
+      {showInsight && <SourceInsightDialog
         open={modalType === 'insight'}
         onOpenChange={(open) => {
           if (!open) closeModal()
         }}
         insight={modalId ? { id: modalId, insight_type: '', content: '' } : undefined}
-      />
+      />}
     </>
   )
 }
