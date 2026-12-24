@@ -1,4 +1,4 @@
-"""SurrealDB inside this process: no server and no network port (ADR-022).
+"""SurrealDB inside this process: no server and no network port (ADR-023).
 
 Used when SURREAL_URL is ``surrealkv://<folder>``, as the Linux download bundle
 sets it. The engine ships with the ``surrealdb`` package. One process at a time

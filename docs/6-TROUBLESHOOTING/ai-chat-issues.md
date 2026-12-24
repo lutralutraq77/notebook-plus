@@ -81,7 +81,7 @@ The provider returned HTTP 429: too many requests, or the account is out of quot
 
 Full message: `Content too large for the selected model. Try using a smaller selection or a model with a larger context window.`
 
-**Cause:** the prompt (sources in context plus chat history) exceeds the model's context window.
+**Cause:** the prompt (sources in context plus chat history) exceeds the model's context window. The chats then try again with only the passages that match your question, so there this error means that even those don't fit, usually because of a long history. Transformations and study outputs always send the whole text.
 
 **Fix:**
 
@@ -89,7 +89,7 @@ Full message: `Content too large for the selected model. Try using a smaller sel
 - Use a model with a larger window. Open Notebook switches to the **Large Context Model** automatically when the content exceeds about 105,000 tokens, so assign a model with a large window to that role under Default Model Assignments.
 - Start a new chat session to drop a long history.
 
-**Ollama doesn't report this error.** When a prompt exceeds the credential's **Context Window (num_ctx)** (8192 tokens by default), Ollama silently drops the start of the prompt. Answers then ignore your sources or earlier messages. Raise **Context Window (num_ctx)** on the Ollama configuration in Manage → Models if your hardware allows; see [Ollama → Context window](../5-CONFIGURATION/ollama.md#context-window-num_ctx).
+**Ollama doesn't report this error.** When a prompt exceeds the credential's **Context Window (num_ctx)** (8192 tokens by default), Ollama silently drops the start of the prompt. Transformations then cover only the end of a document, and a long chat forgets its earlier messages. (The chats keep your sources inside the window by sending only matching passages.) Raise **Context Window (num_ctx)** on the Ollama configuration in Manage → Models if your hardware allows; see [Ollama → Context window](../5-CONFIGURATION/ollama.md#context-window-num_ctx).
 
 ### "The request payload is too large for the AI provider"
 

@@ -10,7 +10,7 @@ setups such as scripts/run-local.sh and the desktop app.
 Jobs run on their own event loop, so a slow job (a large PDF) doesn't block
 API requests. Off by default: Docker keeps its separate supervisord worker.
 
-With the database inside this process too (ADR-022), the worker is told about
+With the database inside this process too (ADR-023), the worker is told about
 new jobs directly instead of through a SurrealDB live query.
 """
 

@@ -1,8 +1,8 @@
-import asyncio
 import sqlite3
-from typing import Annotated, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional, Tuple
 
 from ai_prompter import Prompter
+from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -14,7 +14,8 @@ from open_notebook.ai.provision import provision_langchain_model
 from open_notebook.config import LANGGRAPH_CHECKPOINT_FILE
 from open_notebook.domain.notebook import Source, SourceInsight
 from open_notebook.exceptions import IncompleteGenerationError, OpenNotebookError
-from open_notebook.utils import clean_thinking_content
+from open_notebook.graphs import long_documents
+from open_notebook.utils import clean_thinking_content, token_count
 from open_notebook.utils.citations import (
     annotate_citations,
     quoted_citations_enabled,
@@ -23,9 +24,21 @@ from open_notebook.utils.context_builder import (
     build_source_context,
     format_source_context,
 )
-from open_notebook.utils.error_classifier import classify_error
+from open_notebook.utils.error_classifier import (
+    classify_error,
+    is_context_length_error,
+)
+from open_notebook.utils.excerpts import (
+    EXCERPTS_NOTICE,
+    LongText,
+    Searches,
+    pick_excerpts,
+)
 from open_notebook.utils.sync_bridge import run_sync
 from open_notebook.utils.text_utils import extract_text_content
+
+# Longer sources, with their insights, are sent as excerpts.
+MAX_SOURCE_TOKENS = 50_000
 
 
 class SourceChatState(TypedDict):
@@ -42,10 +55,10 @@ def _source_content_is_available(
     source_info: Dict,
     context_data: Dict,
 ) -> bool:
-    """Return whether source text, including a truncated prefix, is available."""
+    """Return whether source text, whole or in part, is available."""
     status = context_data.get("metadata", {}).get("source_text_status")
     if status is not None:
-        return status in {"available", "truncated"}
+        return status in {"available", "truncated", "excerpts"}
     full_text = source_info.get("full_text")
     return isinstance(full_text, str) and bool(full_text.strip())
 
@@ -71,43 +84,10 @@ def call_model_with_source_context(
         raise error_class(user_message) from e
 
 
-def _call_model_with_source_context_inner(
-    state: SourceChatState, config: RunnableConfig
-) -> dict:
-    source_id = state.get("source_id")
-    if not source_id:
-        raise ValueError("source_id is required in state")
-
-    # Build source context using build_source_context (run async code in new loop)
-    def build_context():
-        """Build context in a new event loop"""
-        new_loop = asyncio.new_event_loop()
-        try:
-            asyncio.set_event_loop(new_loop)
-            return new_loop.run_until_complete(
-                build_source_context(
-                    source_id=source_id,
-                    max_tokens=50000,  # Reasonable limit for source context
-                )
-            )
-        finally:
-            new_loop.close()
-            asyncio.set_event_loop(None)
-
-    # Get the built context
-    try:
-        # Try to get the current event loop
-        asyncio.get_running_loop()
-        # If we're in an event loop, run in a thread with a new loop
-        import concurrent.futures
-
-        with concurrent.futures.ThreadPoolExecutor() as executor:
-            future = executor.submit(build_context)
-            context_data = future.result()
-    except RuntimeError:
-        # No event loop running, safe to create a new one
-        context_data = build_context()
-
+def _build_prompt(
+    state: SourceChatState, context_data: Dict, quote_citations: bool
+) -> Tuple[list, Dict[str, Any]]:
+    """The messages to send for this context, and the state to save with them."""
     # Extract source and insights from context
     source = None
     insights = []
@@ -149,53 +129,87 @@ def _call_model_with_source_context_inner(
     }
 
     # Apply the source_chat prompt template
-    quote_citations = run_sync(quoted_citations_enabled)
+    excerpts = context_data.get("metadata", {}).get("source_text_status") == "excerpts"
     system_prompt = Prompter(prompt_template="source_chat/system").render(
-        data={**prompt_data, "quote_citations": quote_citations}
+        data={
+            **prompt_data,
+            "quote_citations": quote_citations,
+            "excerpts_notice": EXCERPTS_NOTICE if excerpts else None,
+        }
     )
     payload = [SystemMessage(content=system_prompt)] + state.get("messages", [])
+    return payload, {
+        "source": source,
+        "insights": insights,
+        "context": formatted_context,
+        "context_indicators": context_indicators,
+    }
 
-    # Handle async model provisioning from sync context
-    def run_in_new_loop():
-        """Run the async function in a new event loop"""
-        new_loop = asyncio.new_event_loop()
-        try:
-            asyncio.set_event_loop(new_loop)
-            return new_loop.run_until_complete(
-                provision_langchain_model(
-                    str(payload),
-                    config.get("configurable", {}).get("model_id")
-                    or state.get("model_override"),
-                    "chat",
-                    max_tokens=8192,
-                )
-            )
-        finally:
-            new_loop.close()
-            asyncio.set_event_loop(None)
 
-    try:
-        # Try to get the current event loop
-        asyncio.get_running_loop()
-        # If we're in an event loop, run in a thread with a new loop
-        import concurrent.futures
+def _call_model_with_source_context_inner(
+    state: SourceChatState, config: RunnableConfig
+) -> dict:
+    source_id = state.get("source_id")
+    if not source_id:
+        raise ValueError("source_id is required in state")
 
-        with concurrent.futures.ThreadPoolExecutor() as executor:
-            future = executor.submit(run_in_new_loop)
-            model = future.result()
-    except RuntimeError:
-        # No event loop running, safe to use asyncio.run()
-        model = asyncio.run(
-            provision_langchain_model(
-                str(payload),
-                config.get("configurable", {}).get("model_id")
-                or state.get("model_override"),
-                "chat",
-                max_tokens=8192,
+    model_id = config.get("configurable", {}).get("model_id") or state.get(
+        "model_override"
+    )
+    quote_citations = run_sync(quoted_citations_enabled)
+    searches: Optional[Searches] = None
+
+    def provision(payload: list) -> BaseChatModel:
+        return run_sync(
+            lambda: provision_langchain_model(
+                str(payload), model_id, "chat", max_tokens=8192
             )
         )
 
-    ai_message = model.invoke(payload)
+    async def shorten(text: str, max_tokens: int) -> str:
+        """The source's passages that match the question."""
+        nonlocal searches
+        if searches is None:
+            source = await Source.get(source_id)
+            searches = await long_documents.write_searches(
+                state.get("messages", []),
+                [source.title] if source.title else [],
+                model_id,
+            )
+        budget = min(max_tokens, long_documents.EXCERPT_TOKENS)
+        return pick_excerpts([LongText(text)], searches, budget)[0]
+
+    def ask(max_tokens: int) -> Tuple[Any, Dict[str, Any]]:
+        context_data = run_sync(
+            lambda: build_source_context(
+                source_id=source_id, max_tokens=max_tokens, shorten=shorten
+            )
+        )
+        payload, saved = _build_prompt(state, context_data, quote_citations)
+        return provision(payload).invoke(payload), saved
+
+    # Sent whole up to this size, or less if the model is known to read less.
+    max_tokens = MAX_SOURCE_TOKENS
+    without_context, _ = _build_prompt(state, {}, quote_citations)
+    window = long_documents.prompt_window(provision(without_context))
+    if window is not None:
+        room = window - token_count(str(without_context))
+        max_tokens = min(max_tokens, max(long_documents.MIN_EXCERPT_TOKENS, room))
+
+    # A model that refuses the prompt as too long gets less of the source.
+    retries = [
+        size
+        for size in (long_documents.EXCERPT_TOKENS, long_documents.SMALL_EXCERPT_TOKENS)
+        if size < max_tokens
+    ]
+    while True:
+        try:
+            ai_message, saved = ask(max_tokens)
+            break
+        except Exception as e:
+            if not retries or not is_context_length_error(e):
+                raise
+            max_tokens = retries.pop(0)
 
     # Clean thinking content from AI response (e.g., <think>...</think> tags)
     content = extract_text_content(ai_message.content)
@@ -211,14 +225,7 @@ def _call_model_with_source_context_inner(
         cleaned_content, _ = run_sync(lambda: annotate_citations(cleaned_content))
     cleaned_message = ai_message.model_copy(update={"content": cleaned_content})
 
-    # Update state with context information
-    return {
-        "messages": cleaned_message,
-        "source": source,
-        "insights": insights,
-        "context": formatted_context,
-        "context_indicators": context_indicators,
-    }
+    return {"messages": cleaned_message, **saved}
 
 
 def _format_source_context(context_data: Dict) -> str:

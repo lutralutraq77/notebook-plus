@@ -47,10 +47,12 @@ from open_notebook.config import DEFAULT_LLM_TIMEOUT_SECONDS
 from open_notebook.exceptions import (
     AuthenticationError,
     ConfigurationError,
+    ContextLengthExceededError,
     ExternalServiceError,
     NetworkError,
     RateLimitError,
 )
+from open_notebook.utils.error_classifier import classify_error
 from open_notebook.utils.sync_bridge import run_sync
 
 PROVIDER = "codex"
@@ -240,6 +242,10 @@ def plan_limit_error(detail: str = "") -> CodexPlanLimitError:
 def error_for(detail: str) -> Exception:
     """Map a Codex failure message to a typed Open Notebook error."""
     lower = (detail or "").lower()
+    # First: a token count in the message can contain "429" or "401".
+    error_class, message = classify_error(Exception(detail))
+    if error_class is ContextLengthExceededError:
+        return error_class(message)
     if (
         "usage limit" in lower
         or "rate limit" in lower

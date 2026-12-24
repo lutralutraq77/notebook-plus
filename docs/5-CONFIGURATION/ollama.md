@@ -115,7 +115,7 @@ Use `gemma3:12b`, not `gemma3`. If you remove a model from Ollama, remove it fro
 
 Ollama credentials have a **Context Window (num_ctx)** field. Empty means 8192 tokens, which runs on GPUs with about 8 GB of VRAM. It applies to every model used through that credential.
 
-Ollama doesn't return an error when a prompt is longer than the window: it drops the start of the prompt and answers anyway (its server log shows a `truncating input prompt` warning). Symptoms in Open Notebook are answers that ignore your sources, chats that forget earlier messages, and transformations of long documents that only cover the end.
+Ollama doesn't return an error when a prompt is longer than the window: it drops the start of the prompt and answers anyway (its server log shows a `truncating input prompt` warning). The chats avoid this for your sources: text that doesn't fit is replaced by the passages that match your question ([Long documents](../3-USER-GUIDE/chat-effectively.md#long-documents)). You can still see it as long chats that forget earlier messages, and transformations of long documents that only cover the end.
 
 To fix it, edit the Ollama credential in Manage → Models and raise **Context Window (num_ctx)**, for example to `32768`, if your hardware has the memory for it. If Ollama then runs out of memory or becomes very slow, lower it again or use a smaller model. Including fewer sources in chat context ("Insights only" instead of "Full content") also helps.
 

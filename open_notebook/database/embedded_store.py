@@ -1,4 +1,4 @@
-"""Prepare the in-process database's folder before the app opens it (ADR-022).
+"""Prepare the in-process database's folder before the app opens it (ADR-023).
 
     python -m open_notebook.database.embedded_store <data folder> <surreal program>
 

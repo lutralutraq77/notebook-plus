@@ -1,4 +1,4 @@
-"""The Linux window talks to the app over a socket file, not a port (ADR-022).
+"""The Linux window talks to the app over a socket file, not a port (ADR-023).
 
 GTK and WebKit are stand-ins here: they belong to the system's Python.
 """

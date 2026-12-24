@@ -8,7 +8,7 @@ serve both.
 
 With API_SOCKET set, it listens on that Unix socket instead of API_PORT, and on
 UI_PORT only if that is set too: the Linux desktop window needs no network port
-(ADR-022).
+(ADR-023).
 """
 
 import os

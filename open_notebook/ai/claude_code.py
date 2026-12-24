@@ -74,6 +74,7 @@ from open_notebook.exceptions import (
     NetworkError,
     RateLimitError,
 )
+from open_notebook.utils.error_classifier import classify_error
 from open_notebook.utils.sync_bridge import run_sync
 
 PROVIDER = "claude_code"
@@ -410,6 +411,10 @@ def _error_for(
         return ExternalServiceError(
             "Claude is temporarily unavailable. Please try again in a few minutes."
         )
+    if "prompt is too long" in detail_lower:
+        # Same class and message as every other provider's context-length error.
+        error_class, message = classify_error(Exception(detail))
+        return error_class(message)
     short = (detail or kind or "unknown error").strip()
     if len(short) > 300:
         short = short[:300] + "..."

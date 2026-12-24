@@ -1,4 +1,4 @@
-"""The database inside the app's own process (ADR-022)."""
+"""The database inside the app's own process (ADR-023)."""
 
 import asyncio
 import subprocess

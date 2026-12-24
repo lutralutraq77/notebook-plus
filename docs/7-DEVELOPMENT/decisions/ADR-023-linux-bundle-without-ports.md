@@ -1,4 +1,4 @@
-# ADR-022: The Linux bundle runs without network ports
+# ADR-023: The Linux bundle runs without network ports
 
 - **Status**: Accepted
 - **Date**: 2026-12-24

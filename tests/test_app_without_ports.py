@@ -1,4 +1,4 @@
-"""The whole app on a socket file, with its database inside it (ADR-022)."""
+"""The whole app on a socket file, with its database inside it (ADR-023)."""
 
 import http.client
 import os

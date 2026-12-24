@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Chat with documents of any length, with no embedding model needed.** When the selected text is too long to send whole, the chat model writes a few word searches for your question and Notebook+ sends it only the matching passages. See [Long documents](docs/3-USER-GUIDE/chat-effectively.md#long-documents).
+  - A source's own chat reaches the whole source; it used to read only about the first 50,000 tokens.
+  - Notebook chat no longer fails on contexts over about 170,000 tokens, or when the model refuses the prompt as too long. With a Large Context Model set, everything still goes to that model first.
+  - With Ollama, sources that don't fit the context window are no longer silently dropped.
 - **Download for Quiz.ai.** Quiz and flashcard notes, including existing ones, save as a `quizai/1` file that the Quiz.ai Android app imports, with the notebook as topic, sources and verified quotes. Formatting becomes plain text; a line under the button says when a set has formulas, which Quiz.ai shows as raw LaTeX. See [Study Outputs](docs/3-USER-GUIDE/study-outputs.md#quizai).
 - **Quizzes know what each question tests.** New quiz questions carry 1 to 3 concepts and the mistake behind each wrong option, and reuse the mistakes of the notebook's earlier quizzes so repeats can be counted. Both are optional: a model that gets them wrong still gives a working quiz.
 - **Quizzes ask how sure you are, and keep track of the mistakes that come back.** Rate each answer (guessing, fairly sure, certain) before you see whether it's right. Every answer is saved as you go, also when you stop halfway. Notes ⋮ → **Recurring mistakes** counts mistakes over all quizzes in the notebook, with the questions you missed; one moves to "Behind you" after 2 quiz runs without it, guesses not counted. Lucky guesses are listed for review with your score. See [Study Outputs](docs/3-USER-GUIDE/study-outputs.md#recurring-mistakes).
@@ -54,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `./notebook-plus browser on` opens one port (8502, on your computer only) for your phone or a browser; `browser off` closes it. It is off after upgrading, too. Ports 5055 and 8000 are gone.
   - The first start moves existing notebooks to the new database format, checks that every record arrived and keeps the old copy.
   - The window needs GTK 3 and WebKitGTK 4.1, also for a plain `./notebook-plus`, which used to open the browser. Its theme and layout choices start fresh once.
+- **Ask finds better passages without an embedding model.** Rare words now count more than common ones, and English word forms match each other: in a test of 500 questions on a 254,000-word text, the right passage was among the top three for 93% instead of 86%.
 - **PDFs are read many times faster, and more cleanly.** A 98-page test paper takes about 2.5 seconds instead of 25, and 40 MB of memory instead of over 1 GB.
   - Two-column pages are read one column at a time instead of line by line across both, small print keeps the spaces between its words, and Arabic comes out in the right order.
   - Tables with ruled lines are still added as Markdown after the page's text; frames around text and empty chart grids no longer are.

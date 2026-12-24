@@ -1,4 +1,4 @@
-"""Converting and compacting the in-process database's folder (ADR-022)."""
+"""Converting and compacting the in-process database's folder (ADR-023)."""
 
 import asyncio
 import json
