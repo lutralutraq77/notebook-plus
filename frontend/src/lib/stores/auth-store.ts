@@ -43,12 +43,13 @@ export const useAuthStore = create<AuthState>()(
           })
 
           const required = response.data.auth_enabled || false
-          set({ authRequired: required })
-
-          // If auth is not required, mark as authenticated
-          if (!required) {
-            set({ isAuthenticated: true, token: 'not-required' })
-          }
+          // If auth is not required, mark as authenticated. In one update:
+          // "not required, not signed in" would redirect to the sign-in page.
+          set(
+            required
+              ? { authRequired: true }
+              : { authRequired: false, isAuthenticated: true, token: 'not-required' }
+          )
 
           return required
         } catch (error) {
