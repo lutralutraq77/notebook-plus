@@ -30,6 +30,8 @@ SurrealDB ───────── :8000 ◄───────────
 
 The Docker image runs the API and worker under supervisord (`supervisord.conf`); the `-single` image also runs SurrealDB.
 
+The Linux download bundle is one process without network ports: the API with the worker and the database inside it, reached by its window over a Unix socket ([ADR-023](decisions/ADR-023-linux-bundle-without-ports.md)).
+
 ## Backend layout
 
 | Path | What lives there |

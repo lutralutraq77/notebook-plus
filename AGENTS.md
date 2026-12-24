@@ -23,6 +23,8 @@ Or all at once: `make start-all` (status: `make status`, stop: `make stop-all`).
 - Python lint/format/typecheck: `uv run ruff check . --fix` · `uv run ruff format .` · `uv run python -m mypy .`
 - Frontend (inside `frontend/`): `npm run lint` · `npm run test` · `npm run build`
 - CI runs `uv run ruff check .`, `uv run ruff format --check .`, mypy, pytest and, in `frontend/`, `npm run lint`, `npm run test:coverage` and `npm run build`; all must pass
+- Everything CI runs, in one command: `bash scripts/check.sh` (must pass before a change is done)
+- Test quality, before a change is done: `bash scripts/test-guard.sh` (flags weakened tests and new mocks) and `bash scripts/mutation.sh` (do the tests catch deliberate bugs in the changed files?). If a test or fixture looks wrong, write it up in `TEST_ISSUES.md` and ask; never edit, skip or weaken it to get a pass
 - Docker release: `make docker-release` (see `.github/RELEASE_PROCESS.md`)
 
 ## Hard rules

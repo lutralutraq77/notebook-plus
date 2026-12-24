@@ -130,3 +130,8 @@ constraint-dependencies = [
     "langgraph-sdk>=0.4.6",
     "opentelemetry-api>=1.45.1",
 ]
+
+[tool.mutmut]
+# For scripts/mutation.sh, which mutates only the files a change touches.
+paths_to_mutate = ["open_notebook/", "api/", "commands/", "run_api.py"]
+also_copy = ["open_notebook", "api", "commands", "prompts", "release", "frontend/src"]

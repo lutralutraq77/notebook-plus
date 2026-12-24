@@ -19,9 +19,9 @@ Notebook+ runs on your own computer: your sources, notes and chats stay with you
 Get the latest bundle from [Releases](https://github.com/lutralutraq77/notebook-plus/releases):
 
 - **Windows:** unzip `notebook-plus-…-windows-x64.zip` and double-click `Notebook+.cmd`.
-- **Linux:** unpack `notebook-plus-…-linux-x64.tar.gz` and run `./notebook-plus`. `./notebook-plus install-desktop` adds a Notebook+ window to your app menu.
+- **Linux:** unpack `notebook-plus-…-linux-x64.tar.gz` and run `./notebook-plus`. It opens in its own window (needs WebKitGTK 4.1); `./notebook-plus install-desktop` adds it to your app menu.
 
-The first start downloads Python and the app's packages (internet needed once) and creates your sign-in password, shown in the start window. Notebook+ then opens at http://localhost:8502. Everything listens on your computer only. See [release/README.txt](release/README.txt).
+The first start downloads Python and the app's packages (internet needed once) and creates your sign-in password. On Windows, Notebook+ then opens at http://localhost:8502, listening on your computer only. On Linux it uses no network port at all, unless you run `./notebook-plus browser on` for your phone or a browser. See [release/README.txt](release/README.txt).
 
 ## Run from source
 

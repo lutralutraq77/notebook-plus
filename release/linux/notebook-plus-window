@@ -7,6 +7,10 @@ already running, signs in with the password from the repository's .env, and show
 in a GTK window drawn by the system WebKit. Closing the window stops Open Notebook
 again, but only if this app started it.
 
+No network port is involved. The page's address is notebook-plus://app, and this
+window answers each of its requests by passing it to Notebook+ over a private
+socket file (app/data/run/socket says where it is).
+
 Downloads (Anki files, mind map images, slide exports) are saved to ~/Downloads.
 Links to other websites open in the default browser; Open Notebook's own pages
 (also in their http://localhost:8502 form) always stay in this window.
@@ -15,23 +19,26 @@ open-notebook:///some/path (the launcher's x-scheme-handler) opens that page her
 with OPEN_NOTEBOOK_DESKTOP_APP=true in the repository's .env, a browser on this
 computer is handed over to the app that way instead of showing Open Notebook.
 """
+import http.client
 import json
 import os
+import signal
+import socket
 import subprocess
 import sys
 import tempfile
 import threading
-import urllib.error
+import time
 import urllib.parse
-import urllib.request
 from pathlib import Path
 
 import gi
 
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
+gi.require_version("Soup", "3.0")
 gi.require_version("WebKit2", "4.1")
-from gi.repository import Gdk, Gio, GLib, Gtk, WebKit2  # noqa: E402
+from gi.repository import Gdk, Gio, GLib, Gtk, Soup, WebKit2  # noqa: E402
 
 sys.path.insert(0, str(Path.home() / ".local/lib"))
 try:
@@ -44,9 +51,11 @@ HOME = Path.home()
 BUNDLE = Path(__file__).resolve().parent.parent  # this file lives in <bundle>/linux/
 REPO = Path(os.environ.get("EMBER_OPEN_NOTEBOOK_DIR", BUNDLE / "app"))
 RUN = os.environ.get("EMBER_OPEN_NOTEBOOK_RUN", str(BUNDLE / "notebook-plus"))
-URL = os.environ.get("EMBER_OPEN_NOTEBOOK_URL", "http://127.0.0.1:8502").rstrip("/")
+PAGE_SCHEME = "notebook-plus"
+URL = f"{PAGE_SCHEME}://app"
 START_PAGE = URL + "/notebooks"
-API_HEALTH = os.environ.get("EMBER_OPEN_NOTEBOOK_API_HEALTH", "http://127.0.0.1:5055/health")
+SOCKET_FILE = REPO / "data" / "run" / "socket"
+RESTARTING = SOCKET_FILE.with_name("restarting")  # there while `browser on|off` restarts it
 APP_ID = os.environ.get("EMBER_OPEN_NOTEBOOK_APP_ID", "io.github.notebookplus")
 DATA = Path(os.environ.get("EMBER_OPEN_NOTEBOOK_DATA", HOME / ".local/share/notebook-plus"))
 DOWNLOADS = Path(
@@ -55,8 +64,7 @@ DOWNLOADS = Path(
     or HOME / "Downloads"
 )
 TITLE = "Notebook+"
-START_TIMEOUT = 900  # the first start after an update builds the interface
-LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never proxy localhost
+START_TIMEOUT = 3600  # the first start after an update can convert a large library
 
 
 def env_value(key):
@@ -72,20 +80,146 @@ def env_value(key):
     return value
 
 
-def answers(url):
-    """True when url answers with an HTTP status below 500."""
-    try:
-        with LOCAL.open(url, timeout=3) as response:
-            return response.status < 500
-    except urllib.error.HTTPError as error:
-        return error.code < 500
-    except Exception:
-        return False
+class AppConnection(http.client.HTTPConnection):
+    """HTTP to Notebook+ over its socket file."""
+
+    def __init__(self, timeout=None):
+        super().__init__("localhost", timeout=timeout)
+
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(SOCKET_FILE.read_text(encoding="utf-8"))
 
 
 def is_running():
-    """True when both the web interface and the API answer."""
-    return answers(URL + "/") and (not API_HEALTH or answers(API_HEALTH))
+    """True when Notebook+ answers."""
+    connection = AppConnection(timeout=3)
+    try:
+        connection.request("GET", "/health")
+        return connection.getresponse().status < 500
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
+# WebKitGTK crashes when it is asked for a request body that holds a file, so
+# the page turns such bodies into plain bytes before sending them. WebKitGTK
+# doesn't tell their length either, and Notebook+ needs it to refuse an upload
+# that is too large, so the page adds that too.
+PLAIN_BODIES_SCRIPT = """(() => {
+  const holdsFile = (body) => body instanceof FormData || body instanceof Blob;
+  const plain = async (body) => {
+    const encoded = new Response(body);
+    const bytes = new Uint8Array(await encoded.arrayBuffer());
+    return [bytes, encoded.headers.get('content-type')];
+  };
+  const fetch = window.fetch;
+  window.fetch = async (resource, options) => {
+    if (!options || !holdsFile(options.body)) return fetch(resource, options);
+    const [body, type] = await plain(options.body);
+    const headers = new Headers(options.headers);
+    if (type && !headers.has('content-type')) headers.set('content-type', type);
+    headers.set('x-body-length', body.length);
+    return fetch(resource, { ...options, body, headers });
+  };
+  const send = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function (body) {
+    if (!holdsFile(body)) return send.call(this, body);
+    plain(body).then(([bytes, type]) => {
+      if (this.readyState !== XMLHttpRequest.OPENED) return;  // aborted meanwhile
+      if (type) this.setRequestHeader('content-type', type);
+      this.setRequestHeader('x-body-length', bytes.length);
+      send.call(this, bytes);
+    }, () => this.dispatchEvent(new ProgressEvent('error')));
+  };
+})();"""
+
+# Set anew for the hop to Notebook+, or meaningless there.
+OWN_HEADERS = {"host", "origin", "connection", "content-length", "transfer-encoding", "accept-encoding"}
+
+
+LENGTH_HEADER = "x-body-length"  # see PLAIN_BODIES_SCRIPT
+
+
+def body_pieces(stream):
+    while True:
+        piece = stream.read_bytes(1 << 20, None).get_data()
+        if not piece:
+            return
+        yield piece
+
+
+def answer_page_request(request, on_unreachable):
+    """Pass one request of the page to Notebook+ and hand its reply back as it arrives."""
+    path = request.get_uri()[len(URL):].split("#", 1)[0] or "/"
+    method = request.get_http_method() or "GET"
+    headers = {}
+    sent = request.get_http_headers()
+    if sent:
+        sent.foreach(lambda name, value: headers.setdefault(name, value))
+    headers = {k: v for k, v in headers.items() if k.lower() not in OWN_HEADERS}
+    body = request.get_http_body()
+    for name in [name for name in headers if name.lower() == LENGTH_HEADER]:
+        headers["Content-Length"] = headers.pop(name)
+
+    def fail(message):
+        request.finish_error(GLib.Error(message))
+        on_unreachable()
+        return False
+
+    def reply(response, pipe):
+        length = response.getheader("Content-Length")
+        answer = WebKit2.URISchemeResponse.new(
+            Gio.UnixInputStream.new(pipe, True), int(length) if length else -1)
+        answer.set_status(response.status, response.reason)
+        received = Soup.MessageHeaders.new(Soup.MessageHeadersType.RESPONSE)
+        for name, value in response.getheaders():
+            if name.lower() not in ("connection", "transfer-encoding"):
+                received.append(name, value)
+        answer.set_http_headers(received)
+        answer.set_content_type(response.getheader("Content-Type") or "application/octet-stream")
+        request.finish_with_response(answer)
+        return False
+
+    def redirect(target):
+        # WebKit doesn't follow redirects here, so let the page do it.
+        page = f"<!doctype html><script>location.replace({json.dumps(target)})</script>".encode()
+        request.finish(Gio.MemoryInputStream.new_from_bytes(GLib.Bytes.new(page)), len(page), "text/html")
+        return False
+
+    def work():
+        connection = AppConnection()
+        try:
+            try:
+                connection.request(method, path, body=body_pieces(body) if body else None, headers=headers)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # an upload that is too large is refused before all of it is sent
+            response = connection.getresponse()
+        except (OSError, GLib.Error, http.client.HTTPException) as error:
+            connection.close()
+            GLib.idle_add(fail, str(error))
+            return
+        target = response.getheader("Location")
+        if target and response.status in (301, 302, 303, 307, 308):
+            connection.close()
+            GLib.idle_add(redirect, target)
+            return
+        reading, writing = os.pipe()
+        GLib.idle_add(reply, response, reading)
+        try:
+            with os.fdopen(writing, "wb", buffering=0) as pipe:
+                while piece := response.read1(65536):
+                    view = memoryview(piece)
+                    while view:
+                        view = view[pipe.write(view):]
+        except (OSError, http.client.HTTPException):
+            pass  # the page stopped listening, or Notebook+ stopped
+        finally:
+            connection.close()
+
+    threading.Thread(target=work, daemon=True).start()
 
 
 def sign_in_script(password):
@@ -123,7 +257,7 @@ READY_TIMEOUT = 5  # seconds; then the page is shown as it is
 
 
 def script_pattern(url):
-    """WebKit match pattern for the app's pages (patterns can't contain a port)."""
+    """WebKit match pattern for the app's pages."""
     parts = urllib.parse.urlsplit(url)
     return f"{parts.scheme}://{parts.hostname}/*"
 
@@ -163,17 +297,17 @@ def page_for(link):
 def as_ours(uri):
     """The app's own address for `uri`, or None if it belongs to another site.
 
-    http://localhost:8502/x and http://[::1]:8502/x are Open Notebook too (the
-    start script prints the localhost form); they become URL + /x so they open
-    in this window, signed in, and never in the browser.
+    http://localhost:8502/x and http://[::1]:8502/x are Notebook+ too (with
+    browser access on); they become URL + /x so they open in this window,
+    signed in, and never in the browser.
     """
     if uri == URL or uri.startswith(URL + "/"):
         return uri
     try:
-        ours, other = urllib.parse.urlsplit(URL), urllib.parse.urlsplit(uri)
-        if (other.scheme == ours.scheme and other.port == ours.port
-                and other.hostname in LOOPBACK and ours.hostname in LOOPBACK):
-            return urllib.parse.urlunsplit(other._replace(netloc=ours.netloc))
+        other = urllib.parse.urlsplit(uri)
+        port = int(env_value("NOTEBOOK_PLUS_UI_PORT") or 8502)
+        if other.scheme == "http" and other.port == port and other.hostname in LOOPBACK:
+            return urllib.parse.urlunsplit(other._replace(scheme=PAGE_SCHEME, netloc="app"))
     except ValueError:
         pass
     return None
@@ -257,7 +391,16 @@ class NotebookWindow(Gtk.ApplicationWindow):
             base_data_directory=str(DATA / "data"), base_cache_directory=str(DATA / "cache"))
         context = WebKit2.WebContext.new_with_website_data_manager(manager)
         context.connect("download-started", self.on_download)
+        context.register_uri_scheme(PAGE_SCHEME, lambda request: answer_page_request(request, self.check_server))
+        security = context.get_security_manager()
+        security.register_uri_scheme_as_secure(PAGE_SCHEME)  # clipboard and other modern features
+        security.register_uri_scheme_as_cors_enabled(PAGE_SCHEME)
         content = WebKit2.UserContentManager()
+        content.add_script(WebKit2.UserScript.new(
+            PLAIN_BODIES_SCRIPT,
+            WebKit2.UserContentInjectedFrames.TOP_FRAME,
+            WebKit2.UserScriptInjectionTime.START,
+            [script_pattern(URL)], None))
         password = env_value("OPEN_NOTEBOOK_PASSWORD")
         if password:
             content.add_script(WebKit2.UserScript.new(
@@ -280,7 +423,6 @@ class NotebookWindow(Gtk.ApplicationWindow):
         settings.set_user_agent_with_application_details(UA_APP, UA_VERSION)
         web.connect("decide-policy", self.on_policy)
         web.connect("create", self.on_create)
-        web.connect("load-failed", self.on_load_failed)
         web.connect("print", self.on_print)
         web.connect("notify::title", lambda view, _: self.set_title(
             TITLE if not view.get_title() or view.get_title() == TITLE else f"{view.get_title()} – {TITLE}"))
@@ -364,22 +506,20 @@ class NotebookWindow(Gtk.ApplicationWindow):
             open_externally(uri)
         return None  # never a second window
 
-    def on_load_failed(self, view, event, uri, error):
-        # Only a network failure can mean the server is gone; a load that
-        # became a download or was replaced by another one is fine.
-        if error.domain != GLib.quark_to_string(WebKit2.NetworkError.quark()):
-            return False
-        if error.code == WebKit2.NetworkError.CANCELLED or not uri.startswith(URL):
-            return False
-
+    def check_server(self):
+        """After a request that couldn't be passed on: is Notebook+ gone?"""
         def check():
+            end = time.monotonic() + 60
+            while RESTARTING.exists() and time.monotonic() < end:
+                time.sleep(0.25)
             if not is_running():
                 GLib.idle_add(self.server_gone)
 
         threading.Thread(target=check, daemon=True).start()
-        return False
 
     def server_gone(self):
+        if self.app.starting:
+            return False
         self.show_status(f"{TITLE} isn't answering",
                          "It may have stopped. Try again to start it.", error=True)
         self.app.server_lost()
@@ -479,9 +619,13 @@ class NotebookApp(Gtk.Application):
         self.window = None
         self.started_here = False
         self.starting = False
+        self.starter = None  # the running `notebook-plus start`
 
     def do_startup(self):
         Gtk.Application.do_startup(self)
+        # Ctrl+C, a closed terminal and logging out: close as the window would.
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, self.stop_and_quit)
         install_style()
 
     def do_activate(self):
@@ -514,18 +658,20 @@ class NotebookApp(Gtk.Application):
             GLib.idle_add(self._started, True, "")
             return
         GLib.idle_add(self.window.show_status, f"Starting {TITLE}…",
-                      "The first start after an update also builds the interface; that can take a couple of minutes.")
+                      "The first start after an update can take several minutes, while your notebooks "
+                      "move to the new database format.")
         try:
             # Output goes to a file, not a pipe: a server the script leaves
             # running could otherwise hold the pipe open and hang this wait.
             with tempfile.TemporaryFile("w+") as output:
-                result = subprocess.run(
+                self.starter = subprocess.Popen(
                     [RUN, "start"], cwd=REPO, stdin=subprocess.DEVNULL, stdout=output,
-                    stderr=subprocess.STDOUT, timeout=START_TIMEOUT, start_new_session=True)
+                    stderr=subprocess.STDOUT, start_new_session=True)
+                self.starter.wait(START_TIMEOUT)
                 output.seek(0)
                 lines = [line for line in output.read().splitlines() if line.strip()]
-            ok = result.returncode == 0 and is_running()
-            message = lines[-1].strip() if lines else ""
+            ok = self.starter.returncode == 0 and is_running()
+            message = "\n".join(lines[-2:])  # what went wrong, and what it means
         except (OSError, subprocess.TimeoutExpired) as error:
             ok, message = False, str(error)
         if ok:
@@ -546,7 +692,12 @@ class NotebookApp(Gtk.Application):
         self.started_here = False
 
     def stop_and_quit(self):
-        if self.started_here:
+        starter = self.starter
+        cut_off = starter is not None and starter.poll() is None
+        if cut_off:  # still starting; a conversion begins anew next time
+            os.killpg(starter.pid, signal.SIGTERM)
+            starter.wait()
+        if self.started_here or cut_off:
             try:
                 subprocess.run([RUN, "stop"], cwd=REPO, stdin=subprocess.DEVNULL,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -554,6 +705,7 @@ class NotebookApp(Gtk.Application):
             except (OSError, subprocess.TimeoutExpired) as error:
                 print(f"Could not stop Open Notebook: {error}", file=sys.stderr)
         self.quit()
+        return False
 
 
 def main():
