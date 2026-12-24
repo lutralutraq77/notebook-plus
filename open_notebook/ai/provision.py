@@ -8,6 +8,9 @@ from open_notebook.ai.models import model_manager
 from open_notebook.exceptions import ConfigurationError
 from open_notebook.utils import token_count
 
+# Longer prompts go to the Large Context Model.
+LARGE_CONTEXT_TOKENS = 105_000
+
 
 async def provision_langchain_model(
     content, model_id, default_type, **kwargs
@@ -22,7 +25,7 @@ async def provision_langchain_model(
     model = None
     selection_reason = ""
 
-    if tokens > 105_000:
+    if tokens > LARGE_CONTEXT_TOKENS:
         selection_reason = f"large_context (content has {tokens} tokens)"
         logger.debug(
             f"Using large context model because the content has {tokens} tokens"

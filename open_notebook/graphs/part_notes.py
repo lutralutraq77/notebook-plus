@@ -13,12 +13,13 @@ from typing import Any, List, Optional, Sequence
 
 from ai_prompter import Prompter
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableWithFallbacks
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from loguru import logger
 from surrealdb import RecordID
 
 from open_notebook.ai.models import model_manager
-from open_notebook.ai.provision import provision_langchain_model
+from open_notebook.ai.provision import LARGE_CONTEXT_TOKENS, provision_langchain_model
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.exceptions import (
     IncompleteGenerationError,
@@ -32,7 +33,7 @@ from open_notebook.graphs.long_documents import (
 )
 from open_notebook.utils import clean_thinking_content, token_count
 from open_notebook.utils.error_classifier import classify_error
-from open_notebook.utils.text_utils import extract_text_content
+from open_notebook.utils.text_utils import extract_text_content, reached_output_limit
 
 # Text read at once. Larger parts mean fewer calls but coarser notes.
 PART_TOKENS = 30_000
@@ -48,6 +49,8 @@ _MAX_ROUNDS = 4
 # What the instructions for taking notes add to a part.
 _INSTRUCTION_TOKENS = 700
 _WORDS_PER_TOKEN = 0.7
+# Joining texts can take a few more tokens than they have apart.
+_JOIN_TOKENS = 100
 # Raise when the instructions change, so kept notes are written again.
 _VERSION = "1"
 
@@ -86,10 +89,49 @@ async def room_for_documents(
     model = await provision_langchain_model(prompt, model_id, "transformation")
     if await prompt_fits(tokens, model):
         return None
-    # A shorter prompt can go to another model than the whole one (provision.py).
-    model = await provision_langchain_model("", model_id, "transformation")
-    window = prompt_window(model) or MAX_PROMPT_TOKENS
-    return max(MIN_TOKENS, window - other_tokens)
+    # The shortened prompt may go to another model than the whole one, and must
+    # fit the one it goes to (provision.py).
+    limit = await _short_prompt_window(model_id)
+    if limit is None or limit >= LARGE_CONTEXT_TOKENS:
+        limit = max(LARGE_CONTEXT_TOKENS, prompt_window(model) or MAX_PROMPT_TOKENS)
+    return max(MIN_TOKENS, limit - other_tokens - _JOIN_TOKENS)
+
+
+async def room_after_refusal(
+    text_tokens: int, other_tokens: int, model_id: Optional[str]
+) -> Optional[int]:
+    """Tokens of text to try after a model refused ``text_tokens`` as too long.
+
+    None when notes can't help, because the text is short already.
+    """
+    room = min(REFUSED_ROOM_TOKENS, text_tokens // 2)
+    if room < MIN_TOKENS:
+        return None
+    window = await _short_prompt_window(model_id)
+    if window is not None:
+        room = min(room, window - other_tokens - _JOIN_TOKENS)
+    return max(MIN_TOKENS, room)
+
+
+async def _short_prompt_window(model_id: Optional[str]) -> Optional[int]:
+    """The window, if known, of the model that gets prompts of ordinary length."""
+    return prompt_window(
+        await provision_langchain_model("", model_id, "transformation")
+    )
+
+
+def without_small_fallbacks(model: Any, tokens: int) -> Any:
+    """The model, without Fallback Models that would drop part of the prompt.
+
+    When a plan's limit is reached, an error is better than notes on a fraction
+    of the text: the parts already read are kept for the next try.
+    """
+    if not isinstance(model, RunnableWithFallbacks):
+        return model
+    windows = [prompt_window(fallback) for fallback in model.fallbacks]
+    if all(window is None or tokens <= window for window in windows):
+        return model
+    return model.runnable
 
 
 async def shorten_documents(
@@ -105,6 +147,7 @@ async def shorten_documents(
     """
     result = list(documents)
     for _ in range(_MAX_ROUNDS):
+        before = list(result)
         for index in sorted(
             range(len(result)), key=lambda i: -token_count(result[i].text)
         ):
@@ -113,16 +156,17 @@ async def shorten_documents(
                 return result
             if sizes[index] < MIN_TOKENS:
                 break
-            result[index] = replace(
+            notes = await _notes(
                 result[index],
-                text=await _notes(
-                    result[index],
-                    documents[index],
-                    max(MIN_TOKENS, room - sum(sizes) + sizes[index]),
-                    model_id,
-                    purpose,
-                ),
+                documents[index],
+                max(MIN_TOKENS, room - sum(sizes) + sizes[index]),
+                model_id,
+                purpose,
             )
+            if token_count(notes) < sizes[index]:
+                result[index] = replace(result[index], text=notes)
+        if result == before:
+            break
     if sum(token_count(d.text) for d in result) <= room:
         return result
     raise InvalidInputError(
@@ -164,6 +208,7 @@ async def _notes(
         )
     # As detailed as there is room for, but at least four times shorter, so
     # that every round makes progress.
+    part_tokens = min(part_tokens, token_count(document.text))
     note_tokens = min(
         MAX_NOTE_TOKENS,
         max(part_tokens // 10, min(part_tokens // 4, room // len(parts))),
@@ -219,8 +264,11 @@ async def _take_notes(
         }
     )
     try:
-        model = await provision_langchain_model(
-            system + part, model_id, "transformation", max_tokens=8192
+        model = without_small_fallbacks(
+            await provision_langchain_model(
+                system + part, model_id, "transformation", max_tokens=8192
+            ),
+            token_count(system + part),
         )
         response = await model.ainvoke(
             [SystemMessage(content=system), HumanMessage(content=part)]
@@ -231,6 +279,11 @@ async def _take_notes(
         error_class, message = classify_error(e)
         raise error_class(message) from e
     notes = clean_thinking_content(extract_text_content(response.content)).strip()
+    if reached_output_limit(response):
+        raise IncompleteGenerationError(
+            f"The model reached its generation limit in its notes on part {number} "
+            f"of '{title}'. Try again, or choose another model."
+        )
     if not notes:
         raise IncompleteGenerationError(
             f"The model returned no notes on part {number} of '{title}'. Try "
@@ -284,8 +337,10 @@ class _KeptNotes:
         )
 
     async def load(self, key: str) -> Optional[str]:
+        # Not "FROM $id": that came back empty on some servers (#1489).
         rows = await self._query(
-            "SELECT notes FROM $id", id=RecordID("source_part_notes", key)
+            "SELECT notes FROM source_part_notes WHERE source = $source AND id = $id",
+            id=RecordID("source_part_notes", key),
         )
         return str(rows[0]["notes"]) if rows else None
 

@@ -5,7 +5,7 @@ Extracted from main utils to avoid circular imports.
 
 import re
 import unicodedata
-from typing import Tuple
+from typing import Any, Tuple
 
 # Patterns for matching thinking content in AI responses
 # Standard pattern: <think>...</think>
@@ -151,3 +151,18 @@ def extract_text_content(content) -> str:
                 text_parts.append(part)
         return "".join(text_parts)
     return str(content)
+
+
+def reached_output_limit(response: Any) -> bool:
+    """Whether a model's reply was cut off at its output limit.
+
+    Provider adapters use different keys for the reason a reply ended.
+    """
+    metadata = getattr(response, "response_metadata", None) or {}
+    reasons = (
+        metadata.get(key) for key in ("finish_reason", "stop_reason", "done_reason")
+    )
+    return any(
+        isinstance(reason, str) and reason.lower() in ("length", "max_tokens")
+        for reason in reasons
+    )

@@ -89,6 +89,7 @@ async def _replace_placeholder_title(input_data: SourceProcessingInput) -> None:
             ConfigurationError,
             ContextLengthExceededError,
             IncompleteGenerationError,
+            InvalidInputError,
             NotFoundError,
         ],  # Don't retry validation/config errors, incomplete generations, or a
         # record deleted mid-processing (NotFoundError means "missing", never a
@@ -191,7 +192,7 @@ async def process_source_command(
             processing_time=processing_time,
         )
 
-    except IncompleteGenerationError as e:
+    except (IncompleteGenerationError, InvalidInputError) as e:
         logger.error(
             f"Generation failed (permanent) for source {input_data.source_id}: {e}"
         )

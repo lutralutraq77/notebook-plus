@@ -34,7 +34,12 @@ export const transformationsApi = {
   },
 
   execute: async (data: ExecuteTransformationRequest) => {
-    const response = await apiClient.post<ExecuteTransformationResponse>('/transformations/execute', data)
+    // Long text is read in parts, which can take longer than the usual limit.
+    const response = await apiClient.post<ExecuteTransformationResponse>(
+      '/transformations/execute',
+      data,
+      { timeout: 0 }
+    )
     return response.data
   },
 

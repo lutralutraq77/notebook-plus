@@ -28,12 +28,12 @@ from open_notebook.exceptions import (
 )
 from open_notebook.graphs.long_documents import MAX_PROMPT_TOKENS
 from open_notebook.graphs.part_notes import (
-    MIN_TOKENS,
     NOTES_NOTICE,
-    REFUSED_ROOM_TOKENS,
     Document,
+    room_after_refusal,
     room_for_documents,
     shorten_documents,
+    without_small_fallbacks,
 )
 from open_notebook.study.defaults import DEFAULT_INSTRUCTIONS
 from open_notebook.study.outputs import (
@@ -167,6 +167,7 @@ async def _ask_about(
         model = await provision_langchain_model(
             system + human, model_id, "transformation", max_tokens=8192
         )
+        model = without_small_fallbacks(model, token_count(system + human))
         messages: List[BaseMessage] = [
             SystemMessage(content=system),
             HumanMessage(content=human),
@@ -187,8 +188,9 @@ async def _ask_about(
     try:
         return await ask(sent)
     except ContextLengthExceededError:
-        room = min(REFUSED_ROOM_TOKENS, sum(token_count(s.text) for s in sent) // 2)
-        if room < MIN_TOKENS:
+        text_tokens = sum(token_count(s.text) for s in sent)
+        room = await room_after_refusal(text_tokens, other_tokens, model_id)
+        if room is None:
             raise
         logger.info("The model refused the sources as too long; sending notes")
         return await ask(await in_parts(sources, room, model_id, purpose))

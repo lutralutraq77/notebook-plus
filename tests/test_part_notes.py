@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 import pytest_asyncio
+from langchain_core.language_models import FakeListChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableConfig
 from surrealdb import AsyncSurreal
@@ -138,6 +139,7 @@ def use(settings):
 
         def _use(model: FakeModel) -> FakeModel:
             provision.return_value = model
+            provision.side_effect = None
             model.provision = provision  # type: ignore[attr-defined]
             return model
 
@@ -227,6 +229,38 @@ class TestShortenDocuments:
         assert ids == {"model:x"}
 
     @pytest.mark.asyncio
+    async def test_many_medium_sources_get_shorter(self, use):
+        """Each is one part, so its notes are measured by its own length."""
+        model = use(FakeModel())
+        documents = [Document(f"D{i}", _text(3_000, f"d{i}x")) for i in range(10)]
+        short = await part_notes.shorten_documents(documents, 25_000, None)
+        assert sum(token_count(d.text) for d in short) <= 25_000
+        assert all("At most 520 words" in system for system in model.systems)
+
+    @pytest.mark.asyncio
+    async def test_stops_when_notes_are_no_shorter(self, use):
+        model = use(FakeModel(note=_text(4_000, "n")))
+        documents = [Document(f"D{i}", _text(3_000, f"d{i}x")) for i in range(5)]
+        with pytest.raises(InvalidInputError, match="Select fewer sources"):
+            await part_notes.shorten_documents(documents, 10_000, None)
+        assert len(model.parts) == 5
+
+    @pytest.mark.asyncio
+    async def test_cut_off_notes_are_an_error_and_not_kept(self, db, use):
+        model = use(FakeModel())
+        cut_off = AIMessage(
+            content="half a", response_metadata={"done_reason": "length"}
+        )
+        with (
+            patch.object(model, "ainvoke", AsyncMock(return_value=cut_off)),
+            pytest.raises(IncompleteGenerationError, match="generation limit"),
+        ):
+            await part_notes.shorten_documents(
+                [Document("Book", _text(60_000), SOURCE)], 50_000, None
+            )
+        assert await _kept(db) == 0
+
+    @pytest.mark.asyncio
     async def test_empty_notes_are_an_error(self, use):
         model = use(FakeModel())
         with (
@@ -240,6 +274,55 @@ class TestShortenDocuments:
             await part_notes.shorten_documents(
                 [Document("Book", _text(60_000))], 50_000, None
             )
+
+
+class TestRoom:
+    """The shortened prompt has to fit the model that it will be sent to."""
+
+    @staticmethod
+    def _by_length(use, short: FakeModel, long: FakeModel) -> None:
+        async def provision(content, model_id, kind, **_):
+            return long if token_count(content) > 105_000 else short
+
+        use(short).provision.side_effect = provision  # type: ignore[attr-defined]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "short, long, room",
+        [
+            (None, 8_192, 105_000),
+            (None, 128_000, 105_000),
+            (8_192, None, 6_144),
+            (None, 200_000, 150_000),
+            (200_000, None, 170_000),
+        ],
+    )
+    async def test_long_and_short_prompts_go_to_different_models(
+        self, use, short, long, room
+    ):
+        self._by_length(use, FakeModel(num_ctx=short), FakeModel(num_ctx=long))
+        found = await part_notes.room_for_documents(_text(180_000), 500, None)
+        assert found == room - 500 - 100
+
+    @pytest.mark.asyncio
+    async def test_after_a_refusal_the_shorter_prompt_fits_its_model(self, use):
+        self._by_length(use, FakeModel(num_ctx=8_192), FakeModel())
+        assert await part_notes.room_after_refusal(500_000, 500, None) == 5_544
+        use(FakeModel())
+        assert await part_notes.room_after_refusal(500_000, 500, None) == 60_000
+        assert await part_notes.room_after_refusal(1_900, 500, None) is None
+
+    def test_a_fallback_model_must_hold_the_whole_prompt(self):
+        def runnable(num_ctx: Optional[int]) -> Any:
+            chat = FakeListChatModel(responses=[""])
+            object.__setattr__(chat, "num_ctx", num_ctx)
+            return chat
+
+        main = runnable(None)
+        both = main.with_fallbacks([runnable(8_192)])
+        assert part_notes.without_small_fallbacks(both, 6_000) is both
+        assert part_notes.without_small_fallbacks(both, 30_000) is main
+        assert part_notes.without_small_fallbacks(main, 30_000) is main
 
 
 class TestKeptNotes:
@@ -426,6 +509,45 @@ class TestTransformation:
         assert await _kept(db) == len(model.parts) >= 7
 
     @pytest.mark.asyncio
+    async def test_the_model_is_chosen_for_the_text_as_sent(self, use):
+        """Not for str(payload), which counts escaped line breaks and backslashes."""
+        model = use(FakeModel(reply="1951"))
+        text = "\\alpha\n" * 20_000
+        await self._run(None, input_text=text)
+        contents = {call.args[0] for call in model.provision.await_args_list}
+        assert len(contents) == 1 and contents.pop().endswith(text)
+
+    @pytest.mark.asyncio
+    async def test_a_source_being_added_keeps_its_notes(self, db, use):
+        """transform_content saves the insight itself, so the graph must not."""
+        from open_notebook.graphs.source import transform_content
+
+        model = use(FakeModel(reply="1951"))
+        source = Source(id=SOURCE, title="Book", full_text=_text(200_000))
+        task = SimpleNamespace(
+            name="dates",
+            prompt="List every date.",
+            title="Dates",
+            output_kind=None,
+            model_id=None,
+        )
+        with patch.object(Source, "add_insight", AsyncMock()) as add_insight:
+            await transform_content(
+                cast(Any, {"source": source, "transformation": task})
+            )
+        add_insight.assert_awaited_once_with("Dates", "1951")
+        assert '"Book"' in model.systems[0]
+        assert await _kept(db) == len(model.parts) >= 7
+
+    def test_a_text_that_is_too_long_is_not_retried(self):
+        from surreal_commands import registry
+
+        from commands.source_commands import process_source_command  # noqa: F401
+
+        command = registry.get_command_by_id("open_notebook.process_source")
+        assert InvalidInputError in command.retry_config.stop_on
+
+    @pytest.mark.asyncio
     async def test_pasted_text_is_read_in_parts_but_not_kept(self, db, use):
         model = use(FakeModel(reply="1951"))
         await self._run(None, input_text=_text(200_000))
@@ -444,7 +566,10 @@ class TestPodcastContent:
     async def test_content_that_fits_is_untouched(self, use):
         use(FakeModel())
         text = _text(100_000)
-        assert await podcast_commands.fit_podcast_content(text, ["m:a", "m:b"]) == text
+        assert (
+            await podcast_commands.fit_podcast_content(text, ["m:a", "m:b"], 3_000)
+            == text
+        )
 
     @pytest.mark.asyncio
     async def test_the_large_context_setting_does_not_count(self, settings, use):
@@ -452,7 +577,7 @@ class TestPodcastContent:
         settings.large_context_model = "model:large"
         use(FakeModel())
         short = await podcast_commands.fit_podcast_content(
-            _text(200_000), ["m:a", "m:b"]
+            _text(200_000), ["m:a", "m:b"], 3_000
         )
         assert short.startswith(NOTES_NOTICE) and "noted w0" in short
 
@@ -463,6 +588,34 @@ class TestPodcastContent:
             outline if model_id == "m:a" else transcript
         )
         text = _text(20_000)
-        short = await podcast_commands.fit_podcast_content(text, ["m:a", "m:b"])
+        short = await podcast_commands.fit_podcast_content(text, ["m:a", "m:b"], 3_000)
         assert token_count(short) <= 16_384 * 3 // 4 - 3_000
         assert outline.parts and not transcript.parts
+
+    @pytest.mark.asyncio
+    async def test_a_long_episode_leaves_a_small_window_some_content(self, use):
+        use(FakeModel(num_ctx=8_192))
+        text = _text(1_500)
+        assert await podcast_commands.fit_podcast_content(text, ["m:a"], 9_000) == text
+
+    @pytest.mark.asyncio
+    async def test_refused_content_is_tried_again_as_notes(self, use):
+        use(FakeModel())
+        create = AsyncMock(side_effect=[RuntimeError("prompt is too long"), "done"])
+        text = _text(150_000)
+        assert (
+            await podcast_commands.create_or_use_notes(create, text, "m:a", 3_000)
+            == "done"
+        )
+        first, second = [call.args[0] for call in create.await_args_list]
+        assert first == text and second.startswith(NOTES_NOTICE)
+
+    @pytest.mark.asyncio
+    async def test_other_errors_are_not_tried_again(self, use):
+        use(FakeModel())
+        create = AsyncMock(side_effect=RuntimeError("no such voice"))
+        with pytest.raises(RuntimeError, match="no such voice"):
+            await podcast_commands.create_or_use_notes(
+                create, _text(5_000), "m:a", 3_000
+            )
+        create.assert_awaited_once()

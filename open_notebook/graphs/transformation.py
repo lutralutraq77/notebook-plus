@@ -4,7 +4,7 @@ from ai_prompter import Prompter
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
-from typing_extensions import TypedDict
+from typing_extensions import NotRequired, TypedDict
 
 from open_notebook.ai.provision import provision_langchain_model
 from open_notebook.domain.notebook import Source
@@ -15,21 +15,24 @@ from open_notebook.exceptions import (
     OpenNotebookError,
 )
 from open_notebook.graphs.part_notes import (
-    MIN_TOKENS,
     NOTES_NOTICE,
-    REFUSED_ROOM_TOKENS,
     Document,
+    room_after_refusal,
     room_for_documents,
     shorten_documents,
+    without_small_fallbacks,
 )
 from open_notebook.utils import clean_thinking_content, token_count
 from open_notebook.utils.error_classifier import classify_error, is_context_length_error
-from open_notebook.utils.text_utils import extract_text_content
+from open_notebook.utils.text_utils import extract_text_content, reached_output_limit
 
 
 class TransformationState(TypedDict):
     input_text: str
     source: Source
+    # The source that input_text is the full text of, when the caller saves the
+    # insight itself: notes on the parts of a long text are kept with it.
+    notes_source: NotRequired[Source]
     transformation: Transformation
     output: str
 
@@ -41,9 +44,11 @@ async def _transform(
 
     async def ask(text: str) -> Any:
         payload = [SystemMessage(content=system_prompt), HumanMessage(content=text)]
+        prompt = system_prompt + text
         chain = await provision_langchain_model(
-            str(payload), model_id, "transformation", max_tokens=8192
+            prompt, model_id, "transformation", max_tokens=8192
         )
+        chain = without_small_fallbacks(chain, token_count(prompt))
         return await chain.ainvoke(payload)
 
     async def notes(room: int) -> str:
@@ -51,16 +56,17 @@ async def _transform(
         return f"{NOTES_NOTICE}\n\n{short.text}"
 
     text = document.text
-    room = await room_for_documents(
-        system_prompt + text, token_count(system_prompt + NOTES_NOTICE), model_id
-    )
+    other_tokens = token_count(system_prompt + NOTES_NOTICE)
+    room = await room_for_documents(system_prompt + text, other_tokens, model_id)
     if room is not None:
         text = await notes(room)
     try:
         return await ask(text)
     except Exception as e:
-        room = min(REFUSED_ROOM_TOKENS, token_count(text) // 2)
-        if room < MIN_TOKENS or not is_context_length_error(e):
+        if not is_context_length_error(e):
+            raise
+        room = await room_after_refusal(token_count(text), other_tokens, model_id)
+        if room is None:
             raise
         return await ask(await notes(room))
 
@@ -86,7 +92,11 @@ async def run_transformation(state: dict, config: RunnableConfig) -> dict:
         # See docs/7-DEVELOPMENT/security.md (GHSA-f35w-wx37-26q7).
         instructions = transformation.prompt
         # Notes on the parts of a long text are kept only with the text's source.
-        source_id = str(source.id) if source and content == source.full_text else None
+        text_of = source or state.get("notes_source")
+        title = (text_of.title if text_of else None) or "Input"
+        source_id = (
+            str(text_of.id) if text_of and content == text_of.full_text else None
+        )
         default_prompts: DefaultPrompts = await DefaultPrompts.get_instance(
             force_reload=True
         )  # type: ignore[assignment]
@@ -110,8 +120,8 @@ async def run_transformation(state: dict, config: RunnableConfig) -> dict:
                 output_kind,
                 [
                     SourceText(
-                        id=str(source.id) if source else "source:input",
-                        title=(source.title if source else None) or "Input",
+                        id=str(text_of.id) if text_of else "source:input",
+                        title=title,
                         text=str(content),
                         is_stored=source_id is not None,
                     )
@@ -128,7 +138,7 @@ async def run_transformation(state: dict, config: RunnableConfig) -> dict:
             data={**state, "instructions": instructions}
         )
         document = Document(
-            title=(source.title if source else None) or "Input",
+            title=title,
             text=str(content),
             source_id=source_id,
         )
@@ -139,16 +149,12 @@ async def run_transformation(state: dict, config: RunnableConfig) -> dict:
             instructions,
         )
 
-        # Provider adapters use different keys for the termination reason.
         # Check before saving: a nonempty answer can still be incomplete.
-        metadata = response.response_metadata
-        for key in ("finish_reason", "stop_reason", "done_reason"):
-            reason = metadata.get(key)
-            if isinstance(reason, str) and reason.lower() in ("length", "max_tokens"):
-                raise IncompleteGenerationError(
-                    "The model reached its generation limit before completing the "
-                    "transformation. Try a shorter transformation or a different model."
-                )
+        if reached_output_limit(response):
+            raise IncompleteGenerationError(
+                "The model reached its generation limit before completing the "
+                "transformation. Try a shorter transformation or a different model."
+            )
 
         # Clean thinking content from the response
         response_content = extract_text_content(response.content)
