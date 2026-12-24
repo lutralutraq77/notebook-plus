@@ -15,29 +15,27 @@ A map of the codebase: the processes, where each concern lives, and how data flo
 Browser
    │
    ▼
-Next.js frontend ── :3000 in dev (`npm run dev`), :8502 in the Docker image
-   │  proxies /api/* to INTERNAL_API_URL (default http://localhost:5055)
-   ▼
-FastAPI API ─────── :5055 (`api/main.py`)          Background worker
-   │                                                (`surreal-commands-worker --import-modules commands`)
+FastAPI API ─────── :5055 and :8502 (`run_api.py`)   Background worker
+   │  serves the built interface (`api/web_ui.py`)   (`surreal-commands-worker --import-modules commands`)
    │  submits jobs ───────────────► job queue in SurrealDB ◄──────── picks up jobs
    ▼                                                      │
 SurrealDB ───────── :8000 ◄───────────────────────────────┘
 ```
 
-- **Frontend** (`frontend/`): Next.js 16 App Router, React 19, TypeScript, TanStack Query, Zustand, Tailwind 4, i18next. It talks only to the API.
+- **Frontend** (`frontend/`): Next.js 16 App Router, React 19, TypeScript, TanStack Query, Zustand, Tailwind 4, i18next. It talks only to the API. `npm run build` writes it to `frontend/out` as plain files, which the API serves: no Node.js in production ([ADR-019](decisions/ADR-019-api-serves-the-interface.md)). In development, `npm run dev` runs on :3000 and forwards `/api/*` to `INTERNAL_API_URL` (default `http://localhost:5055`).
 - **API** (`api/`): FastAPI. On startup it waits for SurrealDB and runs pending migrations. It serves CRUD, chat and Ask synchronously (chat and Ask call LangGraph directly) and hands long-running work to the worker.
 - **Worker** (`commands/`): [surreal-commands](https://github.com/lfnovo/surreal-commands) reads jobs from SurrealDB and runs the functions registered with `@command`. Without it, source processing, embeddings and podcasts never run ([ADR-004](decisions/ADR-004-background-workers.md)).
 - **SurrealDB** (v2): documents, graph edges, full-text (BM25) and vector search in one database ([ADR-001](decisions/ADR-001-surrealdb.md)).
 - **Chat history** is not in SurrealDB: LangGraph's `SqliteSaver` keeps it in `./data/sqlite-db/checkpoints.sqlite` (`LANGGRAPH_CHECKPOINT_FILE` in `open_notebook/config.py`, a constant), with only the latest checkpoint per chat ([ADR-018](decisions/ADR-018-chats-keep-one-checkpoint.md)). Uploads go to `./data/uploads/` and podcast audio to `./data/podcasts/`.
 
-The Docker image runs the API, worker and frontend under supervisord (`supervisord.conf`); the `-single` image also runs SurrealDB.
+The Docker image runs the API and worker under supervisord (`supervisord.conf`); the `-single` image also runs SurrealDB.
 
 ## Backend layout
 
 | Path | What lives there |
 |---|---|
 | `api/main.py` | App setup: middleware (password auth, body-size limit, CORS), exception handlers, router registration (`prefix="/api"`), startup migrations |
+| `api/web_ui.py` | Serves the built interface and `/config`, outside the password check |
 | `api/routers/` | One module per resource (22 of them, plus the `_chat_shared.py` helper). Most call domain models and `repo_*` functions directly |
 | `api/*_service.py` | Shared or orchestration logic: `command_service.py` (job submission), `credentials_service.py` (credential lifecycle, discovery), `podcast_service.py` |
 | `api/models.py` | Pydantic request and response schemas |

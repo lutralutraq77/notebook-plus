@@ -12,13 +12,13 @@ Whatever runs it (Docker on your machine or a hosting platform) must provide:
 
 | Need | Value |
 |---|---|
-| **Port** | `8502` (web UI). Port `5055` (API) too, unless you set `API_URL` (below). |
+| **Port** | `8502` (web UI and API). |
 | **Persistent storage** | Two paths: `/app/data` (uploads, app data) **and** `/mydata` (the database). Without `/mydata` on persistent storage the database is lost every time the container is recreated, including on every image update. |
 | **`OPEN_NOTEBOOK_ENCRYPTION_KEY`** | Required. A long random secret; keep it, or saved API keys can't be decrypted. |
 | **`SURREAL_URL`** | `ws://localhost:8000/rpc` (the database runs inside the same container). |
 | **`SURREAL_USER`, `SURREAL_PASSWORD`** | Both `root` (see below). |
 | **`OPEN_NOTEBOOK_PASSWORD`** | Required on anything reachable from a network. Authentication is off when it's unset. |
-| **`API_URL`** | Set it to the public URL of the app (for example `https://notebook.example.com`) when only one port is reachable. The browser then sends API calls through the UI server instead of to port 5055. |
+| **`API_URL`** | Leave it unset, unless the API has a different public address from the UI. |
 
 The embedded database always starts with user `root` and password `root`, so set `SURREAL_USER=root` and `SURREAL_PASSWORD=root`. Any other value breaks the connection. Don't publish port `8000`; nothing outside the container needs it.
 

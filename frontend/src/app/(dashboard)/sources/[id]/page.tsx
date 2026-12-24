@@ -1,12 +1,13 @@
 'use client'
 
-import { useRouter, useParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import { useCallback } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { AppShell } from '@/components/layout/AppShell'
 import { HeaderButton } from '@/components/layout/HeaderBar'
 import { useSourceChat } from '@/lib/hooks/use-source-chat'
 import { ChatPanel } from '@/components/sources/ChatPanel'
+import { useRouteId } from '@/lib/hooks/use-route-id'
 import { useNavigation } from '@/lib/hooks/use-navigation'
 import { SourceDetailContent } from '@/components/sources/SourceDetailContent'
 import { useSource } from '@/lib/hooks/use-sources'
@@ -14,8 +15,7 @@ import { ReferenceTitlesProvider } from '@/lib/hooks/use-reference-titles'
 
 export default function SourceDetailPage() {
   const router = useRouter()
-  const params = useParams()
-  const sourceId = params?.id ? decodeURIComponent(params.id as string) : ''
+  const sourceId = useRouteId()
   const navigation = useNavigation()
 
   // Initialize source chat

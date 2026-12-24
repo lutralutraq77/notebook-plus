@@ -126,7 +126,7 @@ async def get_config(request: Request):
     Get frontend configuration.
 
     Returns version information and health status.
-    Note: The frontend determines the API URL via its own runtime-config endpoint,
+    Note: The frontend determines the API URL via /config (api/web_ui.py),
     so this endpoint no longer returns apiUrl.
 
     Also checks for version updates from GitHub (with caching and error handling).

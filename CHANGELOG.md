@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Manage transformations** in the dialog opens the Transformations page, which left the sidebar (it stays in Quick actions).
 - **Find passages from a notebook's chat box.** The magnifier next to Send (or Ctrl+Shift+Enter) searches the notebook's sources and notes by meaning (exact words without an embedding model) and shows the passages as a card in the chat, not saved to it; your text stays in the box to send as a question. Clicking a passage of a source, here or on the Ask and Search page, opens the source at that passage.
 - **Windows and Linux download-and-run bundles** (`release/`, `.github/workflows/release-bundles.yml`).
-  - Each bundle holds the built app, SurrealDB, Node.js and `uv`. One launcher creates the password on first start, starts everything on 127.0.0.1, opens Notebook+ and stops it all on exit.
+  - Each bundle holds the built app, SurrealDB and `uv`. One launcher creates the password on first start, starts everything on 127.0.0.1, opens Notebook+ and stops it all on exit.
   - On Linux, `install-desktop` adds a desktop window.
   - GitHub builds both bundles and smoke-tests each on its own OS for every `v*` tag.
 - **Local (built-in) embedding provider.** Embeddings computed on your own CPU with small ONNX models (fastembed, no PyTorch), with no key or server, and offline once a model is downloaded.
@@ -54,6 +54,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Two-column pages are read one column at a time instead of line by line across both, small print keeps the spaces between its words, and Arabic comes out in the right order.
   - Tables with ruled lines are still added as Markdown after the page's text; frames around text and empty chart grids no longer are.
   - It applies to uploaded and linked PDFs, unless Docling reads them. Sources you already have keep their text; add a PDF again to read it anew. See [ADR-020](docs/7-DEVELOPMENT/decisions/ADR-020-pdfium-for-pdf-text.md).
+- **Notebook+ runs without Node.js.** The API serves the web interface as plain files, on the same address as before (port 8502). See [ADR-019](docs/7-DEVELOPMENT/decisions/ADR-019-api-serves-the-interface.md).
+  - The Linux download is 47 MB instead of 98 MB, one process fewer runs, and about 100 MB of memory is freed.
+  - Reverse proxies and other computers only need port 8502: the browser calls the API at the address it opened. `API_URL` is only for an API with its own public address; an existing value keeps working.
+  - Uploads have one size limit, `OPEN_NOTEBOOK_MAX_UPLOAD_SIZE_MB`; the interface's own 100 MB cap is gone.
+  - Docker: `INTERNAL_API_URL` no longer does anything in the image. Slide export needs a Node.js of its own (`INSTALL_MARP=true` adds one).
 - **Smaller, lighter and quicker.**
   - Search by meaning, also used by Ask and Find passages, takes about 40% of the time over a whole library and 20 to 30% inside a notebook, with the same results. Searching for common words is about a third faster (migration 33).
   - Chats keep one saved copy of the conversation instead of about four per message, each with the full notebook context, and deleting a chat now deletes its conversation from disk too. The first start compacts the existing file ([ADR-018](docs/7-DEVELOPMENT/decisions/ADR-018-chats-keep-one-checkpoint.md)).
@@ -114,6 +119,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Typed errors keep their message.** Errors that already carry a user-facing message (such as a plan limit with its reset time) are no longer replaced by a generic one
 
 ### Fixed
+- **Notebook chat works when the API port is changed** (`NOTEBOOK_PLUS_API_PORT`): it always went to port 5055.
 - **Opening and closing a source, note or insight is quick again** (it took one to several seconds on a notebook with a long chat): the dialog's address change no longer goes through the router (no server round trip) and no longer redraws every chat message, and opening or closing a dialog no longer re-styles the whole page (the dim layer no longer adds a page-scroll lock style sheet, and the page keeps its pointer events while the overlay blocks clicks). The note editor is loaded in the background while search results that open notes are shown.
 - **Opening a result's Matches in the chat's passages card no longer pulls the chat to the bottom**: the chat stops following new text while found passages are open, and the check for the jump button measures only the last line of text, so the lists open at once and stay in place.
 - **A passage opened from search or a citation is clearly marked**: the highlight was a faint tint that was nearly invisible in the dark theme; it is now a light highlighter yellow (nearly opaque, with dark text) in both themes, passages containing maths are found by the text around the formulas, and the source scrolls to where the passage starts (it used to centre the passage's whole paragraph, which in a long PDF paragraph could leave the start off screen).

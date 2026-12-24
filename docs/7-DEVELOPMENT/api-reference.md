@@ -15,7 +15,7 @@ This page covers what the schema doesn't tell you: the prefix, auth, async jobs,
 All application endpoints are under **`/api`** (every router is mounted with `prefix="/api"` in `api/main.py`). The API listens on port 5055.
 
 - Direct: `http://localhost:5055/api/notebooks`
-- Through the frontend: the Next.js server proxies `/api/*` to the API, so `http://localhost:3000/api/notebooks` (or port 8502 in the Docker image) works too.
+- On the interface's address: the API process serves both, so port 8502 in the Docker image works too. In development, the Next.js server on port 3000 forwards `/api/*`.
 
 Outside `/api`: `GET /health` returns `{"status": "healthy"}`, and `GET /` returns a short status message.
 

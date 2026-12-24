@@ -12,9 +12,7 @@ services:
       - "127.0.0.1:${API_PORT:?set API_PORT}:5055"
       - "127.0.0.1:${FE_PORT:?set FE_PORT}:8502"
     environment:
-      # Without an explicit API_URL the frontend's /config points the BROWSER
-      # at host:5055 — on a dev machine that is the development API, not this
-      # stack (silent data crossover between environments!)
+      # Empty: the browser calls the API at the address it opened.
       - API_URL=${RC_API_URL:-}
       - OPEN_NOTEBOOK_ENCRYPTION_KEY=${RC_ENCRYPTION_KEY:-release-test-key}
       - SURREAL_URL=ws://surrealdb:8000/rpc

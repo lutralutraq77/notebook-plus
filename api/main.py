@@ -57,6 +57,7 @@ from api.routers import (
     transformations,
 )
 from api.routers import commands as commands_router
+from api.web_ui import WebUIMiddleware
 from open_notebook.database.async_migrate import AsyncMigrationManager
 from open_notebook.exceptions import (
     AuthenticationError,
@@ -361,6 +362,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# The web interface goes outermost: its pages and scripts need no password (the
+# sign-in page is one of them) and are not API traffic.
+app.add_middleware(WebUIMiddleware)
 
 
 # Custom exception handler to ensure CORS headers are included in error responses

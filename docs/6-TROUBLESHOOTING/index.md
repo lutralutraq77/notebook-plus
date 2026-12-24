@@ -44,7 +44,7 @@ Find your problem by the message you see, then follow the link. If you don't hav
 
 ### In the logs
 
-Read the logs with `docker compose logs open_notebook` (API, worker and frontend together) and `docker compose logs surrealdb`.
+Read the logs with `docker compose logs open_notebook` (API and worker together) and `docker compose logs surrealdb`.
 
 | Log line | Where to look |
 |----------|---------------|

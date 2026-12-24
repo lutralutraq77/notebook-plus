@@ -8,7 +8,7 @@
 #   OPEN_NOTEBOOK_ENABLE_CRAWL4AI=true  -> content-core[crawl4ai] + Chromium  (local JS rendering)
 #
 # Design (see docs/7-DEVELOPMENT/decisions/ADR-007-optin-runtimes.md):
-#   - Blocking: installs finish before api/worker/frontend start.
+#   - Blocking: installs finish before the api and worker start.
 #   - Degrade, don't die: a failed install logs LOUDLY and boot continues; the
 #     runtime is simply reported unavailable by GET /api/capabilities.
 #   - Caches persist on the /app/data volume (UV_CACHE_DIR, PLAYWRIGHT_BROWSERS_PATH,

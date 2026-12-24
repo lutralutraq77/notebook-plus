@@ -527,7 +527,7 @@ async def execute_chat_stream(request: ExecuteChatRequest):
     return StreamingResponse(
         events(),
         media_type="text/event-stream",
-        # no-transform keeps the Next.js proxy (and others) from compressing,
+        # no-transform keeps proxies (Next.js in development, and others) from compressing,
         # and so buffering, the stream.
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )

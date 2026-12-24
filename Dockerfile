@@ -69,13 +69,10 @@ FROM surrealdb/surrealdb:v2 AS surreal-binary
 FROM python:3.12-slim-trixie AS runtime-base
 
 # Install only runtime system dependencies (no build tools)
-# Add Node.js 22.x LTS for running the frontend
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     ffmpeg \
     supervisor \
     curl \
-    && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv using the official method
@@ -92,11 +89,8 @@ COPY . /app
 # Copy pre-downloaded tiktoken encoding from builder (outside /data/ — volume-mount safe)
 COPY --from=backend-builder /app/tiktoken-cache /app/tiktoken-cache
 
-# Copy built frontend from standalone output
-COPY --from=frontend-builder /app/frontend/.next/standalone /app/frontend/
-COPY --from=frontend-builder /app/frontend/.next/static /app/frontend/.next/static
-COPY --from=frontend-builder /app/frontend/public /app/frontend/public
-COPY --from=frontend-builder /app/frontend/start-server.js /app/frontend/start-server.js
+# Copy the built web interface: plain files, served by the API (api/web_ui.py)
+COPY --from=frontend-builder /app/frontend/out /app/frontend/out
 
 # Ensure uv uses the existing venv without attempting network operations
 ENV UV_NO_SYNC=1
@@ -116,11 +110,13 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/app/data/.cache/playwright
 ENV HF_HOME=/app/data/.cache/huggingface
 
 # OPTIONAL: slide deck export (study outputs) to PDF and PowerPoint needs
-# Marp CLI and a headless Chromium. Off by default; adds roughly 450 MB.
+# Marp CLI, Node.js to run it, and a headless Chromium. Off by default; adds
+# well over 450 MB.
 #   docker build --build-arg INSTALL_MARP=true .
 ARG INSTALL_MARP=false
 RUN if [ "$INSTALL_MARP" = "true" ]; then \
-      apt-get update && apt-get install -y --no-install-recommends chromium fonts-dejavu-core \
+      curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+      && apt-get install -y --no-install-recommends nodejs chromium fonts-dejavu-core \
       && npm ci --prefix /app/scripts/marp --omit=dev --no-audit --no-fund \
       && rm -rf /var/lib/apt/lists/* /root/.npm; \
     fi
@@ -128,23 +124,20 @@ ENV MARP_BROWSER_PATH=/usr/bin/chromium
 
 # Data directory (volume-mounted by users) and supervisor log directory
 RUN mkdir -p /app/data /var/log/supervisor \
-    && chmod +x /app/scripts/wait-for-api.sh /app/scripts/docker-entrypoint.sh
+    && chmod +x /app/scripts/docker-entrypoint.sh
 
-# Copy supervisord configuration (shared programs: api, worker, frontend)
+# Copy supervisord configuration (shared programs: api, worker)
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
-# Expose ports for Frontend and API
+# Web interface and API: one process, both ports serve both
 EXPOSE 8502 5055
 
 # Runtime API URL Configuration
-# The API_URL environment variable can be set at container runtime to configure
-# where the frontend should connect to the API. This allows the same Docker image
-# to work in different deployment scenarios without rebuilding.
+# The browser calls the API on the address it loaded the interface from, so
+# nothing needs setting. Set API_URL only when the API has a different public
+# address:
 #
-# If not set, the system will auto-detect based on incoming requests.
-# Set API_URL when using reverse proxies or custom domains.
-#
-# Example: docker run -e API_URL=https://your-domain.com/api ...
+# Example: docker run -e API_URL=https://api.your-domain.com ...
 
 # The entrypoint installs any opt-in heavy runtimes (Docling, Crawl4AI local)
 # enabled via OPEN_NOTEBOOK_ENABLE_* before handing off to CMD (supervisord).

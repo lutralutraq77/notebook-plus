@@ -179,10 +179,7 @@ An all-in-one image also exists but is deprecated. See [Single Container](single
 
 ## Access from another machine
 
-By default the browser loads the UI from port `8502` and then calls the API directly on port `5055` of the same host name. So for access from another machine, either:
-
-- make **both** ports `8502` and `5055` reachable, or
-- set `API_URL` to the address you open the UI with (for example `- API_URL=http://192.168.1.50:8502`). The browser then sends API calls through the UI server, and only port `8502` needs to be reachable.
+Make port `8502` reachable and open `http://<server-ip>:8502`. It serves the interface and the API, so port `5055` is only needed by other programs that use the API.
 
 Authentication is off unless you set `OPEN_NOTEBOOK_PASSWORD`, so set it whenever the ports are reachable from other machines (see [Step 3](#step-3-decide-who-can-reach-it)). For HTTPS and domains, see [Reverse Proxy](../5-CONFIGURATION/reverse-proxy.md) and [Security](../5-CONFIGURATION/security.md).
 
