@@ -4,12 +4,19 @@ Handles token counting and cost calculations for language models.
 """
 
 import os
+import time
+from typing import Any, Optional, Tuple
 
 from open_notebook.config import TIKTOKEN_CACHE_DIR
 
 # Set tiktoken cache directory before importing tiktoken to ensure
 # tokenizer encodings are cached persistently in the data folder
 os.environ["TIKTOKEN_CACHE_DIR"] = TIKTOKEN_CACHE_DIR
+
+# Offline, every count would try the download again, and splitting a long text
+# counts thousands of times. So wait this long after a failed one.
+_RETRY_SECONDS = 60
+_failed: Optional[Tuple[Any, float]] = None  # what failed to load, and when
 
 
 def token_count(input_string: str) -> int:
@@ -22,10 +29,17 @@ def token_count(input_string: str) -> int:
     Returns:
         int: The number of tokens in the input string.
     """
+    global _failed
+    load = None
     try:
         import tiktoken
 
-        encoding = tiktoken.get_encoding("o200k_base")
+        load = tiktoken.get_encoding
+        if _failed and _failed[0] is load:
+            if time.monotonic() - _failed[1] < _RETRY_SECONDS:
+                return _estimate(input_string)
+        encoding = load("o200k_base")
+        _failed = None
         # disallowed_special=() treats sequences like "<|endoftext|>" as ordinary
         # text instead of raising ValueError. User/source content can legitimately
         # contain these substrings, and we only need a token count here.
@@ -40,7 +54,13 @@ def token_count(input_string: str) -> int:
         logger.warning(
             "tiktoken unavailable, falling back to word-count estimation: {}", e
         )
-        return int(len(input_string.split()) * 1.3)
+        if load is not None:
+            _failed = (load, time.monotonic())
+        return _estimate(input_string)
+
+
+def _estimate(input_string: str) -> int:
+    return int(len(input_string.split()) * 1.3)
 
 
 def token_cost(token_count: int, cost_per_million: float = 0.150) -> float:
