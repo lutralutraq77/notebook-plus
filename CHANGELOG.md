@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
+- **PDFs are read many times faster, and more cleanly.** A 98-page test paper takes about 2.5 seconds instead of 25, and 40 MB of memory instead of over 1 GB.
+  - Two-column pages are read one column at a time instead of line by line across both, small print keeps the spaces between its words, and Arabic comes out in the right order.
+  - Tables with ruled lines are still added as Markdown after the page's text; frames around text and empty chart grids no longer are.
+  - It applies to uploaded and linked PDFs, unless Docling reads them. Sources you already have keep their text; add a PDF again to read it anew. See [ADR-020](docs/7-DEVELOPMENT/decisions/ADR-020-pdfium-for-pdf-text.md).
 - **Notebook+ runs without Node.js.** The API serves the web interface as plain files, on the same address as before (port 8502). See [ADR-019](docs/7-DEVELOPMENT/decisions/ADR-019-api-serves-the-interface.md).
   - The Linux download is 47 MB instead of 98 MB, one process fewer runs, and about 100 MB of memory is freed.
   - Reverse proxies and other computers only need port 8502: the browser calls the API at the address it opened. `API_URL` is only for an API with its own public address; an existing value keeps working.
