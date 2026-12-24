@@ -1,12 +1,13 @@
 import asyncio
 import os
+import random
 import re
 import threading
 import time
 import weakref
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple, TypeVar, Union
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple, TypeVar, Union
 
 from loguru import logger
 from surrealdb import AsyncSurreal, RecordID  # type: ignore
@@ -204,6 +205,42 @@ async def close_idle_connections() -> None:
         await _close_quietly(db)
 
 
+# Two writes to one record at the same moment: SurrealDB rolls one back and says
+# it can be retried. The other write takes milliseconds, so a few short waits
+# (about 2 seconds in all) get past it. Raising instead would make a background
+# job start over, reading its PDF again after a wait of seconds or minutes.
+CONFLICT_MAX_ATTEMPTS = 8
+CONFLICT_WAIT_SECONDS = 0.02
+CONFLICT_MAX_WAIT_SECONDS = 0.5
+
+R = TypeVar("R")
+
+
+def is_transaction_conflict(error: BaseException) -> bool:
+    """True if SurrealDB rejected the query with a retryable transaction conflict.
+
+    Checks the wrapped cause too: ObjectModel.delete() re-raises DB errors as a
+    generic DatabaseOperationError.
+    """
+    cause = error.__cause__ or error.__context__
+    return any("can be retried" in str(err).lower() for err in (error, cause) if err)
+
+
+async def _retry_on_conflict(write: Callable[[], Awaitable[R]]) -> R:
+    """Run a write again when it loses to another one. Only for writes of a
+    single statement: nothing of a rolled-back statement is stored."""
+    attempt = 1
+    while True:
+        try:
+            return await write()
+        except Exception as e:
+            if attempt >= CONFLICT_MAX_ATTEMPTS or not is_transaction_conflict(e):
+                raise
+        wait = min(CONFLICT_WAIT_SECONDS * 2**attempt, CONFLICT_MAX_WAIT_SECONDS)
+        await asyncio.sleep(wait * random.uniform(0.5, 1))
+        attempt += 1
+
+
 async def repo_query(
     query_str: str, vars: Optional[Dict[str, Any]] = None
 ) -> List[Dict[str, Any]]:
@@ -230,13 +267,17 @@ async def repo_create(table: str, data: Dict[str, Any]) -> Dict[str, Any]:
     data.pop("id", None)
     data["created"] = datetime.now(timezone.utc)
     data["updated"] = datetime.now(timezone.utc)
-    try:
+
+    async def write() -> Any:
         async with db_connection() as connection:
             result = parse_record_ids(await connection.insert(table, data))
             # SurrealDB may return a string error message instead of the expected record
             if isinstance(result, str):
                 raise RuntimeError(result)
             return result
+
+    try:
+        return await _retry_on_conflict(write)
     except RuntimeError as e:
         logger.error(str(e))
         raise
@@ -261,14 +302,12 @@ async def repo_relate(
     query = f"RELATE $source->{relationship}->$target CONTENT $data;"
     # logger.debug(f"Relate query: {query}")
 
-    return await repo_query(
-        query,
-        {
-            "source": ensure_record_id(source),
-            "target": ensure_record_id(target),
-            "data": data,
-        },
-    )
+    variables = {
+        "source": ensure_record_id(source),
+        "target": ensure_record_id(target),
+        "data": data,
+    }
+    return await _retry_on_conflict(lambda: repo_query(query, variables))
 
 
 async def repo_upsert(
@@ -281,7 +320,9 @@ async def repo_upsert(
     _ensure_safe_identifier(table, "table")
     target: Union[RecordID, Table] = ensure_record_id(id) if id else Table(table)
     query = "UPSERT $target MERGE $data;"
-    return await repo_query(query, {"target": target, "data": data})
+    return await _retry_on_conflict(
+        lambda: repo_query(query, {"target": target, "data": data})
+    )
 
 
 async def repo_update(
@@ -303,7 +344,9 @@ async def repo_update(
         data["updated"] = datetime.now(timezone.utc)
         query = "UPDATE $target MERGE $data;"
         # logger.debug(f"Update query: {query}")
-        result = await repo_query(query, {"target": record_id, "data": data})
+        result = await _retry_on_conflict(
+            lambda: repo_query(query, {"target": record_id, "data": data})
+        )
         # if isinstance(result, list):
         #     return [_return_data(item) for item in result]
         return parse_record_ids(result)
@@ -345,11 +388,16 @@ async def repo_insert(
     async with db_connection() as connection:
         for i in range(0, len(data), batch_size):
             chunk = data[i : i + batch_size]
-            try:
+
+            async def write(chunk: List[Dict[str, Any]] = chunk) -> Any:
                 result = parse_record_ids(await connection.insert(table, chunk))
                 # SurrealDB may return a string error message instead of the expected records
                 if isinstance(result, str):
                     raise RuntimeError(result)
+                return result
+
+            try:
+                result = await _retry_on_conflict(write)
                 if isinstance(result, list):
                     results.extend(result)
                 elif result is not None:
