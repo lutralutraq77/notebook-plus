@@ -29,7 +29,7 @@ SurrealDB ───────── :8000 ◄───────────
 - **API** (`api/`): FastAPI. On startup it waits for SurrealDB and runs pending migrations. It serves CRUD, chat and Ask synchronously (chat and Ask call LangGraph directly) and hands long-running work to the worker.
 - **Worker** (`commands/`): [surreal-commands](https://github.com/lfnovo/surreal-commands) reads jobs from SurrealDB and runs the functions registered with `@command`. Without it, source processing, embeddings and podcasts never run ([ADR-004](decisions/ADR-004-background-workers.md)).
 - **SurrealDB** (v2): documents, graph edges, full-text (BM25) and vector search in one database ([ADR-001](decisions/ADR-001-surrealdb.md)).
-- **Chat history** is not in SurrealDB: LangGraph's `SqliteSaver` keeps it in `./data/sqlite-db/checkpoints.sqlite` (`LANGGRAPH_CHECKPOINT_FILE` in `open_notebook/config.py`, a constant). Uploads go to `./data/uploads/` and podcast audio to `./data/podcasts/`.
+- **Chat history** is not in SurrealDB: LangGraph's `SqliteSaver` keeps it in `./data/sqlite-db/checkpoints.sqlite` (`LANGGRAPH_CHECKPOINT_FILE` in `open_notebook/config.py`, a constant), with only the latest checkpoint per chat ([ADR-018](decisions/ADR-018-chats-keep-one-checkpoint.md)). Uploads go to `./data/uploads/` and podcast audio to `./data/podcasts/`.
 
 The Docker image runs the API, worker and frontend under supervisord (`supervisord.conf`); the `-single` image also runs SurrealDB.
 

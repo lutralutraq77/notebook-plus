@@ -19,6 +19,11 @@ The first start downloads Python and the app's packages (a few hundred MB,
 internet needed once) and creates your sign-in password. It is shown in the
 window each time Notebook+ starts, and stored in app/.env.
 
+On Linux, if Claude Code is already installed in a standard place (such as
+~/.local/bin), Notebook+ uses it instead of installing its own 400 MB copy.
+To get its own copy anyway, delete app/.venv and start once with
+NOTEBOOK_PLUS_BUNDLED_CLAUDE=1.
+
 Notebook+ opens at http://localhost:8502. Everything listens on this computer
 only (127.0.0.1). Your notebooks are stored in app/data: back up that folder.
 

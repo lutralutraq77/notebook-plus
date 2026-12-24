@@ -40,6 +40,7 @@ LOG_DIR = DATA / "logs"
 ENV_FILE = APP / ".env"
 HOST = "127.0.0.1"
 NAME = "Notebook+"
+MAX_LOG_BYTES = 5_000_000
 
 SURREAL = BIN / ("surreal.exe" if WINDOWS else "surreal")
 NODE = BIN / "node" / ("node.exe" if WINDOWS else "bin/node")
@@ -194,12 +195,37 @@ def running(name: str) -> int | None:
     return pid if alive(pid) else None
 
 
+def rotate_log(path: Path) -> None:
+    """Start a new log once the old one is large, keeping one older file."""
+    try:
+        if path.stat().st_size > MAX_LOG_BYTES:
+            path.replace(path.with_name(path.name + ".1"))
+    except OSError:
+        pass  # no log yet, or still open on Windows
+
+
+def database_env(base: dict[str, str]) -> dict[str, str]:
+    """Memory limits for SurrealDB on a personal computer.
+
+    By default its cache may grow to about half the computer's memory. Any
+    SURREAL_* variable you set yourself wins.
+    """
+    return {
+        "SURREAL_ROCKSDB_BLOCK_CACHE_SIZE": str(128 * 1024 * 1024),
+        "SURREAL_ROCKSDB_WRITE_BUFFER_SIZE": str(32 * 1024 * 1024),
+        "SURREAL_ROCKSDB_MAX_WRITE_BUFFER_NUMBER": "4",
+        "SURREAL_RUNTIME_WORKER_THREADS": "2",
+        **base,
+    }
+
+
 def launch(
     name: str, args: list[str], cwd: Path, env: dict[str, str], background: bool
 ) -> None:
     if running(name):
         print(f"  {name} already running")
         return
+    rotate_log(LOG_DIR / f"{name}.log")
     log = open(LOG_DIR / f"{name}.log", "ab")
     kwargs: dict = {
         "cwd": str(cwd),
@@ -268,6 +294,11 @@ def start(background: bool) -> None:
         for k, v in os.environ.items()
         if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
     }
+    surreal_settings = {
+        k: v
+        for k, v in values.items()
+        if k.startswith(("SURREAL_ROCKSDB_", "SURREAL_RUNTIME_"))
+    }
     print(
         f"Starting {NAME}…"
         + (" (first start: this sets everything up)" if created else "")
@@ -288,12 +319,17 @@ def start(background: bool) -> None:
             "rocksdb:surreal/notebook-plus.db",
         ],
         DATA,
-        base,
+        database_env({**base, **surreal_settings}),
         background,
     )
     api_env = {
+        "LOGURU_LEVEL": "INFO",
         **base,
         **values,
+        # The bundled Node.js, after the user's own: the YouTube fallback uses it.
+        "PATH": os.pathsep.join(
+            p for p in (base.get("PATH", ""), str(NODE.parent)) if p
+        ),
         "SURREAL_URL": f"ws://{HOST}:{db}/rpc",
         "API_HOST": HOST,
         "API_PORT": str(api),

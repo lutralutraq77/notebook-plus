@@ -25,6 +25,7 @@ from open_notebook.exceptions import (
 )
 from open_notebook.graphs.source_chat import source_chat_graph as source_chat_graph
 from open_notebook.utils.graph_utils import (
+    delete_thread,
     get_session_message_count,
     invoke_chat_turn,
 )
@@ -331,6 +332,7 @@ async def delete_source_chat_session(
         ) = await get_verified_source_session(source_id, session_id)
 
         await session.delete()
+        await delete_thread(source_chat_graph, full_session_id)
 
         return SuccessResponse(
             success=True, message="Source chat session deleted successfully"

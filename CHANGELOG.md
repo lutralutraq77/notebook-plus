@@ -50,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
+- **Smaller, lighter and quicker.**
+  - Search by meaning, also used by Ask and Find passages, takes about 40% of the time over a whole library and 20 to 30% inside a notebook, with the same results. Searching for common words is about a third faster (migration 33).
+  - Chats keep one saved copy of the conversation instead of about four per message, each with the full notebook context, and deleting a chat now deletes its conversation from disk too. The first start compacts the existing file ([ADR-018](docs/7-DEVELOPMENT/decisions/ADR-018-chats-keep-one-checkpoint.md)).
+  - Local embeddings use about half the memory (250 instead of 490 MB with MiniLM) at the same speed, and the model leaves memory after 5 idle minutes (`OPEN_NOTEBOOK_EMBEDDING_IDLE_SECONDS`).
+  - Pages load only the language in use, and load the source, note and create dialogs when first opened: about half the JavaScript on the notebooks and sources lists, a quarter less in a notebook.
+  - Installs no longer include a second Node.js (200 MB; the YouTube fallback uses the one already there) or an unused image library (47 MB). On Linux, the bundle also skips Claude Code's own 400 MB copy when Claude Code is installed in a standard place; `NOTEBOOK_PLUS_BUNDLED_CLAUDE=1` keeps it.
+  - The bundles limit the database's cache to 128 MB instead of about half the computer's memory, and start a new log file past 5 MB.
 - **Collapsed Sources and Notes panes are a slim rail** of small buttons at the top (coloured marker, icon and item count; the name shows on hover) instead of full-height strips. With both collapsed they share one rail and the chat gets nearly the whole width.
 - **Notes come before Sources** on a notebook page: the columns run Notes, Sources, Chat (and the phone tabs likewise).
 - **Faster and smoother.**

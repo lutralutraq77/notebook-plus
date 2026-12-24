@@ -1,9 +1,19 @@
 'use client'
 
 import { createContext, useContext, useState, useCallback, ReactNode } from 'react'
-import { AddSourceDialog } from '@/components/sources/AddSourceDialog'
-import { CreateNotebookDialog } from '@/components/notebooks/CreateNotebookDialog'
-import { GeneratePodcastDialog } from '@/components/podcasts/GeneratePodcastDialog'
+import dynamic from 'next/dynamic'
+import { useOpenedOnce } from '@/lib/hooks/use-opened-once'
+
+// Loaded when first opened, so pages don't carry their forms.
+const AddSourceDialog = dynamic(() =>
+  import('@/components/sources/AddSourceDialog').then((m) => m.AddSourceDialog)
+)
+const CreateNotebookDialog = dynamic(() =>
+  import('@/components/notebooks/CreateNotebookDialog').then((m) => m.CreateNotebookDialog)
+)
+const GeneratePodcastDialog = dynamic(() =>
+  import('@/components/podcasts/GeneratePodcastDialog').then((m) => m.GeneratePodcastDialog)
+)
 
 interface CreateDialogsContextType {
   openSourceDialog: () => void
@@ -18,6 +28,10 @@ export function CreateDialogsProvider({ children }: { children: ReactNode }) {
   const [notebookDialogOpen, setNotebookDialogOpen] = useState(false)
   const [podcastDialogOpen, setPodcastDialogOpen] = useState(false)
 
+  const showSource = useOpenedOnce(sourceDialogOpen)
+  const showNotebook = useOpenedOnce(notebookDialogOpen)
+  const showPodcast = useOpenedOnce(podcastDialogOpen)
+
   const openSourceDialog = useCallback(() => setSourceDialogOpen(true), [])
   const openNotebookDialog = useCallback(() => setNotebookDialogOpen(true), [])
   const openPodcastDialog = useCallback(() => setPodcastDialogOpen(true), [])
@@ -31,9 +45,9 @@ export function CreateDialogsProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      <AddSourceDialog open={sourceDialogOpen} onOpenChange={setSourceDialogOpen} />
-      <CreateNotebookDialog open={notebookDialogOpen} onOpenChange={setNotebookDialogOpen} />
-      <GeneratePodcastDialog open={podcastDialogOpen} onOpenChange={setPodcastDialogOpen} />
+      {showSource && <AddSourceDialog open={sourceDialogOpen} onOpenChange={setSourceDialogOpen} />}
+      {showNotebook && <CreateNotebookDialog open={notebookDialogOpen} onOpenChange={setNotebookDialogOpen} />}
+      {showPodcast && <GeneratePodcastDialog open={podcastDialogOpen} onOpenChange={setPodcastDialogOpen} />}
     </CreateDialogsContext.Provider>
   )
 }

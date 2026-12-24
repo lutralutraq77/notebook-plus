@@ -10,7 +10,7 @@ It provides language models only. Embeddings and text to speech need another pro
 
 ## 1. Install the provider
 
-The provider uses the Python [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), an optional extra because it bundles a Claude Code binary (about 180 MB):
+The provider uses the Python [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), an optional extra because it bundles a Claude Code binary (about 400 MB):
 
 ```bash
 uv sync --extra claude-code

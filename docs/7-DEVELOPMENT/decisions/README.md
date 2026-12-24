@@ -58,5 +58,6 @@ What this makes easier, what it makes harder, what to watch. (bullets)
 | [ADR-015](ADR-015-ask-keyword-search-without-embeddings.md) | Ask falls back to keyword search without an embedding model | Accepted |
 | [ADR-016](ADR-016-chunk-size-follows-embedding-model.md) | Chunk size follows the embedding model | Accepted |
 | [ADR-017](ADR-017-pooled-database-connections.md) | Pooled database connections | Accepted |
+| [ADR-018](ADR-018-chats-keep-one-checkpoint.md) | Chats keep only their latest checkpoint | Accepted |
 | [PDR-001](PDR-001-single-user-first.md) | Single-user first; don't preclude multi-user | Accepted |
 | [PDR-002](PDR-002-provider-agnostic-core.md) | Provider-agnostic core by default | Accepted |

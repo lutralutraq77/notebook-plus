@@ -268,6 +268,11 @@ async def lifespan(app: FastAPI):
         # Fail fast - don't start the API with an outdated database schema
         raise RuntimeError(f"Failed to run database migrations: {str(e)}") from e
 
+    from open_notebook.config import LANGGRAPH_CHECKPOINT_FILE
+    from open_notebook.utils.graph_utils import compact_checkpoints
+
+    await asyncio.to_thread(compact_checkpoints, LANGGRAPH_CHECKPOINT_FILE)
+
     logger.success("API initialization completed successfully")
 
     # Single-user setups can run background jobs in this process instead of a

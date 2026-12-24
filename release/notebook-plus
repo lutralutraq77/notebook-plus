@@ -4,5 +4,20 @@
 # The first start installs Python and the app's packages (internet needed once).
 set -euo pipefail
 DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+
+# The Claude package brings its own 400 MB copy of Claude Code. When Claude Code
+# is already installed, install the package without it. Only the places the
+# package always looks in count, so it also works from the app menu.
+# NOTEBOOK_PLUS_BUNDLED_CLAUDE=1 keeps the copy.
+if [ -z "${NOTEBOOK_PLUS_BUNDLED_CLAUDE:-}" ]; then
+  for claude in "$HOME/.local/bin/claude" /usr/local/bin/claude \
+    "$HOME/.npm-global/bin/claude" "$HOME/.claude/local/claude"; do
+    if [ -x "$claude" ]; then
+      export UV_NO_BINARY_PACKAGE="${UV_NO_BINARY_PACKAGE:+$UV_NO_BINARY_PACKAGE }claude-agent-sdk"
+      break
+    fi
+  done
+fi
+
 exec "$DIR/bin/uv" run --frozen --project "$DIR/app" --extra claude-code \
   python "$DIR/launcher.py" "$@"

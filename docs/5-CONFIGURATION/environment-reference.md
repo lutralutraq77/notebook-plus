@@ -161,6 +161,7 @@ NO_PROXY=localhost,127.0.0.1,host.docker.internal,surrealdb,.local
 | `OPEN_NOTEBOOK_MIN_CHUNK_SIZE` | `5` | API + Worker | Chunks shorter than this (in tokens) are dropped before embedding. Some providers, such as llama.cpp, return null vectors for one-character chunks. `0` disables the filter |
 | `OPEN_NOTEBOOK_EMBEDDING_BATCH_SIZE` | `50` | API + Worker | Texts per embedding request. Lower it for CPU-only or strict OpenAI-compatible embedding servers |
 | `OPEN_NOTEBOOK_EMBEDDING_MODELS_DIR` | `data/embedding-models` | API + Worker | Where the built-in [local embedding](local-embeddings.md) models are downloaded and kept |
+| `OPEN_NOTEBOOK_EMBEDDING_IDLE_SECONDS` | `300` | API + Worker | Seconds an unused built-in local embedding model stays in memory; it reloads from disk when needed. `0` keeps it loaded |
 
 Changing chunk settings affects new embeddings only. Rebuild existing embeddings from the **Advanced** page afterwards.
 

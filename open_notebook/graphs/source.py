@@ -23,6 +23,7 @@ from open_notebook.domain.notebook import (
 )
 from open_notebook.domain.transformation import Transformation
 from open_notebook.graphs.transformation import graph as transform_graph
+from open_notebook.utils.node_runtime import provide_node_to_pytubefix
 from open_notebook.utils.runtime_capabilities import engine_runtime_missing
 from open_notebook.utils.url_validation import validate_url
 
@@ -30,6 +31,9 @@ from open_notebook.utils.url_validation import validate_url
 # Both the API and the worker import this module before extracting anything,
 # so re-enable it here to keep extraction logs in their output.
 logger.enable("content_core")
+
+# content-core imports pytubefix on its first YouTube fallback.
+provide_node_to_pytubefix()
 
 # Default preferred languages for YouTube transcript selection, used when
 # ContentSettings.youtube_preferred_languages is unset. content-core's own

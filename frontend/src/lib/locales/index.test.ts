@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
-import { resources } from './index'
+import { resources } from './all'
 import { enUS } from './en-US'
 
 const getKeys = (obj: Record<string, unknown>, prefix = ''): string[] => {
