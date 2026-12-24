@@ -34,7 +34,7 @@ Ask's keyword passages (ADR-015) use the same ranking.
 - **Require or bundle an embedding model**: chat would need every source embedded first, and long documents take minutes on a CPU. On the test below, MiniLM found fewer answers than word search.
 - **Always search, also for text that fits**: worse answers for questions that need the whole text.
 - **Index passages in SurrealDB**: a migration and re-indexing for a search that takes about a second in memory on a 330,000-token text.
-- **Read the whole document in parts for every question**: complete, but many model calls per question. It suits one-off outputs such as summaries and quizzes, which still send the whole text.
+- **Read the whole document in parts for every question**: complete, but many model calls per question. It suits one-off outputs such as summaries and quizzes ([ADR-024](ADR-024-notes-on-parts-of-long-documents.md)).
 - **Give the model a search tool**: the Claude Code and Codex providers run without tools.
 
 ## Consequences

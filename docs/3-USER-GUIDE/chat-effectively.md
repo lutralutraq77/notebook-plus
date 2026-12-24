@@ -56,7 +56,7 @@ When the selected text is too long to send whole, the chat model first writes a 
 
 - **Use the document's own words.** The search matches words (and English word forms), not meaning. If the answer says it saw only parts of the document, ask again with a term the document uses.
 - **Each question searches again**, so a follow-up can reach other parts. It costs one extra short call to the model.
-- **"Summarize this"** gets insights and passages spread over the whole text, not every page. For a full summary, use sections of the document or a model with a larger window.
+- **"Summarize this"** gets insights and passages spread over the whole text, not every page. For a full summary, use a study guide, briefing or [transformation](transformations.md): those read [every part](study-outputs.md#long-documents).
 
 ---
 

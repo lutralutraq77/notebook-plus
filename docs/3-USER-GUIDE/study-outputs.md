@@ -21,9 +21,21 @@ Turn the sources in a notebook into revision material. Each output is saved as a
 3. Choose the sources to use. All processed sources are selected at first; untick the ones you don't want. **Details** next to a source shows its text, insights and details; **Back** returns to your choices.
 4. Click **Generate**. It usually takes 10 to 60 seconds. The new note opens when it's ready.
 
-The sources are sent whole, not as search results, so the output covers everything in them. If the selected sources are too long together (about 170,000 tokens), you're asked to select fewer.
+The sources are sent whole, not as search results, so the output covers everything in them. Sources that are too long to send whole are read in parts ([Long documents](#long-documents)).
 
 Outputs use the **Transformation Model** from Manage → Models (or the chat model if that isn't set). With [Claude through your Claude plan](../5-CONFIGURATION/claude-code.md), Sonnet is a good choice.
+
+### Long documents
+
+Sources are sent whole up to about 170,000 tokens together (a book of roughly 125,000 words). With an Ollama model the limit is three quarters of its [context window](../5-CONFIGURATION/ollama.md#context-window-num_ctx). With a **Large Context Model** set, everything goes to that model.
+
+Above the limit, the model reads the longest source in parts and takes notes on each, and the output is written from the notes. Shorter sources are still sent whole where possible.
+
+- **It takes longer.** Each part of about 30,000 tokens is one extra call to the model, three at a time (one at a time with Ollama). A 400,000-word book is about 18 calls. Keep the page open until the note appears.
+- **The notes are kept with the source**, so the next output is usually quicker, and trying again after an error continues where it stopped. They are made again when the source's text or the model changes.
+- **Fine detail can be missing**, because the output is written from notes. For a quiz on one chapter, add that chapter as its own source.
+
+[Transformations](transformations.md) and [podcasts](creating-podcasts.md) read long documents the same way. Podcasts don't use the Large Context Model, and their notes aren't kept.
 
 ## Flashcards
 

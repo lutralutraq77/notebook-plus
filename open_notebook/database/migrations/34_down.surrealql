@@ -1,0 +1,4 @@
+-- Migration 34 rollback: remove the notes on parts of long sources
+
+REMOVE EVENT IF EXISTS source_delete_part_notes ON TABLE source;
+REMOVE TABLE IF EXISTS source_part_notes;

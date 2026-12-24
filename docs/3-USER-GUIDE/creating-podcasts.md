@@ -68,6 +68,8 @@ Profiles can also be **Duplicated** and **Deleted**. A speaker profile that an e
 
 Generation runs in the background worker, so you can close the page. It takes several minutes, depending on the amount of content, the number of segments and your providers. If episodes stay pending, the worker isn't running.
 
+Content that is too long for the profile's models is read in parts first, and the episode is written from notes on them ([Long documents](study-outputs.md#long-documents)).
+
 ---
 
 ## Episodes
