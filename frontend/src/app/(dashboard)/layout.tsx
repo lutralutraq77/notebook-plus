@@ -45,7 +45,7 @@ export default function DashboardLayout({
   if (isLoading || !hasCheckedAuth) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <LoadingSpinner />
+        <LoadingSpinner delayed />
       </div>
     )
   }

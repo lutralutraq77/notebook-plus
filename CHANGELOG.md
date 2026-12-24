@@ -123,6 +123,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Typed errors keep their message.** Errors that already carry a user-facing message (such as a plan limit with its reset time) are no longer replaced by a generic one
 
 ### Fixed
+- **The main screen no longer flickers on startup.**
+  - The Linux desktop window goes from "Starting…" straight to your notebooks, without a white flash.
+  - Loading spinners on the main screen appear only when loading takes longer than half a second.
+  - Without a password set, the sign-in page no longer flashes on a first visit.
 - **Opening a source while it is still importing no longer stalls the import.** Noting when you last viewed it could clash with saving its text, and the whole import then started over after a wait that grew each time (18 seconds for a small PDF in one test). Now only the save is repeated, within a fraction of a second. The same goes for other clashing database writes.
 - **Notebook chat works when the API port is changed** (`NOTEBOOK_PLUS_API_PORT`): it always went to port 5055.
 - **Opening and closing a source, note or insight is quick again** (it took one to several seconds on a notebook with a long chat): the dialog's address change no longer goes through the router (no server round trip) and no longer redraws every chat message, and opening or closing a dialog no longer re-styles the whole page (the dim layer no longer adds a page-scroll lock style sheet, and the page keeps its pointer events while the overlay blocks clicks). The note editor is loaded in the background while search results that open notes are shown.
