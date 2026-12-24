@@ -53,7 +53,10 @@ def surreal(folder: Path, counts=COUNTS, export=EXPORT, fail="") -> Path:
     counted = [[{"count": n}] if n else [] for n in counts.values()]
     program.write_text(
         f"#!{sys.executable}\n"
-        "import os, sys\n"
+        "import json, os, sys\n"
+        f"with open({str(folder / 'calls')!r}, 'a') as calls:\n"
+        "    batch = os.environ.get('SURREAL_EXPORT_BATCH_SIZE')\n"
+        "    print(json.dumps([batch, *sys.argv[1:]]), file=calls)\n"
         f"if {fail!r}: sys.exit({fail!r})\n"
         # The real program insists on a password when it sees this one.
         "if os.environ.get('SURREAL_USER'): sys.exit('--password is missing')\n"
@@ -133,6 +136,22 @@ def test_an_old_record_that_no_longer_fits_its_field_still_comes_along(data):
     export = EXPORT.replace("title: 'third'", "title: 3")
     embedded_store.prepare(data, surreal(data, export=export))
     assert "title: 3" in "".join(contents(data / embedded_store.NAME)["note"][0])
+
+
+def test_the_old_database_is_read_without_a_server(data):
+    embedded_store.prepare(data, surreal(data))
+    calls = [json.loads(line) for line in (data / "calls").read_text().splitlines()]
+    where = ["--endpoint", f"rocksdb:{data / embedded_store.OLD_NAME}"]
+    where += ["--namespace", "test", "--database", "test"]
+    [export, tables, counts] = calls
+    assert export[:-1] == ["50", "export", "--log", "error", *where]
+    assert tables == counts
+    assert tables[1:] == ["sql", "--log", "none", "--json", "--hide-welcome", *where]
+
+
+def test_a_missing_record_is_named(data):
+    with pytest.raises(embedded_store.StoreError, match=r"\{'note': \(4, 3\)\}"):
+        embedded_store.prepare(data, surreal(data, counts={**COUNTS, "note": 4}))
 
 
 def test_a_new_install_has_nothing_to_convert(tmp_path):
