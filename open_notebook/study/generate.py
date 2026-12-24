@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from ai_prompter import Prompter
@@ -21,9 +21,19 @@ from loguru import logger
 from open_notebook.ai.provision import provision_langchain_model
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.exceptions import (
+    ContextLengthExceededError,
     IncompleteGenerationError,
     InvalidInputError,
     OpenNotebookError,
+)
+from open_notebook.graphs.long_documents import MAX_PROMPT_TOKENS
+from open_notebook.graphs.part_notes import (
+    MIN_TOKENS,
+    NOTES_NOTICE,
+    REFUSED_ROOM_TOKENS,
+    Document,
+    room_for_documents,
+    shorten_documents,
 )
 from open_notebook.study.defaults import DEFAULT_INSTRUCTIONS
 from open_notebook.study.outputs import (
@@ -43,9 +53,10 @@ from open_notebook.utils.citations import (
 from open_notebook.utils.error_classifier import classify_error
 from open_notebook.utils.text_utils import extract_text_content
 
-# Sources are sent whole. Above this the model would have little room left to
-# answer (and Claude's context is 200k tokens on most models).
-MAX_INPUT_TOKENS = 170_000
+# Sources are sent whole while they fit, else as notes on their parts. Above this
+# the model would have little room left to answer (and Claude's context is 200k
+# tokens on most models).
+MAX_INPUT_TOKENS = MAX_PROMPT_TOKENS
 
 # Mistakes of earlier quizzes offered for reuse (about 25 tokens each).
 MAX_KNOWN_MISTAKES = 60
@@ -56,6 +67,10 @@ class SourceText:
     id: str
     title: str
     text: str
+    # A source in the library, so notes on its parts can be kept with it.
+    is_stored: bool = False
+    # The text is notes on the source's parts, not the source itself.
+    is_notes: bool = False
 
 
 @dataclass
@@ -113,8 +128,70 @@ async def known_mistakes(notebook_id: str) -> List[Dict[str, str]]:
 def sources_message(sources: Sequence[SourceText]) -> str:
     parts = ["# SOURCES"]
     for source in sources:
-        parts.append(f"\n## [{source.id}] {source.title}\n\n{source.text.strip()}")
+        note = f"{NOTES_NOTICE}\n\n" if source.is_notes else ""
+        parts.append(
+            f"\n## [{source.id}] {source.title}\n\n{note}{source.text.strip()}"
+        )
     return "\n".join(parts)
+
+
+async def in_parts(
+    sources: Sequence[SourceText],
+    room: int,
+    model_id: Optional[str],
+    purpose: Optional[str] = None,
+) -> List[SourceText]:
+    """The sources, the longest ones replaced by notes until all fit ``room``."""
+    shortened = await shorten_documents(
+        [Document(s.title, s.text, s.id if s.is_stored else None) for s in sources],
+        room,
+        model_id,
+        purpose,
+    )
+    return [
+        s if s.text == d.text else replace(s, text=d.text, is_notes=True)
+        for s, d in zip(sources, shortened)
+    ]
+
+
+async def _ask_about(
+    system: str,
+    sources: Sequence[SourceText],
+    model_id: Optional[str],
+    purpose: Optional[str] = None,
+) -> Tuple[Any, List[BaseMessage], str]:
+    """The model, the messages sent and its reply; notes go out if text won't fit."""
+
+    async def ask(sent: Sequence[SourceText]) -> Tuple[Any, List[BaseMessage], str]:
+        human = sources_message(sent)
+        model = await provision_langchain_model(
+            system + human, model_id, "transformation", max_tokens=8192
+        )
+        messages: List[BaseMessage] = [
+            SystemMessage(content=system),
+            HumanMessage(content=human),
+        ]
+        return model, messages, await _reply(model, messages)
+
+    # The message without the sources' text, with a notice for each.
+    frame = [replace(s, text="", is_notes=True) for s in sources]
+    prompt_without_text = system + sources_message(frame)
+    check_size(prompt_without_text)
+    other_tokens = token_count(prompt_without_text)
+    room = await room_for_documents(
+        system + sources_message(sources), other_tokens, model_id
+    )
+    sent = list(sources)
+    if room is not None:
+        sent = await in_parts(sources, room, model_id, purpose)
+    try:
+        return await ask(sent)
+    except ContextLengthExceededError:
+        room = min(REFUSED_ROOM_TOKENS, sum(token_count(s.text) for s in sent) // 2)
+        if room < MIN_TOKENS:
+            raise
+        logger.info("The model refused the sources as too long; sending notes")
+        return await ask(await in_parts(sources, room, model_id, purpose))
 
 
 _FILE_EXTENSION = re.compile(
@@ -169,20 +246,7 @@ async def generate_study_output(
             "known_mistakes": list(mistakes_to_reuse),
         }
     )
-    human = sources_message(usable)
-    check_size(system + human)
-
-    model = await provision_langchain_model(
-        system + human,
-        model_id or stored_model,
-        "transformation",
-        max_tokens=8192,
-    )
-    messages: List[BaseMessage] = [
-        SystemMessage(content=system),
-        HumanMessage(content=human),
-    ]
-    reply = await _reply(model, messages)
+    model, messages, reply = await _ask_about(system, usable, model_id or stored_model)
     attempts = 1
     try:
         content, data = parse_output(kind, reply)
@@ -278,14 +342,7 @@ async def generate_transformation_note(
             "quote_citations": quote_citations,
         }
     )
-    human = sources_message(usable)
-    check_size(system + human)
-    model = await provision_langchain_model(
-        system + human, model_id, "transformation", max_tokens=8192
-    )
-    reply = await _reply(
-        model, [SystemMessage(content=system), HumanMessage(content=human)]
-    )
+    _, _, reply = await _ask_about(system, usable, model_id, purpose=instructions)
     fenced = re.fullmatch(r"```(?:markdown|md)?\s*(.*?)```", reply, re.DOTALL)
     content = (fenced.group(1) if fenced else reply).strip()
     if not content:

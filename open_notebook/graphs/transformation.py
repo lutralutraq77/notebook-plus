@@ -1,3 +1,5 @@
+from typing import Any, Optional
+
 from ai_prompter import Prompter
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.runnables import RunnableConfig
@@ -12,8 +14,16 @@ from open_notebook.exceptions import (
     InvalidInputError,
     OpenNotebookError,
 )
-from open_notebook.utils import clean_thinking_content
-from open_notebook.utils.error_classifier import classify_error
+from open_notebook.graphs.part_notes import (
+    MIN_TOKENS,
+    NOTES_NOTICE,
+    REFUSED_ROOM_TOKENS,
+    Document,
+    room_for_documents,
+    shorten_documents,
+)
+from open_notebook.utils import clean_thinking_content, token_count
+from open_notebook.utils.error_classifier import classify_error, is_context_length_error
 from open_notebook.utils.text_utils import extract_text_content
 
 
@@ -22,6 +32,37 @@ class TransformationState(TypedDict):
     source: Source
     transformation: Transformation
     output: str
+
+
+async def _transform(
+    system_prompt: str, document: Document, model_id: Optional[str], instructions: str
+) -> Any:
+    """The model's response, over notes on the document if it's too long whole."""
+
+    async def ask(text: str) -> Any:
+        payload = [SystemMessage(content=system_prompt), HumanMessage(content=text)]
+        chain = await provision_langchain_model(
+            str(payload), model_id, "transformation", max_tokens=8192
+        )
+        return await chain.ainvoke(payload)
+
+    async def notes(room: int) -> str:
+        [short] = await shorten_documents([document], room, model_id, instructions)
+        return f"{NOTES_NOTICE}\n\n{short.text}"
+
+    text = document.text
+    room = await room_for_documents(
+        system_prompt + text, token_count(system_prompt + NOTES_NOTICE), model_id
+    )
+    if room is not None:
+        text = await notes(room)
+    try:
+        return await ask(text)
+    except Exception as e:
+        room = min(REFUSED_ROOM_TOKENS, token_count(text) // 2)
+        if room < MIN_TOKENS or not is_context_length_error(e):
+            raise
+        return await ask(await notes(room))
 
 
 async def run_transformation(state: dict, config: RunnableConfig) -> dict:
@@ -44,6 +85,8 @@ async def run_transformation(state: dict, config: RunnableConfig) -> dict:
         # plain render variable into a fixed, developer-authored template instead.
         # See docs/7-DEVELOPMENT/security.md (GHSA-f35w-wx37-26q7).
         instructions = transformation.prompt
+        # Notes on the parts of a long text are kept only with the text's source.
+        source_id = str(source.id) if source and content == source.full_text else None
         default_prompts: DefaultPrompts = await DefaultPrompts.get_instance(
             force_reload=True
         )  # type: ignore[assignment]
@@ -70,6 +113,7 @@ async def run_transformation(state: dict, config: RunnableConfig) -> dict:
                         id=str(source.id) if source else "source:input",
                         title=(source.title if source else None) or "Input",
                         text=str(content),
+                        is_stored=source_id is not None,
                     )
                 ],
                 model_id=config.get("configurable", {}).get("model_id")
@@ -83,19 +127,17 @@ async def run_transformation(state: dict, config: RunnableConfig) -> dict:
         system_prompt = Prompter(prompt_template="transformation/execute").render(
             data={**state, "instructions": instructions}
         )
-        content_str = str(content) if content else ""
-        payload = [
-            SystemMessage(content=system_prompt),
-            HumanMessage(content=content_str),
-        ]
-        chain = await provision_langchain_model(
-            str(payload),
-            config.get("configurable", {}).get("model_id"),
-            "transformation",
-            max_tokens=8192,
+        document = Document(
+            title=(source.title if source else None) or "Input",
+            text=str(content),
+            source_id=source_id,
         )
-
-        response = await chain.ainvoke(payload)
+        response = await _transform(
+            system_prompt,
+            document,
+            config.get("configurable", {}).get("model_id"),
+            instructions,
+        )
 
         # Provider adapters use different keys for the termination reason.
         # Check before saving: a nonempty answer can still be incomplete.

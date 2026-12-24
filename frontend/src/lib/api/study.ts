@@ -41,7 +41,10 @@ export const studyApi = {
   generate: async (notebookId: string, data: GenerateStudyOutputRequest) => {
     const response = await apiClient.post<NoteResponse>(
       `/notebooks/${encodeURIComponent(notebookId)}/study-outputs`,
-      data
+      data,
+      // Long sources are read in parts first, which can take longer than the
+      // usual limit.
+      { timeout: 0 }
     )
     return response.data
   },

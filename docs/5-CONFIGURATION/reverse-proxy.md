@@ -176,7 +176,7 @@ Without a reverse proxy, traffic is plain HTTP, including the password header. O
 
 ## Timeouts
 
-The web UI waits up to 10 minutes for an API response, and each model call is limited by `ESPERANTO_LLM_TIMEOUT` (180 seconds by default). Set proxy read timeouts to at least 600 seconds so the proxy is never the first to give up. Common proxy defaults (60 seconds for nginx) cut off slow chat answers and transformations with `502`/`504` errors or `socket hang up` in the browser.
+The web UI waits up to 10 minutes for an API response (without limit for a study output, which reads [long documents](../3-USER-GUIDE/study-outputs.md#long-documents) in parts), and each model call is limited by `ESPERANTO_LLM_TIMEOUT` (180 seconds by default). Set proxy read timeouts to at least 600 seconds so the proxy is never the first to give up. Common proxy defaults (60 seconds for nginx) cut off slow chat answers and transformations with `502`/`504` errors or `socket hang up` in the browser.
 
 For slow models, raise `ESPERANTO_LLM_TIMEOUT` (keep it below 600). See [Environment Reference → Timeouts](environment-reference.md#timeouts).
 

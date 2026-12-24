@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Quizzes, summaries, transformations and podcasts from documents of any length.** When the text is too long to send whole, the model reads it part by part and takes notes, and the output is written from the notes. See [Long documents](docs/3-USER-GUIDE/study-outputs.md#long-documents).
+  - Study outputs no longer refuse sources over about 170,000 tokens together, and Ollama no longer silently drops the start of a long document.
+  - The notes on a source are kept, so a second study output, or trying again after an error, doesn't read everything again.
+  - The page waits for a study output for as long as it takes, instead of giving up after 10 minutes.
 - **Chat with documents of any length, with no embedding model needed.** When the selected text is too long to send whole, the chat model writes a few word searches for your question and Notebook+ sends it only the matching passages. See [Long documents](docs/3-USER-GUIDE/chat-effectively.md#long-documents).
   - A source's own chat reaches the whole source; it used to read only about the first 50,000 tokens.
   - Notebook chat no longer fails on contexts over about 170,000 tokens, or when the model refuses the prompt as too long. With a Large Context Model set, everything still goes to that model first.

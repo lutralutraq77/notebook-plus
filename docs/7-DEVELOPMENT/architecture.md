@@ -58,6 +58,7 @@ Defined by the migrations in `open_notebook/database/migrations/` (read them for
 | `source` | `title`, `full_text`, `asset` (file path or URL), `topics`, `command` (the processing job) |
 | `source_embedding` | One chunk of a source: `source`, `order`, `content`, `embedding` |
 | `source_insight` | Transformation output for a source: `source`, `insight_type`, `content`, `embedding` |
+| `source_part_notes` | Kept notes on one part of a long source: `source`, `text_hash`, `notes` ([ADR-023](decisions/ADR-023-notes-on-parts-of-long-documents.md)) |
 | `note` | Title, content, `note_type`, `embedding` |
 | `chat_session` | Session metadata only; messages live in the SQLite checkpoint, keyed by session id |
 | `transformation` | Prompt-based transformations: `name`, `title`, `prompt`, `apply_default`, optional `model_id` |

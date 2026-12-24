@@ -1,0 +1,468 @@
+"""Documents too long to send whole are read in parts (ADR-023).
+
+The models are fakes that record what they are sent, and the kept notes live in
+a real in-memory database with every migration applied.
+"""
+
+import asyncio
+import re
+from types import SimpleNamespace
+from typing import Any, List, Optional, cast
+from unittest.mock import AsyncMock, patch
+
+import pytest
+import pytest_asyncio
+from langchain_core.messages import AIMessage
+from langchain_core.runnables import RunnableConfig
+from surrealdb import AsyncSurreal
+
+from commands import podcast_commands
+from open_notebook.database.async_migrate import AsyncMigrationManager
+from open_notebook.domain.notebook import Source
+from open_notebook.domain.transformation import DefaultPrompts
+from open_notebook.exceptions import (
+    ContextLengthExceededError,
+    IncompleteGenerationError,
+    InvalidInputError,
+    RateLimitError,
+)
+from open_notebook.graphs import long_documents, part_notes, transformation
+from open_notebook.graphs.part_notes import NOTES_NOTICE, Document
+from open_notebook.study import generate
+from open_notebook.study.generate import SourceText
+from open_notebook.utils import token_count
+
+SOURCE = "source:book"
+BRIEFING = "\n\n".join(
+    f"## {heading}\n\n" + "The moon is made of old rock. " * 5
+    for heading in ("Main argument", "Key evidence", "Open questions")
+)
+
+
+def _text(tokens: int, tag: str = "w") -> str:
+    """Numbered paragraphs of about 100 tokens each."""
+    paragraph = " ".join(["word"] * 95)
+    return "\n\n".join(f"{tag}{i} {paragraph}" for i in range(tokens // 100))
+
+
+class FakeModel:
+    """Notes on a part name its first paragraph; anything else gets ``reply``.
+
+    ``reads`` is the size above which it refuses a prompt, as real ones do.
+    """
+
+    def __init__(
+        self,
+        reply: str = "the answer",
+        num_ctx: Optional[int] = None,
+        reads: Optional[int] = None,
+        note: str = "",
+    ) -> None:
+        self.num_ctx = num_ctx
+        self.reply = reply
+        self.reads = reads
+        self.note = note
+        self.parts: List[str] = []
+        self.systems: List[str] = []
+        self.answers: List[str] = []
+        self.at_once = 0
+        self.most_at_once = 0
+        self.fail_on: Optional[str] = None
+
+    async def ainvoke(self, messages: list) -> AIMessage:
+        system, human = str(messages[0].content), str(messages[1].content)
+        if self.reads is not None and token_count(system + human) > self.reads:
+            raise RuntimeError("prompt is too long: 214290 tokens > 200000 maximum")
+        if "is too long to read at once" not in system:
+            self.answers.append(human)
+            return AIMessage(content=self.reply)
+        self.systems.append(system)
+        self.at_once += 1
+        self.most_at_once = max(self.most_at_once, self.at_once)
+        await asyncio.sleep(0.001)
+        self.at_once -= 1
+        self.parts.append(human)
+        first = human.split(" ", 1)[0]
+        if first == self.fail_on:
+            raise RuntimeError("429 too many requests")
+        return AIMessage(content=f"noted {first} {self.note}".strip())
+
+
+@pytest_asyncio.fixture
+async def db():
+    connection: Any
+    async with AsyncSurreal("mem://") as connection:
+        await connection.use("part_notes", "tests")
+        for migration in AsyncMigrationManager().up_migrations:
+            await connection.query(migration.sql)
+        await connection.query("CREATE source:book SET title = 'Book'")
+
+        async def query(sql: str, values: Optional[dict] = None) -> Any:
+            return await connection.query(sql, values or {})
+
+        with patch.object(part_notes, "repo_query", query):
+            yield connection
+
+
+@pytest.fixture
+def settings():
+    defaults = SimpleNamespace(
+        large_context_model=None,
+        default_transformation_model="model:default",
+        default_chat_model=None,
+    )
+    with patch.object(
+        long_documents.model_manager, "get_defaults", AsyncMock(return_value=defaults)
+    ):
+        yield defaults
+
+
+@pytest.fixture
+def use(settings):
+    """Make a fake model the one every module gets."""
+    provision = AsyncMock()
+    prompts = SimpleNamespace(transformation_instructions=None)
+    with (
+        patch.object(DefaultPrompts, "get_instance", AsyncMock(return_value=prompts)),
+        patch.object(part_notes, "provision_langchain_model", provision),
+        patch.object(generate, "provision_langchain_model", provision),
+        patch.object(transformation, "provision_langchain_model", provision),
+        patch.object(podcast_commands, "provision_langchain_model", provision),
+        patch.object(
+            generate, "instructions_for", AsyncMock(return_value=("Do.", None))
+        ),
+        patch.object(
+            generate, "quoted_citations_enabled", AsyncMock(return_value=False)
+        ),
+    ):
+
+        def _use(model: FakeModel) -> FakeModel:
+            provision.return_value = model
+            model.provision = provision  # type: ignore[attr-defined]
+            return model
+
+        yield _use
+
+
+async def _kept(db: Any) -> int:
+    return len(await db.query("SELECT id FROM source_part_notes"))
+
+
+class TestShortenDocuments:
+    @pytest.mark.asyncio
+    async def test_every_part_is_read_once_and_in_order(self, use):
+        model = use(FakeModel())
+        [short] = await part_notes.shorten_documents(
+            [Document("Book", _text(100_000))], 50_000, None
+        )
+        paragraphs = [p for part in model.parts for p in re.findall(r"w\d+", part)]
+        assert sorted(paragraphs, key=lambda p: int(p[1:])) == [
+            f"w{i}" for i in range(1000)
+        ]
+        assert 4 <= len(model.parts) <= 5
+        assert all(token_count(p) <= part_notes.PART_TOKENS for p in model.parts)
+        headings = re.findall(r"### Notes on part (\d) of (\d)", short.text)
+        assert [int(n) for n, _ in headings] == list(range(1, len(headings) + 1))
+        noted = [int(n) for n in re.findall(r"noted w(\d+)", short.text)]
+        assert noted == sorted(noted) and len(noted) == len(model.parts)
+        assert model.most_at_once > 1
+
+    @pytest.mark.asyncio
+    async def test_short_documents_stay_whole(self, use):
+        model = use(FakeModel())
+        documents = [
+            Document("Short", _text(10_000, "s")),
+            Document("Long", _text(90_000, "l")),
+        ]
+        short, long = await part_notes.shorten_documents(documents, 40_000, None)
+        assert short == documents[0]
+        assert "noted l0" in long.text
+        assert all('"Long"' in system for system in model.systems)
+
+    @pytest.mark.asyncio
+    async def test_notes_that_are_still_too_long_are_shortened_again(self, use):
+        model = use(FakeModel(note=_text(2_500, "n")))
+        [short] = await part_notes.shorten_documents(
+            [Document("Book", _text(300_000))], 12_000, None
+        )
+        assert token_count(short.text) <= 12_000
+        assert sum("Notes on part" in part for part in model.parts) == 1
+
+    @pytest.mark.asyncio
+    async def test_gives_up_when_notes_do_not_get_shorter(self, use):
+        use(FakeModel(note=_text(30_000, "n")))
+        with pytest.raises(InvalidInputError, match="Select fewer sources"):
+            await part_notes.shorten_documents(
+                [Document("Book", _text(60_000))], 20_000, None
+            )
+
+    @pytest.mark.asyncio
+    async def test_refuses_an_endless_number_of_parts(self, use):
+        model = use(FakeModel(num_ctx=4096))
+        with pytest.raises(InvalidInputError, match="larger context window"):
+            await part_notes.shorten_documents(
+                [Document("Book", _text(400_000))], 2_000, None
+            )
+        assert model.parts == []
+
+    @pytest.mark.asyncio
+    async def test_parts_fit_a_small_window_one_at_a_time(self, use):
+        model = use(FakeModel(num_ctx=8192))
+        await part_notes.shorten_documents(
+            [Document("Book", _text(30_000))], 5_000, None
+        )
+        assert model.most_at_once == 1
+        for system, part in zip(model.systems, model.parts):
+            assert token_count(system + part) <= 8192 * 3 // 4
+
+    @pytest.mark.asyncio
+    async def test_the_purpose_and_length_reach_the_model(self, use):
+        model = use(FakeModel())
+        await part_notes.shorten_documents(
+            [Document("Book", _text(60_000))], 50_000, "model:x", "List {{ dates }}."
+        )
+        assert "List {{ dates }}." in model.systems[0]  # data, not a template
+        assert "At most 2100 words" in model.systems[0]
+        ids = {call.args[1] for call in model.provision.await_args_list}
+        assert ids == {"model:x"}
+
+    @pytest.mark.asyncio
+    async def test_empty_notes_are_an_error(self, use):
+        model = use(FakeModel())
+        with (
+            patch.object(
+                model,
+                "ainvoke",
+                AsyncMock(return_value=AIMessage(content="<think>x</think>")),
+            ),
+            pytest.raises(IncompleteGenerationError, match="no notes on part"),
+        ):
+            await part_notes.shorten_documents(
+                [Document("Book", _text(60_000))], 50_000, None
+            )
+
+
+class TestKeptNotes:
+    async def _read(self, text: str, model_id: str = "model:x", purpose=None):
+        await part_notes.shorten_documents(
+            [Document("Book", text, SOURCE)], 50_000, model_id, purpose
+        )
+
+    @pytest.mark.asyncio
+    async def test_a_source_is_read_once_per_task_and_model(self, db, use):
+        model = use(FakeModel())
+        text = _text(100_000)
+        await self._read(text)
+        count = len(model.parts)
+        assert await _kept(db) == count
+        await self._read(text)
+        assert len(model.parts) == count
+        await self._read(text, purpose="List the dates.")
+        assert len(model.parts) == 2 * count
+        await self._read(text, model_id="model:y")
+        assert len(model.parts) == 3 * count
+
+    @pytest.mark.asyncio
+    async def test_a_failure_keeps_what_was_read(self, db, use):
+        model = use(FakeModel())
+        text = _text(200_000)
+        model.fail_on = part_notes._split(text, part_notes.PART_TOKENS)[4].split()[0]
+        with pytest.raises(RateLimitError):
+            await self._read(text)
+        kept = await _kept(db)
+        assert kept >= 3
+        assert len(model.parts) < 8  # the rest wasn't paid for
+        model.fail_on = None
+        model.parts.clear()
+        await self._read(text)
+        total = len(part_notes._split(text, part_notes.PART_TOKENS))
+        assert len(model.parts) == total - kept
+
+    @pytest.mark.asyncio
+    async def test_notes_on_an_older_text_go(self, db, use):
+        use(FakeModel())
+        await self._read(_text(60_000, "old"))
+        await self._read(_text(60_000, "new"))
+        rows = await db.query("SELECT notes FROM source_part_notes")
+        assert rows and all("noted new" in row["notes"] for row in rows)
+
+    @pytest.mark.asyncio
+    async def test_notes_go_with_their_source(self, db, use):
+        use(FakeModel())
+        await self._read(_text(60_000))
+        assert await _kept(db) > 0
+        await db.query("DELETE source:book")
+        assert await _kept(db) == 0
+        # Deleted while its parts were being read: nothing is left behind.
+        await self._read(_text(60_000))
+        assert await _kept(db) == 0
+
+    @pytest.mark.asyncio
+    async def test_a_database_problem_does_not_stop_the_work(self, use):
+        model = use(FakeModel())
+        with patch.object(
+            part_notes, "repo_query", AsyncMock(side_effect=RuntimeError("down"))
+        ):
+            await self._read(_text(60_000))
+        assert model.parts
+
+    @pytest.mark.asyncio
+    async def test_migration_34_rolls_back(self, db):
+        await db.query(AsyncMigrationManager().down_migrations[33].sql)
+        info = await db.query("INFO FOR DB")
+        assert "source_part_notes" not in info["tables"]
+        await db.query("DELETE source:book")  # the event is gone too
+
+
+def _book(text: str) -> SourceText:
+    return SourceText(id=SOURCE, title="Book", text=text, is_stored=True)
+
+
+class TestStudyOutputs:
+    @pytest.mark.asyncio
+    async def test_text_that_fits_is_sent_whole(self, use):
+        model = use(FakeModel(reply=BRIEFING))
+        await generate.generate_study_output("briefing", [_book(_text(100_000))])
+        [sent] = model.answers
+        assert model.parts == []
+        assert "w999 " in sent and NOTES_NOTICE not in sent
+
+    @pytest.mark.asyncio
+    async def test_a_book_is_read_in_parts(self, db, use):
+        model = use(FakeModel(reply=BRIEFING))
+        article = SourceText(id="source:a", title="Article", text=_text(5_000, "a"))
+        result = await generate.generate_study_output(
+            "briefing", [_book(_text(300_000)), article]
+        )
+        [sent] = model.answers
+        assert len(model.parts) >= 10
+        assert f"## [{SOURCE}] Book\n\n{NOTES_NOTICE}" in sent
+        assert sent.count(NOTES_NOTICE) == 1 and "a49 " in sent
+        assert result.source_ids == [SOURCE, "source:a"]
+        assert await _kept(db) == len(model.parts)
+        assert "<instructions>" not in model.systems[0]
+
+    @pytest.mark.asyncio
+    async def test_a_large_context_model_gets_everything(self, settings, use):
+        settings.large_context_model = "model:large"
+        model = use(FakeModel(reply=BRIEFING))
+        await generate.generate_study_output("briefing", [_book(_text(200_000))])
+        assert model.parts == [] and "w1999 " in model.answers[0]
+
+    @pytest.mark.asyncio
+    async def test_a_refused_prompt_is_retried_with_notes(self, db, use):
+        model = use(FakeModel(reply=BRIEFING, reads=50_000))
+        await generate.generate_study_output("briefing", [_book(_text(100_000))])
+        [sent] = model.answers
+        assert NOTES_NOTICE in sent
+
+    @pytest.mark.asyncio
+    async def test_a_refusal_that_notes_cannot_help_is_reported(self, use):
+        use(FakeModel(reads=10))
+        with pytest.raises(ContextLengthExceededError):
+            await generate.generate_study_output("briefing", [_book("short text")])
+
+    @pytest.mark.asyncio
+    async def test_ollama_gets_what_its_window_holds(self, db, use):
+        model = use(FakeModel(reply=BRIEFING, num_ctx=8192))
+        await generate.generate_study_output("briefing", [_book(_text(30_000))])
+        [sent] = model.answers
+        assert NOTES_NOTICE in sent
+        assert token_count(sent) <= 8192 * 3 // 4
+
+    @pytest.mark.asyncio
+    async def test_quotes_are_checked_against_the_source(self, db, use):
+        """The model only saw notes; the quote must be in the source's own text."""
+        text = f"{_text(200_000)}\n\nThe moon is made of old rock, as we know."
+        reply = f'Rock [{SOURCE} "The moon is made of old rock"].'
+        use(FakeModel(reply=reply))
+        with patch.object(
+            generate, "quoted_citations_enabled", AsyncMock(return_value=True)
+        ):
+            result = await generate.generate_transformation_note(
+                "T", "Say something.", [_book(text)]
+            )
+        checked, _ = await generate.verify_quotes(
+            "transformation", reply, None, [_book(text)]
+        )
+        unchecked, _ = await generate.verify_quotes(
+            "transformation", reply, None, [_book("other text")]
+        )
+        assert result.content == checked != unchecked
+
+    @pytest.mark.asyncio
+    async def test_own_transformations_say_what_the_notes_are_for(self, db, use):
+        model = use(FakeModel(reply="1951"))
+        await generate.generate_transformation_note(
+            "Dates", "List every date.", [_book(_text(200_000))]
+        )
+        assert all("List every date." in system for system in model.systems)
+
+
+class TestTransformation:
+    async def _run(self, source: Optional[Source], **state: Any) -> dict:
+        with patch.object(Source, "add_insight", AsyncMock()):
+            return await transformation.run_transformation(
+                {
+                    "source": source,
+                    "transformation": SimpleNamespace(
+                        prompt="List every date.",
+                        title="Dates",
+                        output_kind=None,
+                        model_id=None,
+                    ),
+                    **state,
+                },
+                cast(RunnableConfig, {"configurable": {}}),
+            )
+
+    @pytest.mark.asyncio
+    async def test_a_book_is_read_in_parts(self, db, use):
+        model = use(FakeModel(reply="1951"))
+        source = Source(id=SOURCE, title="Book", full_text=_text(200_000))
+        assert (await self._run(source))["output"] == "1951"
+        assert model.answers[0].startswith(NOTES_NOTICE)
+        assert "List every date." in model.systems[0]
+        assert await _kept(db) == len(model.parts) >= 7
+
+    @pytest.mark.asyncio
+    async def test_pasted_text_is_read_in_parts_but_not_kept(self, db, use):
+        model = use(FakeModel(reply="1951"))
+        await self._run(None, input_text=_text(200_000))
+        assert model.answers[0].startswith(NOTES_NOTICE)
+        assert await _kept(db) == 0
+
+    @pytest.mark.asyncio
+    async def test_a_refused_prompt_is_retried_with_notes(self, use):
+        model = use(FakeModel(reply="1951", reads=50_000))
+        await self._run(None, input_text=_text(100_000))
+        assert model.answers[0].startswith(NOTES_NOTICE)
+
+
+class TestPodcastContent:
+    @pytest.mark.asyncio
+    async def test_content_that_fits_is_untouched(self, use):
+        use(FakeModel())
+        text = _text(100_000)
+        assert await podcast_commands.fit_podcast_content(text, ["m:a", "m:b"]) == text
+
+    @pytest.mark.asyncio
+    async def test_the_large_context_setting_does_not_count(self, settings, use):
+        """podcast-creator always uses the profile's own models."""
+        settings.large_context_model = "model:large"
+        use(FakeModel())
+        short = await podcast_commands.fit_podcast_content(
+            _text(200_000), ["m:a", "m:b"]
+        )
+        assert short.startswith(NOTES_NOTICE) and "noted w0" in short
+
+    @pytest.mark.asyncio
+    async def test_the_smaller_window_counts(self, use):
+        outline, transcript = FakeModel(), FakeModel(num_ctx=16_384)
+        use(outline).provision.side_effect = lambda _, model_id, *a, **k: (  # type: ignore[attr-defined]
+            outline if model_id == "m:a" else transcript
+        )
+        text = _text(20_000)
+        short = await podcast_commands.fit_podcast_content(text, ["m:a", "m:b"])
+        assert token_count(short) <= 16_384 * 3 // 4 - 3_000
+        assert outline.parts and not transcript.parts

@@ -1,14 +1,22 @@
 import time
 import uuid
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Sequence
 
 from loguru import logger
 from surreal_commands import CommandInput, CommandOutput, command
 
 from open_notebook.ai.models import DefaultModels
+from open_notebook.ai.provision import provision_langchain_model
 from open_notebook.config import PODCASTS_FOLDER
 from open_notebook.database.repository import ensure_record_id, repo_query
+from open_notebook.graphs.long_documents import MAX_PROMPT_TOKENS, prompt_window
+from open_notebook.graphs.part_notes import (
+    MIN_TOKENS,
+    NOTES_NOTICE,
+    Document,
+    shorten_documents,
+)
 from open_notebook.podcasts.audio_paths import to_relative_audio_path
 from open_notebook.podcasts.models import (
     EpisodeProfile,
@@ -16,7 +24,12 @@ from open_notebook.podcasts.models import (
     SpeakerProfile,
     _resolve_model_config,
 )
+from open_notebook.utils import token_count
 from open_notebook.utils.model_utils import full_model_dump
+
+# Room for podcast-creator's own prompt: instructions, briefing, speakers and,
+# for later segments, the transcript so far.
+PODCAST_PROMPT_TOKENS = 3_000
 
 try:
     from podcast_creator import configure, create_podcast
@@ -121,6 +134,29 @@ def pick_voice_model(
         "default Text-to-Speech model is set. Select a voice model in the speaker "
         "profile, or set a default Text-to-Speech model in Manage -> Models."
     )
+
+
+async def fit_podcast_content(content: str, model_ids: Sequence[str]) -> str:
+    """The content, or notes on its parts when a model can't read it whole.
+
+    The notes are written by the first model (the outline's).
+    """
+    tokens = token_count(content)
+    if tokens < MIN_TOKENS:
+        return content
+    room = MAX_PROMPT_TOKENS
+    for model_id in dict.fromkeys(model_ids):
+        # Not provisioned with the content: podcast-creator uses the profile's
+        # model at any length, never the Large Context Model.
+        model = await provision_langchain_model("", model_id, "transformation")
+        room = min(room, prompt_window(model) or room)
+    room = max(MIN_TOKENS, room - PODCAST_PROMPT_TOKENS)
+    if tokens <= room:
+        return content
+    [short] = await shorten_documents(
+        [Document("Podcast content", content)], room, model_ids[0]
+    )
+    return f"{NOTES_NOTICE}\n\n{short.text}"
 
 
 class PodcastGenerationInput(CommandInput):
@@ -253,6 +289,12 @@ async def generate_podcast_command(
             f"Resolved models - outline: {outline_provider}/{outline_model_name}, "
             f"transcript: {transcript_provider}/{transcript_model_name}, "
             f"tts: {tts_provider}/{tts_model_name}"
+        )
+
+        # podcast-creator sends the content whole with every step
+        content = await fit_podcast_content(
+            input_data.content,
+            [str(episode_profile.outline_llm), str(episode_profile.transcript_llm)],
         )
 
         # 4. Load all profiles and configure podcast-creator
@@ -418,7 +460,7 @@ async def generate_podcast_command(
         logger.info("Starting podcast generation with podcast-creator...")
 
         result = await create_podcast(
-            content=input_data.content,
+            content=content,
             briefing=briefing,
             episode_name=episode_dir_name,
             output_dir=str(output_dir),

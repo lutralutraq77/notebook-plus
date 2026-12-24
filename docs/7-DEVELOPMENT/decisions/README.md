@@ -63,5 +63,6 @@ What this makes easier, what it makes harder, what to watch. (bullets)
 | [ADR-020](ADR-020-pdfium-for-pdf-text.md) | PDFium reads PDF text in place of content-core's pdfplumber step | Accepted |
 | [ADR-021](ADR-021-slide-export-without-marp-cli.md) | Slides are printed by the browser and built as PowerPoint in Python | Accepted |
 | [ADR-022](ADR-022-excerpts-for-long-chat-context.md) | Chats read matching passages when the text is too long to send whole | Accepted |
+| [ADR-023](ADR-023-notes-on-parts-of-long-documents.md) | Quizzes, transformations and podcasts are written from notes on the parts of long documents | Accepted |
 | [PDR-001](PDR-001-single-user-first.md) | Single-user first; don't preclude multi-user | Accepted |
 | [PDR-002](PDR-002-provider-agnostic-core.md) | Provider-agnostic core by default | Accepted |

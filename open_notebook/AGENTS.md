@@ -21,7 +21,7 @@ Normative rules for working on the Python backend. Architecture and design ratio
 
 ## AI / model provisioning (`open_notebook/ai/`)
 
-- All LLM calls in graph nodes go through `provision_langchain_model()` — never instantiate provider clients directly. It auto-upgrades to `large_context_model` above 105,000 tokens (hard-coded threshold). The chats send excerpts when the context doesn't fit (`graphs/long_documents.py`, [ADR-022](../docs/7-DEVELOPMENT/decisions/ADR-022-excerpts-for-long-chat-context.md)).
+- All LLM calls in graph nodes go through `provision_langchain_model()` — never instantiate provider clients directly. It auto-upgrades to `large_context_model` above 105,000 tokens (hard-coded threshold). The chats send excerpts when the context doesn't fit (`graphs/long_documents.py`, [ADR-022](../docs/7-DEVELOPMENT/decisions/ADR-022-excerpts-for-long-chat-context.md)). Study outputs, transformations and podcasts read it in parts (`graphs/part_notes.py`, [ADR-023](../docs/7-DEVELOPMENT/decisions/ADR-023-notes-on-parts-of-long-documents.md)).
 - Missing/unconfigured model → raise `ConfigurationError` (not `ValueError`) so the API returns 422.
 - Credential-linked models are preferred; `provision_provider_keys()` is the env-var fallback and **mutates `os.environ`** — be aware in tests.
 - `DefaultModels.get_instance()` intentionally bypasses the singleton cache (fresh DB fetch each call).

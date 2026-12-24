@@ -98,6 +98,7 @@ async def create_study_output(notebook_id: str, request: StudyOutputRequest):
                 id=str(source.id),
                 title=source.title or "Untitled source",
                 text=source.full_text or "",
+                is_stored=True,
             )
         )
 

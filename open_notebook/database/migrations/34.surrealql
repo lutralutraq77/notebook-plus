@@ -1,0 +1,17 @@
+-- Migration 34: notes on the parts of long sources
+-- A source too long to send whole to a model is read in parts, and what the
+-- model noted about each part is kept so the next quiz, study guide or
+-- transformation doesn't read the whole source again (ADR-023). Rows are a
+-- cache: they can be deleted at any time. The id is a
+-- hash of the part, the model and the task; text_hash is that of the source's
+-- whole text, so notes on an older text can be found and deleted.
+DEFINE TABLE IF NOT EXISTS source_part_notes SCHEMAFULL;
+DEFINE FIELD IF NOT EXISTS source ON TABLE source_part_notes TYPE record<source>;
+DEFINE FIELD IF NOT EXISTS text_hash ON TABLE source_part_notes TYPE string;
+DEFINE FIELD IF NOT EXISTS notes ON TABLE source_part_notes TYPE string;
+DEFINE FIELD IF NOT EXISTS created ON TABLE source_part_notes DEFAULT time::now();
+DEFINE INDEX IF NOT EXISTS idx_source_part_notes ON TABLE source_part_notes COLUMNS source;
+
+DEFINE EVENT IF NOT EXISTS source_delete_part_notes ON TABLE source WHEN ($after == NONE) THEN {
+    DELETE source_part_notes WHERE source == $before.id;
+};
