@@ -29,6 +29,8 @@ Quoted citations are still checked against the source's full text, not the notes
 ## Consequences
 
 - A 500,000-token book takes about 17 extra model calls the first time, which costs plan usage or money. Later study outputs reuse the notes if the model and the length of the notes stay the same. The notes' length depends on the room the other selected sources leave.
+- A Fallback Model whose window can't hold a prompt isn't used for it. The plan-limit error reaches the user, and trying again later continues from the kept notes.
+- With a small Ollama window, a podcast's later segments can still outgrow it, because the transcript so far is part of the prompt. At least a third of the usable window is kept for the content.
 - Outputs from notes know less detail than the text has. Notes can also contain mistakes; quotes are checked only when quoted citations are on.
 - The browser no longer gives up on a study output after 10 minutes. A reverse proxy still can.
 - For a server whose window the app doesn't know (OpenAI-compatible with a window under about 40,000 tokens), the parts themselves can be too long. The user then sees the "too long" error.

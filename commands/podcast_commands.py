@@ -175,15 +175,20 @@ async def create_or_use_notes(
     content: str,
     model_id: str,
     other_tokens: int,
+    output_dir: Path,
 ) -> Any:
-    """Create the podcast, from notes if a model refuses the content as too long.
-
-    That happens before any audio is made: the outline and transcript come first.
-    """
+    """Create the podcast, from notes if a model refuses the content as too long."""
     try:
         return await create(content)
     except Exception as e:
-        if not is_context_length_error(e):
+        # A ValueError is an unreadable reply, whose text can mention anything.
+        # Once there are clips, the refusal was about speech, not the content,
+        # and a second run would mix its clips with the first one's.
+        if (
+            isinstance(e, ValueError)
+            or (output_dir / "clips").exists()
+            or not is_context_length_error(e)
+        ):
             raise
         room = await room_after_refusal(token_count(content), other_tokens, model_id)
         if room is None:
@@ -509,7 +514,9 @@ async def generate_podcast_command(
                 episode_profile=episode_profile.name,
             )
 
-        result = await create_or_use_notes(create, content, outline_llm, other_tokens)
+        result = await create_or_use_notes(
+            create, content, outline_llm, other_tokens, output_dir
+        )
 
         # podcast-creator reports audio-combination failures IN-BAND: on
         # ffmpeg/clip errors combine_audio_files() returns an "ERROR: ..."

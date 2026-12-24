@@ -599,23 +599,37 @@ class TestPodcastContent:
         assert await podcast_commands.fit_podcast_content(text, ["m:a"], 9_000) == text
 
     @pytest.mark.asyncio
-    async def test_refused_content_is_tried_again_as_notes(self, use):
+    async def test_refused_content_is_tried_again_as_notes(self, use, tmp_path):
         use(FakeModel())
         create = AsyncMock(side_effect=[RuntimeError("prompt is too long"), "done"])
         text = _text(150_000)
-        assert (
-            await podcast_commands.create_or_use_notes(create, text, "m:a", 3_000)
-            == "done"
+        result = await podcast_commands.create_or_use_notes(
+            create, text, "m:a", 3_000, tmp_path
         )
+        assert result == "done"
         first, second = [call.args[0] for call in create.await_args_list]
         assert first == text and second.startswith(NOTES_NOTICE)
 
     @pytest.mark.asyncio
-    async def test_other_errors_are_not_tried_again(self, use):
+    @pytest.mark.parametrize(
+        "error, has_clips",
+        [
+            (RuntimeError("no such voice"), False),
+            # An unreadable reply about AI models, not a refusal.
+            (ValueError("Invalid json output: the context window is"), False),
+            # The voice model refused a line, after other lines were spoken.
+            (RuntimeError("prompt is too long"), True),
+        ],
+    )
+    async def test_other_errors_are_not_tried_again(
+        self, use, tmp_path, error, has_clips
+    ):
         use(FakeModel())
-        create = AsyncMock(side_effect=RuntimeError("no such voice"))
-        with pytest.raises(RuntimeError, match="no such voice"):
+        if has_clips:
+            (tmp_path / "clips").mkdir()
+        create = AsyncMock(side_effect=error)
+        with pytest.raises(type(error), match=str(error)):
             await podcast_commands.create_or_use_notes(
-                create, _text(5_000), "m:a", 3_000
+                create, _text(5_000), "m:a", 3_000, tmp_path
             )
         create.assert_awaited_once()
