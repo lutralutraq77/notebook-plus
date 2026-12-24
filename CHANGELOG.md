@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
+- **The Linux bundle uses no network ports.** Notebook+ opens in its own window, which reaches the app through a private socket file, and the database runs inside the app. One program runs instead of two, and it uses less memory. Windows, Docker and source installs work as before. See [release/README.txt](release/README.txt).
+  - `./notebook-plus browser on` opens one port (8502, on your computer only) for your phone or a browser; `browser off` closes it. It is off after upgrading, too. Ports 5055 and 8000 are gone.
+  - The first start moves existing notebooks to the new database format, checks that every record arrived and keeps the old copy.
+  - The window needs GTK 3 and WebKitGTK 4.1, also for a plain `./notebook-plus`, which used to open the browser. Its theme and layout choices start fresh once.
 - **PDFs are read many times faster, and more cleanly.** A 98-page test paper takes about 2.5 seconds instead of 25, and 40 MB of memory instead of over 1 GB.
   - Two-column pages are read one column at a time instead of line by line across both, small print keeps the spaces between its words, and Arabic comes out in the right order.
   - Tables with ruled lines are still added as Markdown after the page's text; frames around text and empty chart grids no longer are.

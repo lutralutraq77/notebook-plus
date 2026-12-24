@@ -6,14 +6,20 @@
     status   show what is running
     password show the sign-in password
     install-desktop   (Linux) add Notebook+ to the app menu as its own window
+    browser on|off    (Linux) let your phone and browsers in, through one port
 
 It runs inside the bundle's Python environment (the `notebook-plus` /
 `Notebook+.cmd` stub starts it through the bundled `uv`, which installs Python
 and the app's packages on first start). Only the standard library is used.
 
-Everything listens on 127.0.0.1 only and needs the password in app/.env,
-created on first start. Data lives in app/data. Ports: NOTEBOOK_PLUS_UI_PORT
-(8502), NOTEBOOK_PLUS_API_PORT (5055), NOTEBOOK_PLUS_DB_PORT (8000).
+Everything needs the password in app/.env, created on first start. Data lives
+in app/data.
+
+Linux uses no network port: the window reaches the app through a private socket
+file, and the database runs inside the app. `browser on` opens one port on
+127.0.0.1, NOTEBOOK_PLUS_UI_PORT (8502). Windows opens in a browser, so it
+always listens on 127.0.0.1: NOTEBOOK_PLUS_UI_PORT (8502),
+NOTEBOOK_PLUS_API_PORT (5055), NOTEBOOK_PLUS_DB_PORT (8000).
 """
 
 from __future__ import annotations
@@ -22,8 +28,10 @@ import os
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -43,6 +51,18 @@ NAME = "Notebook+"
 MAX_LOG_BYTES = 5_000_000
 
 SURREAL = BIN / ("surreal.exe" if WINDOWS else "surreal")
+WINDOW = ROOT / "linux" / "notebook-plus-window"
+SYSTEM_PYTHON = "/usr/bin/python3"  # the one that has the system's GTK
+SOCKET_FILE = RUN_DIR / "socket"  # says where the socket is; the window reads it
+WINDOW_SETTINGS = {
+    "EMBER_OPEN_NOTEBOOK_DIR": APP,
+    "EMBER_OPEN_NOTEBOOK_RUN": ROOT / "notebook-plus",
+}
+WINDOW_PACKAGES = (
+    "  Debian/Ubuntu: sudo apt install python3-gi gir1.2-webkit2-4.1\n"
+    "  Arch: sudo pacman -S python-gobject webkit2gtk-4.1"
+)
+BROWSER_ACCESS = "NOTEBOOK_PLUS_BROWSER_ACCESS"
 UI_INDEX = APP / "frontend" / "out" / "index.html"
 LOCAL = urllib.request.build_opener(
     urllib.request.ProxyHandler({})
@@ -66,6 +86,20 @@ def env_values() -> dict[str, str]:
                 key, value = line.split("=", 1)
                 values[key.strip()] = value.strip().strip('"').strip("'")
     return values
+
+
+def browser_access() -> bool:
+    """Windows has no window of its own, so a browser always gets in there."""
+    value = os.environ.get(BROWSER_ACCESS) or env_values().get(BROWSER_ACCESS, "")
+    return WINDOWS or value.strip().lower() in ("1", "true", "yes", "on")
+
+
+def set_env_value(key: str, value: str) -> None:
+    """Change one line of app/.env, or add it."""
+    ensure_env()
+    lines = ENV_FILE.read_text(encoding="utf-8").splitlines()
+    kept = [line for line in lines if line.split("=", 1)[0].strip() != key]
+    ENV_FILE.write_text("\n".join([*kept, f"{key}={value}"]) + "\n", encoding="utf-8")
 
 
 def ensure_env() -> bool:
@@ -106,6 +140,43 @@ def wait_for(url: str, seconds: int, what: str) -> None:
     raise SystemExit(
         f"{what} did not answer at {url} within {seconds} s; see {LOG_DIR}"
     )
+
+
+def socket_answers() -> bool:
+    try:
+        path = SOCKET_FILE.read_text(encoding="utf-8")
+        with socket.socket(socket.AF_UNIX) as connection:
+            connection.settimeout(2)
+            connection.connect(path)
+            connection.sendall(b"GET /health HTTP/1.0\r\n\r\n")
+            return b" 200 " in connection.recv(64)
+    except OSError:
+        return False
+
+
+def wait_for_socket(seconds: int) -> None:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end and running("api"):
+        if socket_answers():
+            return
+        time.sleep(0.25)
+    raise SystemExit(f"{NAME} did not start; see {LOG_DIR / 'api.log'}")
+
+
+def choose_socket() -> Path:
+    """Where the app will listen: beside its data, or in a private temporary
+    folder if that path is too long for a socket or the disk can't hold one."""
+    RUN_DIR.chmod(0o700)
+    path = RUN_DIR / "app.sock"
+    path.unlink(missing_ok=True)
+    try:
+        with socket.socket(socket.AF_UNIX) as probe:
+            probe.bind(str(path))
+        path.unlink()
+    except OSError:
+        path = Path(tempfile.mkdtemp(prefix="notebook-plus-")) / "app.sock"
+    SOCKET_FILE.write_text(str(path), encoding="utf-8")
+    return path
 
 
 _job = None  # Windows job object: its processes end when this launcher ends
@@ -180,6 +251,11 @@ def alive(pid: int) -> bool:
             ["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True
         ).stdout
         return str(pid) in out
+    try:  # our own child stays around after it ends, until it is asked for
+        if os.waitpid(pid, os.WNOHANG)[0] == pid:
+            return False
+    except ChildProcessError:
+        pass
     try:
         os.kill(pid, 0)
         return True
@@ -283,7 +359,6 @@ def start(background: bool) -> None:
         d.mkdir(parents=True, exist_ok=True)
     created = ensure_env()
     values = env_values()
-    ui, api, db = port("UI", 8502), port("API", 5055), port("DB", 8000)
     if not SURREAL.exists() or not UI_INDEX.exists():
         raise SystemExit(
             f"This bundle is incomplete: {SURREAL} or {UI_INDEX} is missing."
@@ -294,15 +369,100 @@ def start(background: bool) -> None:
         for k, v in os.environ.items()
         if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
     }
+    api_env = {
+        "LOGURU_LEVEL": "INFO",
+        **base,
+        **values,
+        "FRONTEND_BIND_HOST": HOST,
+        "API_RELOAD": "false",
+        "OPEN_NOTEBOOK_EMBEDDED_WORKER": "true",
+        "OPEN_NOTEBOOK_UPDATE_CHECK": "false",
+        "PYTHONUTF8": "1",
+    }
+    print(
+        f"Starting {NAME}…"
+        + (" (first start: this sets everything up)" if created else ""),
+        flush=True,
+    )
+    if WINDOWS:
+        start_with_ports(base, values, api_env, background)
+    else:
+        start_without_ports(api_env, background)
+    if browser_access():
+        print(f"\n{NAME} is running at http://localhost:{port('UI', 8502)}")
+    else:
+        print(f"\n{NAME} is running, in its own window only.")
+    print(
+        f"Sign-in password: {values.get('OPEN_NOTEBOOK_PASSWORD', '(see app/.env)')}\n"
+    )
+
+
+def start_without_ports(api_env: dict[str, str], background: bool) -> None:
+    """Linux: one process, with the database inside it, on a private socket."""
+    if running("surrealdb"):  # started by a version that used ports
+        stop()
+    if running("api"):
+        print("  api already running")
+        wait_for_socket(300)
+        return
+    env = {
+        # Write each change to the disk at once, and keep the engine's memory
+        # small; it caches up to this many values.
+        "SURREAL_SYNC_DATA": "true",
+        "SURREAL_SURREALKV_MAX_VALUE_CACHE_SIZE": "1000",
+        **api_env,
+        "SURREAL_URL": f"surrealkv://{DATA / 'surreal' / 'notebook-plus.kv'}",
+    }
+    env.pop("UI_PORT", None)
+    prepare_database(env)
+    env["API_SOCKET"] = str(choose_socket())
+    if browser_access():
+        env["UI_PORT"] = str(port("UI", 8502))
+    launch("api", [sys.executable, str(APP / "run_api.py")], APP, env, background)
+    wait_for_socket(300)
+
+
+def database_needs_preparing(folder: Path) -> bool:
+    """A quick look, so that a normal start doesn't load the code for it."""
+    store = folder / "notebook-plus.kv"
+    if not store.exists():
+        return (folder / "notebook-plus.db").exists() or any(folder.glob("*.before"))
+    size = sum(f.stat().st_size for f in store.rglob("*") if f.is_file())
+    return size >= 300_000_000  # COMPACT_MIN_BYTES; it decides the rest
+
+
+def prepare_database(env: dict[str, str]) -> None:
+    """Convert notebooks of earlier versions, and tidy up a large database."""
+    folder = DATA / "surreal"
+    if not database_needs_preparing(folder):
+        return
+    result = subprocess.run(
+        [
+            sys.executable,
+            *("-m", "open_notebook.database.embedded_store"),
+            *(str(folder), str(SURREAL)),
+        ],
+        cwd=APP,
+        env={**env, "LOGURU_LEVEL": "ERROR"},
+        stdin=subprocess.DEVNULL,
+    )
+    if result.returncode != 0:
+        raise SystemExit(f"{NAME} could not open your notebooks; nothing was changed.")
+
+
+def start_with_ports(
+    base: dict[str, str],
+    values: dict[str, str],
+    api_env: dict[str, str],
+    background: bool,
+) -> None:
+    """Windows: a database server and the app, both on 127.0.0.1."""
+    ui, api, db = port("UI", 8502), port("API", 5055), port("DB", 8000)
     surreal_settings = {
         k: v
         for k, v in values.items()
         if k.startswith(("SURREAL_ROCKSDB_", "SURREAL_RUNTIME_"))
     }
-    print(
-        f"Starting {NAME}…"
-        + (" (first start: this sets everything up)" if created else "")
-    )
     launch(
         "surrealdb",
         [
@@ -322,29 +482,18 @@ def start(background: bool) -> None:
         database_env({**base, **surreal_settings}),
         background,
     )
-    api_env = {
-        "LOGURU_LEVEL": "INFO",
-        **base,
-        **values,
+    env = {
+        **api_env,
         "SURREAL_URL": f"ws://{HOST}:{db}/rpc",
         "API_HOST": HOST,
         "API_PORT": str(api),
         # The API process serves the web interface too, on its own port.
         "UI_PORT": str(ui),
-        "FRONTEND_BIND_HOST": HOST,
-        "API_RELOAD": "false",
-        "OPEN_NOTEBOOK_EMBEDDED_WORKER": "true",
-        "OPEN_NOTEBOOK_UPDATE_CHECK": "false",
-        "PYTHONUTF8": "1",
     }
-    launch("api", [sys.executable, str(APP / "run_api.py")], APP, api_env, background)
+    launch("api", [sys.executable, str(APP / "run_api.py")], APP, env, background)
     wait_for(f"http://{HOST}:{db}/health", 60, "The database")
     wait_for(f"http://{HOST}:{api}/health", 300, "The API")
     wait_for(f"http://{HOST}:{ui}/login", 120, "The web interface")
-    print(f"\n{NAME} is running at http://localhost:{ui}")
-    print(
-        f"Sign-in password: {values.get('OPEN_NOTEBOOK_PASSWORD', '(see app/.env)')}\n"
-    )
 
 
 def stop() -> None:
@@ -353,8 +502,54 @@ def stop() -> None:
 
 
 def status() -> None:
-    for name in ("surrealdb", "api"):
+    for name in ("surrealdb", "api") if WINDOWS else ("api",):
         print(f"  {name}: {'running' if running(name) else 'stopped'}")
+    if not WINDOWS:
+        print(f"  browser access: {'on' if browser_access() else 'off'}")
+
+
+def can_open_window() -> bool:
+    check = "import gi; gi.require_version('WebKit2', '4.1')"
+    try:
+        return (
+            subprocess.run([SYSTEM_PYTHON, "-c", check], capture_output=True)
+        ).returncode == 0
+    except OSError:
+        return False
+
+
+def run_window() -> None:
+    """Linux: show the window; it starts Notebook+ and stops it when closed."""
+    if not can_open_window():
+        raise SystemExit(
+            f"{NAME} opens in its own window, which needs GTK 3 and WebKitGTK 4.1:\n"
+            f"{WINDOW_PACKAGES}\n"
+            "To use a browser instead: ./notebook-plus browser on"
+        )
+    try:
+        subprocess.run(
+            [SYSTEM_PYTHON, str(WINDOW)],
+            env={**os.environ, **{k: str(v) for k, v in WINDOW_SETTINGS.items()}},
+        )
+    except KeyboardInterrupt:
+        pass
+
+
+def set_browser_access() -> None:
+    choice = sys.argv[2] if len(sys.argv) > 2 else ""
+    if WINDOWS or choice not in ("on", "off"):
+        raise SystemExit("Usage (Linux): ./notebook-plus browser on|off")
+    set_env_value(BROWSER_ACCESS, "true" if choice == "on" else "false")
+    if choice == "on":
+        print(
+            f"Browser access is on: http://localhost:{port('UI', 8502)}, on this "
+            "computer only.\nFor your phone, see docs/5-CONFIGURATION/phone-access.md."
+        )
+    else:
+        print(f"Browser access is off: {NAME} uses no network port.")
+    if running("api"):
+        stop()
+        start(background=True)
 
 
 def run() -> None:
@@ -370,11 +565,14 @@ def run() -> None:
     ):  # closed terminal, logout, Ctrl+Break
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), finish)
+    if not browser_access():
+        run_window()
+        return
     try:
         start(background=False)
         webbrowser.open(f"http://localhost:{port('UI', 8502)}")
         print(f"Close this window or press Ctrl+C to stop {NAME}.")
-        names = ("surrealdb", "api")
+        names = ("surrealdb", "api") if WINDOWS else ("api",)
         while all(running(n) for n in names):
             time.sleep(2)
         print("A part of Notebook+ stopped; see the logs in", LOG_DIR)
@@ -391,20 +589,16 @@ def install_desktop() -> None:
         raise SystemExit(
             "The desktop window is for Linux; on Windows, Notebook+ opens in your browser."
         )
-    window = ROOT / "linux" / "notebook-plus-window"
     apps = Path.home() / ".local/share/applications"
     icons = Path.home() / ".local/share/icons/hicolor/scalable/apps"
     apps.mkdir(parents=True, exist_ok=True)
     icons.mkdir(parents=True, exist_ok=True)
     shutil.copy(ROOT / "linux" / "notebook-plus.svg", icons / "notebook-plus.svg")
-    stub = ROOT / "notebook-plus"
+    settings = " ".join(f"{k}={v}" for k, v in WINDOW_SETTINGS.items())
     (apps / "notebook-plus.desktop").write_text(
         "[Desktop Entry]\nType=Application\nName=Notebook+\nGenericName=Study Notebook\n"
         "Comment=Your sources, study guides, flashcards, quizzes and chat, in their own window\n"
-        f"Exec=env EMBER_OPEN_NOTEBOOK_DIR={APP} EMBER_OPEN_NOTEBOOK_RUN={stub} "
-        f"EMBER_OPEN_NOTEBOOK_URL=http://127.0.0.1:{port('UI', 8502)} "
-        f"EMBER_OPEN_NOTEBOOK_API_HEALTH=http://127.0.0.1:{port('API', 5055)}/health "
-        f"/usr/bin/python3 {window} %u\n"
+        f"Exec=env {settings} {SYSTEM_PYTHON} {WINDOW} %u\n"
         "Icon=notebook-plus\nTerminal=false\nCategories=Education;\nStartupWMClass=io.github.notebookplus\n"
         "MimeType=x-scheme-handler/open-notebook;\n",
         encoding="utf-8",
@@ -427,12 +621,8 @@ def install_desktop() -> None:
     ):
         if shutil.which(tool[0]):
             subprocess.run(tool, capture_output=True)
-    print(
-        "Added Notebook+ to your app menu. It needs GTK 3 and WebKitGTK 4.1 for Python"
-    )
-    print(
-        "(Debian/Ubuntu: sudo apt install python3-gi gir1.2-webkit2-4.1; Arch: pacman -S python-gobject webkit2gtk-4.1)."
-    )
+    print("Added Notebook+ to your app menu. It needs GTK 3 and WebKitGTK 4.1:")
+    print(WINDOW_PACKAGES)
 
 
 def show_password() -> None:
@@ -449,6 +639,7 @@ def main() -> None:
         "status": status,
         "password": show_password,
         "install-desktop": install_desktop,
+        "browser": set_browser_access,
     }
     if command not in actions:
         print(__doc__)

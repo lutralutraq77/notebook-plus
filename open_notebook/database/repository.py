@@ -13,6 +13,7 @@ from loguru import logger
 from surrealdb import AsyncSurreal, RecordID  # type: ignore
 from surrealdb.data.types.table import Table  # type: ignore
 
+from open_notebook.database import embedded
 from open_notebook.exceptions import DatabaseOperationError
 from open_notebook.utils.proxy import ensure_internal_no_proxy
 
@@ -87,6 +88,8 @@ def apply_database_defaults() -> None:
     """
     os.environ["SURREAL_NAMESPACE"] = get_database_namespace()
     os.environ["SURREAL_DATABASE"] = get_database_name()
+    if embedded.is_embedded(get_database_url()):
+        embedded.share_with_job_queue()
 
 
 def parse_record_ids(obj: Any) -> Any:
@@ -155,7 +158,12 @@ async def _close_quietly(db: Any) -> None:
 
 
 async def _open_connection() -> Any:
-    db = AsyncSurreal(get_database_url())
+    url = get_database_url()
+    db: Any = (
+        embedded.EmbeddedConnection(url)
+        if embedded.is_embedded(url)
+        else AsyncSurreal(url)
+    )
     try:
         await db.signin(
             {
