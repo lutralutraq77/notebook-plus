@@ -307,6 +307,32 @@ class TestShortenDocuments:
         assert len(model.systems) == started < 7
 
     @pytest.mark.asyncio
+    async def test_a_part_whose_notes_run_over_is_halved(self, db, use):
+        """A small model copied its part and stopped halfway through it."""
+        model = use(FakeModel())
+        read = model.ainvoke
+
+        async def runs_over_on_long_parts(messages: list) -> AIMessage:
+            reply = await read(messages)
+            if token_count(str(messages[1].content)) > 16_000:
+                reply.response_metadata = {"finish_reason": "length"}
+            return reply
+
+        text = _text(60_000)
+        with patch.object(model, "ainvoke", runs_over_on_long_parts):
+            [short] = await part_notes.shorten_documents(
+                [Document("Book", text, SOURCE)], 50_000, None
+            )
+        parts = part_notes._split(text, part_notes.PART_TOKENS)
+        read_whole = [p for p in model.parts if token_count(p) <= 16_000]
+        read_whole.sort(key=text.index)
+        assert "\n\n".join(read_whole) == text
+        noted = re.findall(r"noted (w\d+)", short.text)
+        assert noted == [p.split(" ", 1)[0] for p in read_whole]
+        assert await _kept(db) == len(parts) < len(read_whole)
+        assert any("At most 1050 words" in system for system in model.systems)
+
+    @pytest.mark.asyncio
     async def test_empty_notes_are_an_error(self, use):
         model = use(FakeModel())
         with (

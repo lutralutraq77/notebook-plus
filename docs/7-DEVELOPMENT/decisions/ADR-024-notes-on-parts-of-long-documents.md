@@ -12,7 +12,7 @@ Study outputs refused sources over 170,000 tokens together. Transformations and 
 **Send the text whole while it fits; otherwise the model takes notes on every part, and the output is written from the notes.** The code is in `open_notebook/graphs/part_notes.py`. What fits is decided as in ADR-022: three quarters of `num_ctx` for Ollama, 170,000 tokens otherwise, no limit when a Large Context Model is set (podcasts never use that model, so the limit stays). A model that refuses the whole text as too long gets notes too.
 
 1. The longest source is replaced by notes first, then the next, until everything fits. Short sources stay whole.
-2. A part is up to 30,000 tokens, or what a smaller Ollama window holds. Its notes are at most 3,000 tokens, with short quotes copied word for word. Three parts are read at a time, one with Ollama.
+2. A part is up to 30,000 tokens, or what a smaller Ollama window holds. Its notes are at most 3,000 tokens, with short quotes copied word for word. Three parts are read at a time, one with Ollama. When a model runs into its output limit, the part is halved and each half gets its own notes: small models tend to copy the text rather than keep to the length asked for.
 3. Notes that are still too long together are shortened the same way, up to four rounds. A document that needs more than 100 parts is refused.
 4. The user's own transformations get notes written for their instructions ("list every date"). Built-in study outputs and podcasts share general notes, so a quiz after a study guide doesn't read the book again.
 5. Notes on a stored source are kept in `source_part_notes` (migration 34), under a hash of the part, model, instructions and length. They go when the source's text changes or the source is deleted.
