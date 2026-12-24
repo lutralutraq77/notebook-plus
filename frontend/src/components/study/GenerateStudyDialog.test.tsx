@@ -7,6 +7,14 @@ const push = vi.fn()
 const mutate = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }))
 vi.mock('@/lib/hooks/use-study', () => ({ useGenerateStudyOutput: () => ({ mutate, isPending: false }) }))
+vi.mock('@/components/sources/SourceDetailContent', () => ({
+  SourceDetailContent: ({ sourceId, inStudyMenu, onChatClick }: { sourceId: string; inStudyMenu?: boolean; onChatClick: () => void }) => (
+    <div data-testid="source-detail" data-in-study-menu={String(inStudyMenu)}>
+      {sourceId}
+      <button onClick={onChatClick}>chat</button>
+    </div>
+  ),
+}))
 vi.mock('@/lib/hooks/use-transformations', () => ({ useTransformations: vi.fn() }))
 
 const transformation = (id: string, title: string, output_kind: string | null = null) => ({
@@ -18,8 +26,8 @@ const sources = [
   { id: 'source:b', title: 'Lecture 5', status: 'completed' },
 ] as unknown as Parameters<typeof GenerateStudyDialog>[0]['sources']
 
-function renderDialog(onOpenChange = vi.fn()) {
-  render(<GenerateStudyDialog open onOpenChange={onOpenChange} notebookId="notebook:n" sources={sources} onCreated={vi.fn()} />)
+function renderDialog(onOpenChange = vi.fn(), list = sources) {
+  render(<GenerateStudyDialog open onOpenChange={onOpenChange} notebookId="notebook:n" sources={list} onCreated={vi.fn()} />)
   return onOpenChange
 }
 
@@ -67,5 +75,39 @@ describe('GenerateStudyDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'study.manageTransformations' }))
     expect(onOpenChange).toHaveBeenCalledWith(false)
     expect(push).toHaveBeenCalledWith('/transformations')
+  })
+
+  it("shows a source's details in the dialog, and goes back to the same choices", () => {
+    renderDialog()
+    fireEvent.click(screen.getByRole('radio', { name: /study.kinds.quiz/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Lecture 4' }))
+    fireEvent.click(screen.getByRole('button', { name: 'sources.details: Lecture 5' }))
+
+    expect(screen.getByTestId('source-detail')).toHaveTextContent('source:b')
+    expect(screen.getByTestId('source-detail')).toHaveAttribute('data-in-study-menu', 'true')
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'common.back' }))
+    expect(screen.getByRole('button', { name: 'sources.details: Lecture 5' })).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: /study.generate$/ }))
+    expect(mutate).toHaveBeenCalledWith({ kind: 'quiz', source_ids: ['source:b'] }, expect.anything())
+  })
+
+  it("opens the source's own page to chat with it", () => {
+    const onOpenChange = renderDialog()
+    fireEvent.click(screen.getByRole('button', { name: 'sources.details: Lecture 4' }))
+    fireEvent.click(screen.getByRole('button', { name: 'chat' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(push).toHaveBeenCalledWith('/sources/source:a')
+  })
+
+  it('lists sources that are not processed: they open, but cannot be used', () => {
+    renderDialog(vi.fn(), [{ ...sources[0], status: 'failed' }])
+    expect(screen.getByText('study.noReadySources')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Lecture 4' })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Lecture 4' })).not.toBeChecked()
+    expect(screen.getByRole('button', { name: /study.generate$/ })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'sources.details: Lecture 4' }))
+    expect(screen.getByTestId('source-detail')).toHaveTextContent('source:a')
   })
 })

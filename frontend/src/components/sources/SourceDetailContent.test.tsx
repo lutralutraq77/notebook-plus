@@ -341,5 +341,37 @@ describe('SourceDetailContent', () => {
       expect(screen.queryByRole('menuitem', { name: /sources.transcribeMaths/ })).not.toBeInTheDocument()
     })
   })
-})
 
+  describe('inside Generate study material', () => {
+    function renderInMenu(source: SourceDetailResponse) {
+      mockSourcesGet.mockResolvedValue(source)
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(
+        <QueryClientProvider client={client}>
+          <SourceDetailContent sourceId={source.id} inStudyMenu />
+        </QueryClientProvider>
+      )
+    }
+
+    it('leaves out running a transformation and deleting, and keeps the rest', async () => {
+      mockListInsights.mockResolvedValue([{
+        id: 'source_insight:1', source_id: loadedSource.id, insight_type: 'Summary', content: 'Short version',
+        created: '2026-01-01T00:00:00Z', updated: '2026-01-01T00:00:00Z',
+      }])
+      renderInMenu(loadedSource)
+
+      expect(await screen.findByText('Short version')).toBeInTheDocument()
+      expect(screen.getByText('Source content')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /sources.embedContent/ })).toBeInTheDocument()
+      expect(screen.queryByText('sources.generateNewInsight')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'common.actions' })).not.toBeInTheDocument()
+    })
+
+    it('still transcribes a PDF, without Delete next to it', async () => {
+      renderInMenu({ ...loadedSource, asset: { file_path: 'lecture.pdf' } } as SourceDetailResponse)
+      fireEvent.keyDown(await screen.findByRole('button', { name: 'common.actions' }), { key: 'Enter' })
+      expect(await screen.findByRole('menuitem', { name: /sources.transcribeMaths/ })).toBeInTheDocument()
+      expect(screen.queryByRole('menuitem', { name: /sources.deleteSource/ })).not.toBeInTheDocument()
+    })
+  })
+})

@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
+- **A source's text, insights and details moved into Generate study material.** Clicking a source in a notebook no longer opens a window. **Details** next to each source in the Generate dialog shows them instead, and **Back** returns to your choices.
+  - Left out there because they repeat: running a transformation (choose it in the dialog) and **Delete Source** (the source's ⋮ menu). Saving a transformation as an insight on one source is on the source's own page.
+  - Sources that are still processing or failed are listed too; they can be opened but not selected.
+  - Citations and search results open only the source's text, at the cited passage.
 - **PDFs are read many times faster, and more cleanly.** A 98-page test paper takes about 2.5 seconds instead of 25, and 40 MB of memory instead of over 1 GB.
   - Two-column pages are read one column at a time instead of line by line across both, small print keeps the spaces between its words, and Arabic comes out in the right order.
   - Tables with ruled lines are still added as Markdown after the page's text; frames around text and empty chart grids no longer are.

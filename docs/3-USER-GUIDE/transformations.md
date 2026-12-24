@@ -12,7 +12,7 @@ The **Transformations** page, where you create and edit them, opens from **Manag
 
 **On an existing source.**
 
-1. Open the source (click its card) and go to the **Insights** tab.
+1. Open the source's own page (click it on the **Sources** page) and go to the **Insights** tab.
 2. Under **Generate New Insight**, choose a transformation in **Select a transformation...**.
 3. Click **New**. You'll see *Insight generation started. It will appear shortly.*
 

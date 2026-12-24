@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { MarkdownRenderer } from '@/components/ui/markdown-renderer'
 import { sourcesApi } from '@/lib/api/sources'
 import { QUERY_KEYS } from '@/lib/api/query-client'
 import { useSource, useUpdateSource, useDeleteSource } from '@/lib/hooks/use-sources'
@@ -44,7 +43,6 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import {
-  Link as LinkIcon,
   ExternalLink,
   Download,
   Copy,
@@ -65,7 +63,7 @@ import { markdownPreview } from '@/lib/utils/markdown-preview'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { SourceInsightDialog } from '@/components/sources/SourceInsightDialog'
-import { QuoteFinder } from '@/components/sources/QuoteFinder'
+import { SourceText, safeExternalHref } from '@/components/sources/SourceText'
 import { NotebookAssociations } from '@/components/sources/NotebookAssociations'
 
 interface SourceDetailContentProps {
@@ -73,19 +71,11 @@ interface SourceDetailContentProps {
   showChatButton?: boolean
   onChatClick?: () => void
   onClose?: () => void
-  /** A cited passage to highlight in the content tab (quoted citations). */
-  highlightQuote?: string | null
-}
-
-const safeExternalHref = (url: string | null | undefined): string | null => {
-  if (!url) return null
-
-  try {
-    const parsedUrl = new URL(url)
-    return ['http:', 'https:'].includes(parsedUrl.protocol) ? parsedUrl.href : null
-  } catch {
-    return null
-  }
+  /**
+   * Inside Generate study material: leaves out what is already there or on the
+   * source's card (running a transformation, deleting the source).
+   */
+  inStudyMenu?: boolean
 }
 
 export function SourceDetailContent(props: SourceDetailContentProps) {
@@ -101,11 +91,10 @@ function SourceDetailContentInner({
   showChatButton = false,
   onChatClick,
   onClose,
-  highlightQuote,
+  inStudyMenu = false,
 }: SourceDetailContentProps) {
   const { t, language } = useTranslation()
   const queryClient = useQueryClient()
-  const contentRef = useRef<HTMLDivElement>(null)
   const [insights, setInsights] = useState<SourceInsightResponse[]>([])
   const [transformations, setTransformations] = useState<Transformation[]>([])
   const [selectedTransformation, setSelectedTransformation] = useState<string>('')
@@ -395,29 +384,6 @@ function SourceDetailContentInner({
     }
   }, [externalHref])
 
-  const getYouTubeVideoId = (url: string): string | null => {
-    const patterns = [
-      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
-      /youtube\.com\/watch\?.*v=([^&\n?#]+)/
-    ]
-
-    for (const pattern of patterns) {
-      const match = url.match(pattern)
-      if (match) return match[1]
-    }
-    return null
-  }
-
-  const isYouTubeUrl = useMemo(() => {
-    if (!externalHref) return false
-    return !!(getYouTubeVideoId(externalHref))
-  }, [externalHref])
-
-  const youTubeVideoId = useMemo(() => {
-    if (!externalHref) return null
-    return getYouTubeVideoId(externalHref)
-  }, [externalHref])
-
   const handleDelete = async () => {
     if (!source) return
 
@@ -455,6 +421,8 @@ function SourceDetailContentInner({
     )
   }
 
+  const isPdf = !!source.asset?.file_path?.toLowerCase().endsWith('.pdf')
+
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
@@ -480,28 +448,32 @@ function SourceDetailContentInner({
               </Button>
             )}
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={t('common.actions')}>
-                  <EllipsisVertical className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {source.asset?.file_path?.toLowerCase().endsWith('.pdf') && (
-                  <DropdownMenuItem onClick={handleTranscribe} disabled={isTranscribing}>
-                    <Sigma className="mr-2 h-4 w-4" />
-                    {isTranscribing ? t('sources.transcribing') : t('sources.transcribeMaths')}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem
-                  className="text-destructive"
-                  onClick={handleDelete}
-                >
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  {t('sources.deleteSource')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {(isPdf || !inStudyMenu) && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" aria-label={t('common.actions')}>
+                    <EllipsisVertical className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {isPdf && (
+                    <DropdownMenuItem onClick={handleTranscribe} disabled={isTranscribing}>
+                      <Sigma className="mr-2 h-4 w-4" />
+                      {isTranscribing ? t('sources.transcribing') : t('sources.transcribeMaths')}
+                    </DropdownMenuItem>
+                  )}
+                  {!inStudyMenu && (
+                    <DropdownMenuItem
+                      className="text-destructive"
+                      onClick={handleDelete}
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      {t('sources.deleteSource')}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
       </div>
@@ -531,55 +503,7 @@ function SourceDetailContentInner({
           </TabsList>
 
           <TabsContent value="content" className="mt-5">
-            <section>
-              {externalHref && !isYouTubeUrl && (
-                <p className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-                  <LinkIcon className="h-3.5 w-3.5 shrink-0" />
-                  <a
-                    href={externalHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="truncate font-mono hover:underline"
-                  >
-                    {source.asset?.url}
-                  </a>
-                </p>
-              )}
-              {isYouTubeUrl && youTubeVideoId && (
-                <div className="mb-6">
-                  <div className="aspect-video rounded-md overflow-hidden bg-black">
-                    <iframe
-                      src={`https://www.youtube.com/embed/${youTubeVideoId}`}
-                      title={t('common.accessibility.ytVideo')}
-                      className="w-full h-full"
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                    />
-                  </div>
-                  {externalHref && (
-                    <div className="mt-2">
-                      <a
-                        href={externalHref}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sm text-muted-foreground hover:underline inline-flex items-center gap-1"
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                        {t('sources.openOnYoutube')}
-                      </a>
-                    </div>
-                  )}
-                </div>
-              )}
-              {highlightQuote && (
-                <QuoteFinder quote={highlightQuote} containerRef={contentRef} text={source.full_text} />
-              )}
-              <div ref={contentRef}>
-                <MarkdownRenderer>
-                  {source.full_text || t('sources.noContent')}
-                </MarkdownRenderer>
-              </div>
-            </section>
+            <SourceText source={source} />
           </TabsContent>
 
           <TabsContent value="insights" className="mt-5">
@@ -596,51 +520,53 @@ function SourceDetailContentInner({
               </p>
 
               {/* Create New Insight */}
-              <div className="mt-5 border-b border-border pb-5">
-                <Label
-                  htmlFor="transformation-select"
-                  className="mb-3 text-sm font-medium flex items-center gap-2"
-                >
-                  <Sparkles className="h-4 w-4 text-teal" />
-                  {t('sources.generateNewInsight')}
-                </Label>
-                <div className="flex gap-2">
-                  <Select
-                    name="transformation"
-                    value={selectedTransformation}
-                    onValueChange={setSelectedTransformation}
-                    disabled={creatingInsight}
+              {!inStudyMenu && (
+                <div className="mt-5 border-b border-border pb-5">
+                  <Label
+                    htmlFor="transformation-select"
+                    className="mb-3 text-sm font-medium flex items-center gap-2"
                   >
-                    <SelectTrigger id="transformation-select" className="flex-1">
-                      <SelectValue placeholder={t('sources.selectTransformation')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {transformations.map((trans) => (
-                        <SelectItem key={trans.id} value={trans.id}>
-                          {trans.title || trans.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    size="sm"
-                    onClick={createInsight}
-                    disabled={!selectedTransformation || creatingInsight}
-                  >
-                    {creatingInsight ? (
-                      <>
-                        <LoadingSpinner className="mr-2 h-3 w-3" />
-                        {t('common.creating')}
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="mr-2 h-4 w-4" />
-                        {t('common.create')}
-                      </>
-                    )}
-                  </Button>
+                    <Sparkles className="h-4 w-4 text-teal" />
+                    {t('sources.generateNewInsight')}
+                  </Label>
+                  <div className="flex gap-2">
+                    <Select
+                      name="transformation"
+                      value={selectedTransformation}
+                      onValueChange={setSelectedTransformation}
+                      disabled={creatingInsight}
+                    >
+                      <SelectTrigger id="transformation-select" className="flex-1">
+                        <SelectValue placeholder={t('sources.selectTransformation')} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {transformations.map((trans) => (
+                          <SelectItem key={trans.id} value={trans.id}>
+                            {trans.title || trans.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      size="sm"
+                      onClick={createInsight}
+                      disabled={!selectedTransformation || creatingInsight}
+                    >
+                      {creatingInsight ? (
+                        <>
+                          <LoadingSpinner className="mr-2 h-3 w-3" />
+                          {t('common.creating')}
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="mr-2 h-4 w-4" />
+                          {t('common.create')}
+                        </>
+                      )}
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Insights List */}
               {loadingInsights ? (
@@ -651,7 +577,7 @@ function SourceDetailContentInner({
                 <div className="text-center py-8 text-muted-foreground">
                   <Lightbulb className="h-12 w-12 mx-auto mb-3 opacity-40" />
                   <p className="text-sm">{t('sources.noInsightsYet')}</p>
-                  <p className="text-xs mt-1">{t('sources.createFirstInsight')}</p>
+                  {!inStudyMenu && <p className="text-xs mt-1">{t('sources.createFirstInsight')}</p>}
                 </div>
               ) : (
                 <div className="divide-y divide-border">
