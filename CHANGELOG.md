@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
+- **PDFs are read many times faster, and more cleanly.** A 98-page test paper takes about 2.5 seconds instead of 25, and 40 MB of memory instead of over 1 GB.
+  - Two-column pages are read one column at a time instead of line by line across both, small print keeps the spaces between its words, and Arabic comes out in the right order.
+  - Tables with ruled lines are still added as Markdown after the page's text; frames around text and empty chart grids no longer are.
+  - It applies to uploaded and linked PDFs, unless Docling reads them. Sources you already have keep their text; add a PDF again to read it anew. See [ADR-020](docs/7-DEVELOPMENT/decisions/ADR-020-pdfium-for-pdf-text.md).
 - **Smaller, lighter and quicker.**
   - Search by meaning, also used by Ask and Find passages, takes about 40% of the time over a whole library and 20 to 30% inside a notebook, with the same results. Searching for common words is about a third faster (migration 33).
   - Chats keep one saved copy of the conversation instead of about four per message, each with the full notebook context, and deleting a chat now deletes its conversation from disk too. The first start compacts the existing file ([ADR-018](docs/7-DEVELOPMENT/decisions/ADR-018-chats-keep-one-checkpoint.md)).

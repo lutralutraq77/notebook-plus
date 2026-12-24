@@ -35,6 +35,7 @@ from open_notebook.exceptions import (
 )
 from open_notebook.utils import clean_thinking_content
 from open_notebook.utils.error_classifier import classify_error
+from open_notebook.utils.pdf_text import PDFIUM_LOCK, page_text
 from open_notebook.utils.text_utils import extract_text_content
 
 # Pages above this are refused: a long book would take hours and much usage.
@@ -111,6 +112,11 @@ def _open(path: str) -> Any:
 
 def load_pages(path: str) -> List[Page]:
     """Each page's plain text, a PNG image of it, and whether it is scanned."""
+    with PDFIUM_LOCK:
+        return _load_pages(path)
+
+
+def _load_pages(path: str) -> List[Page]:
     pdf = _open(path)
     try:
         if len(pdf) > MAX_PAGES:
@@ -119,7 +125,7 @@ def load_pages(path: str) -> List[Page]:
             )
         pages = []
         for page in pdf:
-            text = page.get_textpage().get_text_range()
+            text = page_text(page)
             image = page.render(scale=_RENDER_SCALE).to_pil()
             buffer = io.BytesIO()
             image.save(buffer, format="PNG", optimize=True)
