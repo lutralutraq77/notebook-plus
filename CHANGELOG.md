@@ -140,6 +140,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Typed errors keep their message.** Errors that already carry a user-facing message (such as a plan limit with its reset time) are no longer replaced by a generic one
 
 ### Fixed
+- **Long documents no longer take minutes to split without internet.** When the file for counting tokens can't be downloaded, Notebook+ now estimates the count and tries again after a minute, instead of trying for every paragraph.
 - **The main screen no longer flickers on startup.**
   - The Linux desktop window goes from "Starting…" straight to your notebooks, without a white flash.
   - Loading spinners on the main screen appear only when loading takes longer than half a second.
