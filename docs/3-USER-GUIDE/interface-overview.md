@@ -66,7 +66,7 @@ Opening a notebook shows its header and three columns.
 └──────────────────┴──────────────────┴──────────────────────────────┘
 ```
 
-On desktop the Notes and Sources columns can be collapsed by clicking the coloured marker before their title. A collapsed column becomes a small button in a slim rail, with its icon and how many items it holds; click it to open the column again. On small screens the columns become three tabs, **Notes**, **Sources** and **Chat**, with Chat selected first.
+On desktop the Notes and Sources columns can be collapsed by clicking the coloured marker before their title. A collapsed column becomes a small button in a slim rail, with its icon and how many items it holds; click it to open the column again. When only one of the two is open, it moves to the far left. On small screens the columns become three tabs, **Notes**, **Sources** and **Chat**, with Chat selected first.
 
 ### Notes column
 
