@@ -20,7 +20,12 @@ vi.mock('../components/NotesColumn', () => ({ NotesColumn: () => <div data-testi
 vi.mock('../components/SourcesColumn', () => ({ SourcesColumn: () => <div data-testid="pane">sources</div> }))
 vi.mock('../components/ChatColumn', () => ({ ChatColumn: () => <div data-testid="pane">chat</div> }))
 
-const order = () => screen.getAllByTestId('pane').map((pane) => pane.textContent)
+// Left to right on screen: a pane whose wrapper is order-first comes before the rest.
+const order = () => {
+  const panes = screen.getAllByTestId('pane')
+  const isFirst = (pane: HTMLElement) => pane.parentElement!.classList.contains('order-first')
+  return [...panes.filter(isFirst), ...panes.filter((pane) => !isFirst(pane))].map((pane) => pane.textContent)
+}
 
 describe('NotebookPage pane order', () => {
   beforeEach(() => {
@@ -38,15 +43,16 @@ describe('NotebookPage pane order', () => {
     expect(order()).toEqual(expected)
   })
 
-  it('moves Sources left without rebuilding it, and back when Notes reopens', () => {
+  it('moves Sources left without moving its element, which would reset its scroll position', () => {
     render(<NotebookPage />)
-    const sources = screen.getByText('sources')
+    const elements = screen.getAllByTestId('pane')
 
     act(() => useNotebookColumnsStore.getState().toggleNotes())
     expect(order()).toEqual(['sources', 'notes', 'chat'])
-    expect(screen.getByText('sources')).toBe(sources)
+    expect(screen.getAllByTestId('pane')).toEqual(elements)
 
     act(() => useNotebookColumnsStore.getState().toggleNotes())
     expect(order()).toEqual(['notes', 'sources', 'chat'])
+    expect(screen.getAllByTestId('pane')).toEqual(elements)
   })
 })

@@ -277,18 +277,15 @@ export default function NotebookPage() {
                   {sourcesPane}
                 </div>
               ) : (
-                // The keys let a pane change places without losing its state.
-                (notesCollapsed ? ['sources', 'notes'] : ['notes', 'sources']).map((pane) => {
-                  const collapsed = pane === 'notes' ? notesCollapsed : sourcesCollapsed
-                  return (
-                    <div
-                      key={pane}
-                      className={cn('transition-all duration-150', collapsed ? 'w-10 flex-none' : 'flex-none basis-1/3')}
-                    >
-                      {pane === 'notes' ? notesPane : sourcesPane}
-                    </div>
-                  )
-                })
+                <>
+                  <div className={cn('transition-all duration-150', notesCollapsed ? 'w-10 flex-none' : 'flex-none basis-1/3')}>
+                    {notesPane}
+                  </div>
+                  {/* Moved with CSS: moving the element itself would scroll its list back to the top. */}
+                  <div className={cn('transition-all duration-150', sourcesCollapsed ? 'w-10 flex-none' : 'flex-none basis-1/3', notesCollapsed && 'order-first')}>
+                    {sourcesPane}
+                  </div>
+                </>
               )}
 
               {/* Chat Column - always expanded, takes remaining space */}
