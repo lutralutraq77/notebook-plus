@@ -34,8 +34,8 @@ describe('NotebookPage pane order', () => {
 
   it.each([
     { open: 'both', notesCollapsed: false, sourcesCollapsed: false, expected: ['notes', 'sources', 'chat'] },
-    { open: 'only Sources', notesCollapsed: true, sourcesCollapsed: false, expected: ['sources', 'notes', 'chat'] },
-    { open: 'only Notes', notesCollapsed: false, sourcesCollapsed: true, expected: ['notes', 'sources', 'chat'] },
+    { open: 'only Sources', notesCollapsed: true, sourcesCollapsed: false, expected: ['notes', 'sources', 'chat'] },
+    { open: 'only Notes', notesCollapsed: false, sourcesCollapsed: true, expected: ['sources', 'notes', 'chat'] },
     { open: 'neither', notesCollapsed: true, sourcesCollapsed: true, expected: ['notes', 'sources', 'chat'] },
   ])('open: $open', ({ notesCollapsed, sourcesCollapsed, expected }) => {
     useNotebookColumnsStore.setState({ notesCollapsed, sourcesCollapsed })
@@ -43,15 +43,15 @@ describe('NotebookPage pane order', () => {
     expect(order()).toEqual(expected)
   })
 
-  it('moves Sources left without moving its element, which would reset its scroll position', () => {
+  it('moves collapsed Sources left of Notes without moving elements, which would reset scroll positions', () => {
     render(<NotebookPage />)
     const elements = screen.getAllByTestId('pane')
 
-    act(() => useNotebookColumnsStore.getState().toggleNotes())
+    act(() => useNotebookColumnsStore.getState().toggleSources())
     expect(order()).toEqual(['sources', 'notes', 'chat'])
     expect(screen.getAllByTestId('pane')).toEqual(elements)
 
-    act(() => useNotebookColumnsStore.getState().toggleNotes())
+    act(() => useNotebookColumnsStore.getState().toggleSources())
     expect(order()).toEqual(['notes', 'sources', 'chat'])
     expect(screen.getAllByTestId('pane')).toEqual(elements)
   })

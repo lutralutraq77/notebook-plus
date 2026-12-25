@@ -58,7 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Setup check.** `scripts/setup_check.py` checks that the API answers and requires a password, that Claude Code is signed in with a plan (and no `ANTHROPIC_API_KEY` is set), that default models are assigned and the chat model answers, and, for Ollama and OpenAI-compatible servers, that every registered model name exactly matches one the server has. `--configure` sets up Claude Code and fills empty defaults
 
 ### Changed
-- **The open pane moves to the left.** With only Notes or only Sources open on a notebook page, the open one is on the far left and the collapsed one's button is next to it. With both open or both collapsed, the order stays Notes, Sources.
+- **The open pane sits next to the chat.** With only Notes or only Sources open on a notebook page, the collapsed one's button is on the far left and the open one is to its right. With both open or both collapsed, the order stays Notes, Sources.
 - **The Linux bundle uses no network ports.** Notebook+ opens in its own window, which reaches the app through a private socket file, and the database runs inside the app. One program runs instead of two, and it uses less memory. Windows, Docker and source installs work as before. See [release/README.txt](release/README.txt).
   - `./notebook-plus browser on` opens one port (8502, on your computer only) for your phone or a browser; `browser off` closes it. It is off after upgrading, too. Ports 5055 and 8000 are gone.
   - The first start moves existing notebooks to the new database format, checks that every record arrived and keeps the old copy.
