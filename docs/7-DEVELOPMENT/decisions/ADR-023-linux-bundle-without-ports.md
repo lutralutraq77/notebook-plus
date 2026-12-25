@@ -32,3 +32,4 @@ The Linux bundle is a desktop app with its own window, yet it listened on three 
 - surreal-commands opens its own connections; `share_with_job_queue()` replaces them. Check it when updating that package.
 - WebKitGTK crashes when asked for a request body that holds a file. The window turns such bodies into bytes in the page first, so an upload is held in memory.
 - In the window, page addresses are not `http`. Code that needs an absolute `http` address, a service worker for example, doesn't work there; use relative addresses.
+- WebKit keeps answers from an address that isn't `http` until the app closes, unless they say otherwise. So the window adds `Cache-Control: no-cache` to every answer without a `Cache-Control` of its own.

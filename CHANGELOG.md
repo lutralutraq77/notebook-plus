@@ -141,6 +141,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Typed errors keep their message.** Errors that already carry a user-facing message (such as a plan limit with its reset time) are no longer replaced by a generic one
 
 ### Fixed
+- **New notebooks show up straight away in the Linux desktop window.** Since it stopped using ports, the window kept answering from old copies of the notebook, source, note and chat lists until it was restarted.
 - **Generate study material is no longer cut off on the right.** Long source titles made its content wider than the window, hiding half the choices and the **Details** buttons; they are now shortened. **Generate** and **Cancel** stay in view while the choices scroll.
 - **Long documents no longer take minutes to split without internet.** When the file for counting tokens can't be downloaded, Notebook+ now estimates the count and tries again after a minute, instead of trying for every paragraph.
 - **The main screen no longer flickers on startup.**

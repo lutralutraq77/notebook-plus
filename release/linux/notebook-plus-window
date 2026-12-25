@@ -178,6 +178,10 @@ def answer_page_request(request, on_unreachable):
         for name, value in response.getheaders():
             if name.lower() not in ("connection", "transfer-encoding"):
                 received.append(name, value)
+        if not response.getheader("Cache-Control"):
+            # For an address that isn't http, WebKit would otherwise keep the
+            # answer until the app is closed, so changed lists never show up.
+            received.append("Cache-Control", "no-cache")
         answer.set_http_headers(received)
         answer.set_content_type(response.getheader("Content-Type") or "application/octet-stream")
         request.finish_with_response(answer)
