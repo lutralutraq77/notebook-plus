@@ -268,8 +268,9 @@ export default function NotebookPage() {
               'hidden lg:flex h-full min-h-0 gap-4 transition-all duration-150',
               'flex-row'
             )}>
-              {/* Notes, then Sources. A collapsed pane is a small button in a
-                  slim rail; when both are collapsed they share one rail. */}
+              {/* Notes, then Sources; when only one is open, it comes first. A
+                  collapsed pane is a small button in a slim rail; when both are
+                  collapsed they share one rail. */}
               {sourcesCollapsed && notesCollapsed ? (
                 <div className="flex w-10 flex-none flex-col gap-1">
                   {notesPane}
@@ -280,7 +281,8 @@ export default function NotebookPage() {
                   <div className={cn('transition-all duration-150', notesCollapsed ? 'w-10 flex-none' : 'flex-none basis-1/3')}>
                     {notesPane}
                   </div>
-                  <div className={cn('transition-all duration-150', sourcesCollapsed ? 'w-10 flex-none' : 'flex-none basis-1/3')}>
+                  {/* Moved with CSS: moving the element itself would scroll its list back to the top. */}
+                  <div className={cn('transition-all duration-150', sourcesCollapsed ? 'w-10 flex-none' : 'flex-none basis-1/3', notesCollapsed && 'order-first')}>
                     {sourcesPane}
                   </div>
                 </>
