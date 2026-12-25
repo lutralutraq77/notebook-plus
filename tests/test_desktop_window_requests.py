@@ -64,6 +64,8 @@ def app(window, tmp_path):
                 self.end_headers()
                 return
             self.send_response(200)
+            if self.path.startswith("/_next/static/"):
+                self.send_header("Cache-Control", "immutable")
             self.send_header("Content-Length", "2")
             self.end_headers()
             self.wfile.write(b"ok")
@@ -138,6 +140,21 @@ def test_page_requests_reach_the_app(window, app):
     assert (method, path) == ("GET", "/api/notebooks?a=b")
     assert headers["Authorization"] == "Bearer x"
     assert "Origin" not in headers
+
+
+@pytest.mark.parametrize(
+    "path, caching",
+    [
+        ("/api/notebooks", ["no-cache"]),
+        ("/_next/static/app.js", ["immutable"]),
+    ],
+)
+def test_lists_are_never_answered_from_an_old_copy(window, app, path, caching):
+    ask(window, path)
+    headers = window.Soup.MessageHeaders.new.return_value.append.call_args_list
+    assert [
+        call.args[1] for call in headers if call.args[0] == "Cache-Control"
+    ] == caching
 
 
 def test_an_upload_arrives_whole(window, app):
